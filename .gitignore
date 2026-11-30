@@ -24,6 +24,8 @@ last_index_check.*
 /.import_backups/
 # Saved chats (questions, answers and cited excerpts) stay on this PC
 /saved_chats/
+# What the last Update index did with each file (names of your notes files)
+/index_report.json
 
 # Private working notes
 README-CLAUDE.txt

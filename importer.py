@@ -175,3 +175,48 @@ def do_import(notes_dir, course, source, mode, backup_dir):
     notes_root = Path(notes_dir).resolve()
     return {"saved": target.relative_to(notes_root).as_posix(),
             "backup": str(backup) if backup else None}
+
+
+def remove_file(notes_dir, relative, backup_dir):
+    """Move one notes file out of notes into backup_dir/<course>/<stem>.<date><ext>, where the
+    indexer never looks. relative is "course/…/name.ext". Returns {"removed", "backup"}."""
+    problem = ImportProblem("That file isn't in a course folder in notes.")
+    if not isinstance(relative, str) or not relative or len(relative) > 1000:
+        raise problem
+    parts = relative.split("/")
+    if len(parts) < 2 or any(part in ("", ".", "..") or _BAD_NAME.search(part) for part in parts):
+        raise problem
+    course = parts[0]
+    if course not in course_folders(notes_dir):
+        raise problem
+    notes_root = Path(notes_dir).resolve(strict=True)
+    named = notes_root.joinpath(*parts)
+    # No link or junction anywhere between the course folder and the file.
+    part = named
+    while part != notes_root:
+        if _is_link(part):
+            raise ImportProblem("That file is behind a link or junction, so it can't be removed from here.")
+        part = part.parent
+    if not named.is_file() or named.suffix.lower() not in EXTENSIONS:
+        raise problem
+    if named.resolve(strict=True).parent != named.parent.resolve(strict=True) \
+            or (notes_root / course).resolve(strict=True) not in named.resolve(strict=True).parents:
+        raise problem
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = Path(backup_dir) / course / f"{named.stem}.{stamp}{named.suffix}"
+    number = 2
+    while backup.exists():
+        backup = backup.with_name(f"{named.stem}.{stamp}-{number}{named.suffix}")
+        number += 1
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(named, backup)
+    except OSError:
+        # Another drive: copy, then delete the original. If the delete fails, undo the copy.
+        shutil.copy2(named, backup)
+        try:
+            named.unlink()
+        except OSError:
+            backup.unlink(missing_ok=True)
+            raise
+    return {"removed": "/".join(parts), "backup": str(backup)}

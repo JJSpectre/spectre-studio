@@ -185,6 +185,22 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .chat-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:1032px;margin:0 auto 18px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}.chat-title>.icon{width:18px;height:18px;color:var(--accent)}.chat-title b{font-weight:600;overflow-wrap:anywhere}.chat-title>span{color:var(--quiet)}.chat-title .grow{flex:1}.chat-title .missing{flex-basis:100%;color:var(--warn)}.chat-title .saved-dot{display:inline-flex;align-items:center;gap:6px;color:var(--good);font-size:13px}.saved-dot .icon{width:15px;height:15px}
 .no-image{display:flex;width:fit-content;align-items:center;gap:8px;padding:4px 10px;margin:2px 0 8px;border:1px dashed #6fa3e8;border-radius:7px;color:#cfe3ff;font-size:13.5px}.no-image .icon{width:16px;height:16px}
 .open-original{margin-top:10px}.gone{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--warn);font-size:13.5px}.gone .icon{width:16px;height:16px;flex:none;margin-top:2px}
+.docs-tools{display:flex;flex-wrap:wrap;gap:12px;max-width:1270px;margin:0 auto;padding:14px 24px 0}.docs-tools .pick-box{width:230px;flex:none}.docs-tools .pick-box select{width:100%;max-width:none;padding-left:40px}.docs-tools .search-box{flex:1;min-width:200px}.docs-tools .search-box input{padding:9px 14px 9px 42px}
+.doc-chips{display:flex;flex-wrap:wrap;gap:8px;max-width:1270px;margin:0 auto;padding:12px 24px 0}.doc-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--quiet);font-size:13px}.doc-chip b{color:var(--ink);font-weight:600}.doc-chip[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}.doc-chip:hover:not(:disabled){border-color:var(--accent)}
+.docs-note{max-width:1270px;margin:0 auto;padding:10px 24px 0;color:var(--quiet);font-size:13.5px}.docs-list{max-width:1270px;margin:0 auto;padding:12px 24px 24px}
+.course-block{margin-bottom:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.course-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600}.course-head .icon{color:var(--accent)}.course-head span{color:var(--quiet);font-size:13px;font-weight:400}
+table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--quiet);font-size:12.5px;font-weight:500;text-align:left}.docs th.num,.docs td.num{text-align:right}
+.docs td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}.docs tr:last-child td{border-bottom:0}.docs td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fname{display:flex;align-items:flex-start;gap:10px;min-width:0}.fname>.icon{width:20px;height:20px;flex:none;margin-top:1px;color:var(--accent)}.fname>span{min-width:0}.fname b{font-weight:600;overflow-wrap:anywhere}.fname small{display:block;color:var(--quiet);font-size:12.5px}
+.doc-detail{margin-top:4px;color:var(--quiet);font-size:13px}.doc-detail.warn{color:var(--warn)}.doc-detail.bad{color:var(--bad)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border:1px solid;border-radius:999px;font-size:12.5px;white-space:nowrap}.badge .icon{width:13px;height:13px}
+.b-indexed{border-color:#2e7a3d;color:var(--good)}.b-partial,.b-changed{border-color:#8a6a2a;color:var(--warn)}.b-previous,.b-unreadable{border-color:#8a3a33;color:var(--bad)}.b-new{border-color:#2a66b5;color:var(--accent)}.b-gone{border-color:var(--line);color:var(--quiet)}
+.doc-acts{display:flex;align-items:center;justify-content:flex-end;gap:6px}.doc-acts .button{padding:4px 10px;font-size:13px}
+@media(max-width:760px){
+  .docs thead{display:none}.docs,.docs tbody{display:block}.docs tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}.docs tr:last-child{border-bottom:0}
+  .docs td{display:block;padding:0;border:0}.docs td:first-child{grid-column:1}.docs td.cell-acts{grid-column:2;grid-row:1}.docs td.cell{grid-column:1;color:var(--quiet);font-size:12.5px;text-align:left}
+  .docs td.cell[data-label]::before{content:attr(data-label)" "}.docs-tools,.doc-chips,.docs-note,.docs-list{padding-left:12px;padding-right:12px}
+}
 .recent-all{margin-top:8px}.button.danger{background:#9b2c2c;border-color:#9b2c2c;color:#fff}.button.danger:hover:not(:disabled){background:#b23434}
 .choices{display:grid;gap:8px;margin-top:12px}.choice{display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--raised);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .choice .icon{color:var(--accent)}.choice span span{display:block;color:var(--quiet);font-size:13px}.choice:hover:not(:disabled){border-color:var(--accent)}
@@ -260,6 +276,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
 <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></symbol>
 <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
 <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
@@ -280,7 +297,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <div class="layout">
 <aside class="side" aria-label="Navigation and status">
   <div class="brand"><svg class="icon mark" aria-hidden="true"><use href="#i-brain"/></svg><div>Spectre Studio<div class="sub">Local AI Learning &amp; Reference</div></div></div>
-  <nav aria-label="Pages"><button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button><button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button><button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button><button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button></nav>
+  <nav aria-label="Pages"><button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button><button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button><button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button><button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button><button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button></nav>
   <section class="model-card" aria-label="Model">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
     <div class="pick-box" id="modelPick"><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
@@ -385,6 +402,23 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
   </div>
   <div class="bottom"><div class="foot" id="chatsMessage" role="status"></div></div>
 </section>
+<section class="main away" id="documentsPage" aria-label="Documents">
+  <div class="scroll">
+    <header class="library-head">
+      <div class="page"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg><div><h1>Documents</h1><strong>Every file in your notes, and how it was indexed</strong></div></div>
+      <button type="button" class="button primary" id="docAdd"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg>Add documents</button>
+    </header>
+    <div class="docs-tools">
+      <div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="docCourse" aria-label="Course"><option value="">All courses</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
+      <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="docSearch" maxlength="120" placeholder="Search file names" aria-label="Search file names"></div>
+      <button type="button" class="button" id="docUpdate"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Update index</button>
+    </div>
+    <div class="doc-chips" id="docChips" role="group" aria-label="Filter by status"></div>
+    <p class="docs-note" id="docsNote" hidden></p>
+    <div class="docs-list" id="docsList"><p>Reading your documents…</p></div>
+  </div>
+  <div class="bottom"><div class="foot" id="docsMessage" role="status"></div></div>
+</section>
 </main>
 </div>
 </div>
@@ -457,6 +491,14 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Delete chat</button></div>
   </form>
 </dialog>
+<dialog id="docRemoveDialog" aria-labelledby="docRemoveTitle" aria-describedby="docRemoveText">
+  <form id="docRemoveForm">
+    <h2 id="docRemoveTitle">Remove this file?</h2>
+    <p id="docRemoveText"></p>
+    <p class="error" id="docRemoveError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Remove file</button></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
@@ -471,7 +513,7 @@ async function api(path,data={},signal) {
 }
 function notice(text,error=false){
   el.message.textContent=text;el.message.classList.toggle('error',error);
-  for(const id of ['homeMessage','libraryMessage','chatsMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
+  for(const id of ['homeMessage','libraryMessage','chatsMessage','docsMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
 }
 // A line in the sidebar's status card. The check is only for something confirmed.
 function statusLine(line,ok,text){
@@ -503,7 +545,7 @@ function controls(){
   // The whole choice, in case the dropdown is too narrow to show it.
   for(const select of [el.library,el.scope,el.model,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
   for(const id of ['new','notes','update','quit','clip']) $(id).disabled=busy||stopped;
-  for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog,.import-result button')) button.disabled=busy||stopped;
+  for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog,.import-result button,#docAdd,#docUpdate,.docs-list .doc-acts .button')) button.disabled=busy||stopped;
   for(const button of document.querySelectorAll('.manage')) button.disabled=busy||stopped||library!=='ready'||Boolean(libraryProblem);
   $('librarySave').disabled=busy||stopped||draft?.stale;
   for(const id of ['homeAsk','homeSolve']) $(id).disabled=busy||stopped||!homeReady();
@@ -990,7 +1032,7 @@ for(const dialog of document.querySelectorAll('dialog')){
 function onDashboard(){return $('shell').dataset.page==='dashboardPage'}
 function showPage(name){
   $('shell').dataset.page=name;
-  for(const [page,nav] of [['dashboardPage','navDashboard'],['librariesPage','navLibraries'],['chatPage','navChat'],['chatsPage','navChats']]){
+  for(const [page,nav] of [['dashboardPage','navDashboard'],['librariesPage','navLibraries'],['chatPage','navChat'],['chatsPage','navChats'],['documentsPage','navDocuments']]){
     const on=page===name;
     $(page).classList.toggle('away',!on);
     if(on) $(nav).setAttribute('aria-current','page');
@@ -1775,7 +1817,8 @@ $('addFile').onclick=async()=>{
     select.append(box);
   }
   // Chat's course first, if it's a course folder.
-  const here=scopeCourses()[0];
+  const here=importPrefer||scopeCourses()[0];
+  importPrefer='';
   if([...select.options].some(option=>option.value===here)) select.value=here;
   showDestination();
   $('importError').textContent='';
@@ -1830,8 +1873,10 @@ async function indexImported(saved,course){
   try{
     const out=await updateIndex(saved);
     showImportResult({ok:true,saved,course,passages:out.file_passages});
+    if(onDocuments()){notice('Added “'+saved.split('/').pop()+'” to '+course+' and indexed it.');loadDocuments()}
   }catch(error){
     showImportResult({ok:false,saved,course,error:error.message});
+    if(onDocuments()){notice('File saved. Index update failed: '+error.message,true);loadDocuments()}
   }
 }
 function showImportResult(result){
@@ -2033,6 +2078,155 @@ $('chatDeleteForm').onsubmit=async e=>{
 $('navChats').onclick=$('recentAll').onclick=()=>{showPage('chatsPage');loadChats()};
 $('chatSearch').addEventListener('input',showChats);
 el.mode.addEventListener('change',showChatTitle);
+// Documents: every file in notes with how the last Update index treated it.
+let docData=null, docFilter='all', removing=null, importPrefer='';
+const onDocuments=()=>!$('documentsPage').classList.contains('away');
+const docStatus={
+  indexed:['Indexed','check'], partial:['Partially indexed','alert'], previous:['Using previous index','history'],
+  unreadable:['Couldn’t be read','alert'], new:['Not indexed yet','plus'], changed:['Changed since last index','refresh'], gone:['No longer in notes','minus']};
+async function loadDocuments(){
+  let out;
+  try{out=await apiWhenFree('documents')}catch(error){notice(error.message,true);return}
+  if(out.updating){
+    $('docsNote').hidden=false;$('docsNote').textContent='The index is updating. This list refreshes when it’s done.';
+    setTimeout(()=>{if(onDocuments()) loadDocuments()},1000);
+    return;
+  }
+  docData=out;
+  const select=$('docCourse'), chosen=select.value;
+  select.replaceChildren(new Option('All courses',''));
+  for(const block of out.courses) select.append(new Option(block.course,block.course));
+  select.value=out.courses.some(block=>block.course===chosen)?chosen:'';
+  showDocuments();
+}
+function docDetail(file){
+  const reason=file.unreadable?.reason, on=file.unreadable?.when?' on '+when(file.unreadable.when):'';
+  if(file.status==='partial'){
+    const skipped=file.skipped.map(s=>'page '+s.page+' ('+(s.image?'':'all images, ')+s.reason+')').join(', ');
+    return ['warn','Skipped '+file.skipped.length+' image'+(file.skipped.length===1?'':'s')+': '+skipped+'. The text on those pages was indexed. Retrying would skip the same images.'];
+  }
+  if(file.status==='previous') return ['bad','Couldn’t be read'+on+(reason?' ('+reason+')':'')+'. Search still uses its passages from '+(file.read?when(file.read):'an earlier update')+'.'];
+  if(file.status==='unreadable') return ['bad','Couldn’t be read'+on+(reason?' ('+reason+')':'')+'. It has no passages yet.'];
+  if(file.status==='new') return ['','In notes but not in the index yet.'];
+  if(file.status==='changed') return ['warn','Changed after it was last indexed. Search uses the older passages until it’s indexed again.'];
+  if(file.status==='gone') return ['','Its passages are still in the index. Update index removes them.'];
+  return null;
+}
+function showDocuments(){
+  if(!docData) return;
+  const course=$('docCourse').value, term=$('docSearch').value.trim().toLocaleLowerCase();
+  const all=docData.courses.filter(block=>!course||block.course===course).flatMap(block=>block.files);
+  const counts={all:all.length};
+  for(const file of all) counts[file.status]=(counts[file.status]||0)+1;
+  const chips=$('docChips');
+  chips.replaceChildren();
+  for(const [key,label] of [['all','All'],...Object.entries(docStatus).map(([key,[name]])=>[key,name])]){
+    if(key!=='all'&&!counts[key]) continue;
+    const chip=make('button','doc-chip');
+    chip.type='button';chip.setAttribute('aria-pressed',String(docFilter===key));
+    chip.append(label+' ',make('b','',String(counts[key]||0)));
+    chip.onclick=()=>{docFilter=key;showDocuments()};
+    chips.append(chip);
+  }
+  if(docFilter!=='all'&&!counts[docFilter]) docFilter='all';
+  $('docsNote').hidden=docData.report;
+  $('docsNote').textContent='Last indexed dates and statuses fill in after the next Update index.';
+  const list=$('docsList');
+  list.replaceChildren();
+  let shown=0;
+  for(const block of docData.courses){
+    if(course&&block.course!==course) continue;
+    const files=block.files.filter(file=>(docFilter==='all'||file.status===docFilter)&&file.path.toLocaleLowerCase().includes(term));
+    if(!files.length) continue;
+    shown+=files.length;
+    const section=make('section','course-block'), head=make('div','course-head');
+    const groups=libraries.filter(group=>group.id!=='unsorted'&&group.courses.includes(block.course)).map(group=>group.name);
+    const passages=block.files.reduce((sum,file)=>sum+file.passages,0);
+    head.append(icon('course'),block.course,make('span','',[groups.join(', '),block.files.length+' file'+(block.files.length===1?'':'s'),passages.toLocaleString()+' passages'].filter(Boolean).join(' · ')));
+    const table=make('table','docs'), head2=make('thead'), body=make('tbody'), titles=make('tr');
+    for(const [text,cls] of [['File'],['Type'],['Pages','num'],['Passages','num'],['Last indexed'],['Status'],['']]) titles.append(make('th',cls||'',text));
+    head2.append(titles);
+    for(const file of files) body.append(docRow(file));
+    table.append(head2,body);
+    section.append(head,table);
+    list.append(section);
+  }
+  if(!shown){
+    const empty=make('div','empty');
+    empty.append(icon('files'),make('p','',docData.courses.length?'No files match.':'No course folders in notes yet. Add documents to start.'));
+    list.append(empty);
+  }
+  controls();
+}
+function docRow(file){
+  const row=make('tr'), name=make('td'), box=make('div','fname'), text=make('span');
+  text.append(make('b','',file.name),make('small','',[file.folder,file.size!=null?sizeText(file.size):''].filter(Boolean).join(' · ')));
+  box.append(icon('file'),text);
+  name.append(box);
+  const detail=docDetail(file);
+  if(detail) name.append(make('div','doc-detail '+detail[0],detail[1]));
+  const cell=(value,label,cls='cell')=>{const td=make('td',cls,value);if(label) td.dataset.label=label;return td};
+  const [label,glyph]=docStatus[file.status]||[file.status,'minus'];
+  const status=make('td','cell'), badge=make('span','badge b-'+file.status);
+  badge.append(icon(glyph),label);
+  status.append(badge);
+  const acts=make('td','cell-acts'), box2=make('div','doc-acts');
+  if(['previous','unreadable','new','changed'].includes(file.status)){
+    const retry=make('button','button',file.status==='new'?'Index now':file.status==='changed'?'Index again':'Retry');
+    retry.type='button';
+    retry.onclick=async()=>{try{await updateIndex(file.path)}catch(_){}await loadDocuments()};
+    box2.append(retry);
+  }
+  if(file.status!=='gone') box2.append(...docMenu(file));
+  acts.append(box2);
+  row.append(name,cell(file.type),cell(file.pages==null?'—':file.pages.toLocaleString(),'Pages','cell num'),
+    cell(file.passages?file.passages.toLocaleString():'—','Passages','cell num'),cell(file.read?when(file.read):'—','Indexed'),status,acts);
+  return row;
+}
+function docMenu(file){
+  const button=make('button','square menu-button'), menu=make('div','menu'), open=make('button'), folder=make('button'), remove=make('button');
+  button.type=open.type=folder.type=remove.type='button';
+  button.title='More actions';
+  button.setAttribute('aria-label','More actions for '+file.name);
+  button.append(icon('more','upright'));
+  menu.popover='auto';
+  button.popoverTargetElement=menu;
+  open.append(icon('external'),'Open original');
+  folder.append(icon('folder'),'Show in folder');
+  remove.append(icon('trash'),'Remove');
+  open.onclick=async()=>{menu.hidePopover();try{notice((await api('open',{path:file.path})).message)}catch(error){notice(error.message,true)}};
+  folder.onclick=async()=>{menu.hidePopover();try{await api('reveal',{path:file.path})}catch(error){notice(error.message,true)}};
+  remove.onclick=()=>{menu.hidePopover();askRemove(file)};
+  menu.append(open,folder,remove);
+  return [button,menu];
+}
+function askRemove(file){
+  removing=file;
+  const course=file.path.split('/')[0];
+  $('docRemoveTitle').textContent='Remove “'+file.name+'”?';
+  $('docRemoveText').textContent='It moves from notes\\'+file.path.split('/').slice(0,-1).join('\\')+' to rag-study\\.import_backups\\'+course+(file.passages?', and its '+file.passages.toLocaleString()+' passage'+(file.passages===1?' is':'s are')+' removed from the index':'')+'. Saved chats that cited it keep their excerpts. You can move it back by hand.';
+  $('docRemoveError').textContent='';
+  $('docRemoveDialog').showModal();
+  $('docRemoveDialog').querySelector('.cancel').focus();
+}
+$('docRemoveForm').onsubmit=async e=>{
+  e.preventDefault();
+  if(busy||stopped) return;
+  busy=true;controls();
+  try{
+    const out=await apiWhenFree('document-remove',{path:removing.path});
+    $('docRemoveDialog').close();
+    notice(out.problem||'Removed “'+removing.name+'”. It’s in rag-study\\.import_backups\\'+removing.path.split('/')[0]+'.',Boolean(out.problem));
+  }catch(error){$('docRemoveError').textContent=error.message}
+  finally{busy=false;controls()}
+  await loadDocuments();
+  refreshLibrary();
+};
+$('navDocuments').onclick=()=>{showPage('documentsPage');loadDocuments()};
+$('docCourse').addEventListener('change',showDocuments);
+$('docSearch').addEventListener('input',showDocuments);
+$('docUpdate').onclick=async()=>{try{await updateIndex()}catch(_){}await loadDocuments()};
+$('docAdd').onclick=()=>{importPrefer=$('docCourse').value;$('addFile').onclick()};
 $('quit').onclick=async()=>{
   try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');showModelState('');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
   catch(error){notice(error.message,true)}

@@ -42,6 +42,8 @@ PICKS = {}
 PICK_SECONDS = 600
 # Saved chats, one JSON file each. Private: kept out of Git, never sent anywhere.
 CHATS = ROOT / "saved_chats"
+# What the last Update index did with each file (index_report.py). Private, kept out of Git.
+REPORT = ROOT / "index_report.json"
 # The libraries as last shown on the page. A question uses these, so what it searches
 # matches what the page says. Read again when the app opens, after Update index,
 # and after the Knowledge Libraries page saves.
@@ -2182,6 +2184,12 @@ def rebuild(progress_callback=None):
         progress("Removing passages that are no longer in the notes.")
         for start in range(0, len(stale_ids), 1000):
             COLLECTION.delete(ids=stale_ids[start:start + 1000])
+    # Each file's result, for the Documents page. Saved only when the update got this far.
+    from index_report import build_report, load_report, write_report
+    try:
+        write_report(REPORT, build_report(load_report(REPORT), NOTES, skips))
+    except OSError as error:
+        print(f"Couldn't save the per-file index report: {error}", flush=True)
     heading = "Index updated" if to_embed or relabel or stale_ids else "Index is up to date"
     if reembed:
         detail = f"Re-embedded all {len(to_embed)} passages."
@@ -2265,6 +2273,88 @@ def reveal(data):
         raise AppError("Open the notes folder from your file manager.")
     subprocess.Popen(["explorer", f"/select,{target}"], creationflags=NO_WINDOW)
     return {"message": "Opened the folder."}
+
+
+def documents():
+    """Every file the indexer reads, per course folder, with its index facts and status."""
+    from importer import EXTENSIONS, course_folders
+    from index_report import file_status, fingerprint, load_report, notes_files
+    # While the index itself is being changed, don't read it half-way.
+    if WORK.locked() and WORK_FOR["path"] in ("/api/rebuild", "/api/document-remove"):
+        return {"updating": True}
+    report = load_report(REPORT)["files"]
+    passages, pages = Counter(), {}
+    if (DB / "chroma.sqlite3").is_file():
+        for metadata in index_rows()["metadatas"]:
+            if not metadata or not isinstance(metadata.get("source"), str):
+                continue
+            path = source_path(metadata["source"])
+            passages[path] += 1
+            last = metadata.get("page_end") or metadata.get("page_start")
+            if isinstance(last, int):
+                pages[path] = max(pages.get(path, 0), last)
+    on_disk = notes_files(NOTES)
+    courses = {course: [] for course in course_folders(NOTES)}
+
+    def row(relative, **facts):
+        parts = relative.split("/")
+        entry = report.get(relative) or {}
+        return {"path": relative, "name": parts[-1], "folder": "/".join(parts[1:-1]),
+                "type": EXTENSIONS.get(Path(relative).suffix.lower(), ""), "pages": pages.get(relative),
+                "passages": passages.get(relative, 0), "read": entry.get("read"),
+                "skipped": entry.get("skipped") or [], "unreadable": entry.get("unreadable"), **facts}
+    for relative, path in on_disk.items():
+        course = relative.split("/", 1)[0]
+        if course not in courses:
+            continue
+        try:
+            size, mtime = fingerprint(path)
+        except OSError:
+            continue
+        status = file_status(report.get(relative), passages.get(relative, 0), size, mtime)
+        courses[course].append(row(relative, size=size, status=status))
+    for relative in passages:
+        if relative not in on_disk:
+            courses.setdefault(relative.split("/", 1)[0], []).append(row(relative, size=None, status="gone"))
+    return {"report": bool(report),
+            "courses": [{"course": course, "files": sorted(files, key=lambda item: item["path"].casefold())}
+                        for course, files in sorted(courses.items(), key=lambda item: item[0].casefold())]}
+
+
+def remove_document(data):
+    """Move a file to .import_backups and take its passages out of the index."""
+    global INDEX
+    from importer import ImportProblem, remove_file
+    from index_report import load_report, write_report
+    try:
+        out = remove_file(NOTES, data.get("path"), IMPORT_BACKUPS)
+    except ImportProblem as error:
+        raise AppError(str(error)) from None
+    except OSError as error:
+        raise AppError(f"The file couldn't be moved ({error.strerror or error}). Nothing was changed.") from None
+    print(f"[remove] notes/{out['removed']} -> {out['backup']}", flush=True)
+    removed, problem = 0, ""
+    try:
+        if (DB / "chroma.sqlite3").is_file():
+            rows = index_rows()
+            ids = [entry for entry, metadata in zip(rows["ids"], rows["metadatas"])
+                   if metadata and source_path(str(metadata.get("source", ""))) == out["removed"]]
+            for start in range(0, len(ids), 1000):
+                index_collection().delete(ids=ids[start:start + 1000])
+            removed = len(ids)
+    except Exception as error:
+        problem = ("The file was moved, but its passages couldn't be taken out of the index yet. "
+                   "Update index will remove them.")
+        print(f"[remove] couldn't delete the passages of {out['removed']}: {error}", flush=True)
+    finally:
+        INDEX = None   # read again on the next search
+    try:
+        report = load_report(REPORT)
+        report["files"].pop(out["removed"], None)
+        write_report(REPORT, report)
+    except OSError as error:
+        print(f"[remove] couldn't update the per-file report: {error}", flush=True)
+    return {**out, "passages": removed, "problem": problem}
 
 
 def saved_chats(action, *args):
@@ -2401,10 +2491,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
-        if self.path in ("/api/chats", "/api/chat"):
-            # Read-only: these only read saved chat files, so they don't wait for other work.
+        if self.path in ("/api/chats", "/api/chat", "/api/documents"):
+            # Read-only: these only read files, so they don't wait for other work.
             try:
-                if self.path == "/api/chats":
+                if self.path == "/api/documents":
+                    result = documents()
+                elif self.path == "/api/chats":
                     from chats import list_chats
                     result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
                         f"[chats] skipped {name}: {why}", flush=True))}
@@ -2455,6 +2547,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = {"message": "Chat deleted."}
             elif self.path == "/api/open":
                 result = open_original(data)
+            elif self.path == "/api/document-remove":
+                result = remove_document(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")
