@@ -1,5 +1,6 @@
 """Local browser UI for the existing rag-study installation."""
 import ast
+import base64
 import hashlib
 import json
 import math
@@ -73,6 +74,8 @@ MAX_ANSWER_SECONDS = 1200
 MAX_TOOL_ROUNDS = 20   # tool rounds before Spectre Studio asks for the final answer
 MAX_REPEATS = 3        # repeated identical calls before the same stop
 MAX_SEARCHES = 3       # search_notes calls per answer
+MAX_ASK_BYTES = 8_000_000  # a question with an attached image; other requests stay small
+MAX_IMAGE_PIXELS = 12_000_000  # about 4000 x 3000; the page sends at most 1600 px a side
 MAX_SOURCES = 10       # passages the model can see and cite
 FIRST_SOURCES = 4      # passages found before the model starts
 READ_BATCH = 5000      # passages per read. Chroma fails above 32,766 in one read
@@ -1076,12 +1079,70 @@ def file_list(value):
     return value
 
 
+def question_image(value):
+    """Check an image attached to a question. Returns a data: URL for the model, or None."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or value.get("type") not in ("image/png", "image/jpeg") \
+            or not isinstance(value.get("data"), str):
+        raise AppError("The attached image couldn't be read. Attach it again.")
+    try:
+        raw = base64.b64decode(value["data"], validate=True)
+    except ValueError:
+        raise AppError("The attached image couldn't be read. Attach it again.") from None
+    if len(raw) > 6_000_000:
+        raise AppError("The attached image is too large. Try a smaller screenshot.")
+    signature = b"\x89PNG\r\n\x1a\n" if value["type"] == "image/png" else b"\xff\xd8\xff"
+    if not raw.startswith(signature):
+        raise AppError("The attached image couldn't be read. Attach it again.")
+    size = image_pixels(raw, value["type"])
+    if size is None:
+        raise AppError("The attached image couldn't be read. Attach it again.")
+    if size[0] * size[1] > MAX_IMAGE_PIXELS:
+        raise AppError("The attached image is too large. Try a smaller screenshot.")
+    return f"data:{value['type']};base64,{value['data']}"
+
+
+def image_pixels(raw, kind):
+    """Width and height from a PNG or JPEG header, or None if the header can't be read."""
+    if kind == "image/png":
+        if len(raw) < 24 or raw[12:16] != b"IHDR":
+            return None
+        width, height = int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+        return (width, height) if width and height else None
+    # JPEG: walk the markers to the first frame header (SOF0-SOF15, but not
+    # C4, C8 or CC, which are other tables). It holds height, then width.
+    at = 2
+    while at + 4 <= len(raw):
+        if raw[at] != 0xFF:
+            return None
+        marker = raw[at + 1]
+        if marker == 0xFF:      # fill byte
+            at += 1
+            continue
+        if marker in (0x01, *range(0xD0, 0xD8)):   # markers without a length
+            at += 2
+            continue
+        length = int.from_bytes(raw[at + 2:at + 4], "big")
+        if length < 2:
+            return None
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            if at + 9 > len(raw):
+                return None
+            height = int.from_bytes(raw[at + 5:at + 7], "big")
+            width = int.from_bytes(raw[at + 7:at + 9], "big")
+            return (width, height) if width and height else None
+        at += 2 + length
+    return None
+
+
 def prepare_question(data):
     question = data.get("question", "")
     history = data.get("history", [])
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1800:
         raise AppError("Enter a question between 1 and 1,800 characters.")
     question = question.strip()
+    image = question_image(data.get("image"))
     mode = data.get("mode", "explain")
     if mode not in ("explain", "solve"):
         raise AppError("Choose Explain or Solve.")
@@ -1119,9 +1180,23 @@ def prepare_question(data):
         f"{scope.heading}\nPrevious questions (for context only):\n{prior_text}\n\n"
         f"{heading}: {question}\n\nRetrieved notes:\n{context}"
     )
+    content = prompt
+    if image:
+        # Sent in the OpenAI form LM Studio accepts: the text, then the image.
+        content = [
+            {"type": "text", "text": prompt + (
+                "\n\nThe student attached an image to this question. Start with a short "
+                "'From the image:' line saying what you read in it. That reading is not "
+                "a note: never cite it as [1], [2], etc. Cite only claims that come from "
+                "the retrieved passages. If the passages don't support your reading of "
+                "the image, or contradict it, say so plainly. You may add general knowledge "
+                "that isn't in the passages, but mark each such claim with "
+                "'(general knowledge, not from your notes)'.")},
+            {"type": "image_url", "image_url": {"url": image}},
+        ]
     messages = [
         {"role": "system", "content": SOLVE_PROMPT if mode == "solve" else EXPLAIN_PROMPT},
-        {"role": "user", "content": prompt},
+        {"role": "user", "content": content},
     ]
     return scope, sources, messages
 
@@ -1790,6 +1865,11 @@ def ask(data):
     if not sources:
         return {"answer": "I couldn't find any notes in what you selected.", "sources": [],
                 "searched": searched}
+    if data.get("image") is not None:
+        row = model_catalog().get(ACTIVE_MODEL, {})
+        if (row.get("capabilities") or {}).get("vision") is False:
+            raise AppError(f"{display_model(ACTIVE_MODEL, row)} can't read images. "
+                           "Switch to Qwen 27B or remove the image.")
     instance, name = activate_model(ACTIVE_MODEL)
     loaded = time.monotonic()
     # Solve mode gets the calculator and note search. search_notes adds
@@ -1989,7 +2069,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         try:
@@ -2020,7 +2100,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "Open Spectre Studio locally and reload the page."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 16000:
+            if not 0 < length <= (MAX_ASK_BYTES if self.path == "/api/ask" else 16000):
                 return self.reply(400, {"error": "Invalid request size."})
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):

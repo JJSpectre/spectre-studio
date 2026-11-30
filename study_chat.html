@@ -101,11 +101,19 @@ input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px so
 .turn{scroll-margin-top:16px}
 .source-facts{display:flex;flex-wrap:wrap;gap:4px 22px;margin:12px -18px 0;padding:10px 18px;border-top:1px solid var(--line);color:var(--quiet);font-size:13px}.source-facts span{display:flex;align-items:center;gap:8px}.source-facts .icon{width:16px;height:16px;color:var(--accent)}.source-facts span{overflow-wrap:anywhere}
 .scroll,.bottom{scrollbar-gutter:stable}.bottom{overflow:hidden;padding:6px 24px 12px;background:var(--bg)}
-.composer{border:1px solid var(--line);background:var(--panel);border-radius:12px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:flex-end;padding:12px;margin:auto;max-width:1032px}
+.composer{border:1px solid var(--line);background:var(--panel);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;margin:auto;max-width:1032px}
 .composer textarea{resize:vertical;min-height:48px;max-height:180px;flex:1;min-width:0;border:1px solid var(--control);border-radius:10px;background:var(--raised);color:var(--ink);caret-color:var(--accent);padding:11px 14px}
 .composer textarea::placeholder{color:var(--quiet);opacity:1}
 .composer textarea:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:0}
 .composer .button{flex:none;height:48px;background:var(--raised)}
+.composer .clip{display:grid;place-items:center;flex:none;width:44px;height:48px;padding:0;border:0;border-radius:10px;background:none;color:var(--quiet)}.composer .clip:hover:not(:disabled){color:var(--accent);background:var(--raised)}.composer .clip .icon{width:22px;height:22px}
+.menu.attach-menu{position-area:top span-right;width:min(340px,calc(100vw - 24px))}.menu.attach-menu button{align-items:flex-start;padding:9px 12px}.menu.attach-menu .icon{width:20px;height:20px;margin-top:2px}.attach-menu span span{display:block;color:var(--quiet);font-size:13px}
+.attachments{flex:0 0 100%;display:flex;min-width:0}
+.chip{display:flex;align-items:center;gap:10px;min-width:0;max-width:min(440px,100%);padding:5px 6px 5px 5px;border:1px solid var(--control);border-radius:9px;background:var(--raised);font-size:13.5px}.chip img{flex:none;width:56px;height:40px;border-radius:5px;object-fit:cover}
+.chip .label{flex:1;min-width:0}.chip b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip small{display:block;color:var(--quiet);font-size:12px}
+.chip .remove{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--quiet)}.chip .remove:hover{color:var(--ink);background:var(--line)}.chip .remove .icon{width:16px;height:16px}
+.composer.dropping{position:relative;border-color:var(--accent)}.composer.dropping::after{content:"Drop the image to attach it";position:absolute;inset:0;display:grid;place-items:center;border:2px dashed var(--accent);border-radius:12px;background:#0b1118e6;color:var(--accent);font-weight:600}
+.bubble .shot{display:block;max-width:min(260px,100%);max-height:200px;object-fit:contain;border:1px solid #2a66b5;border-radius:7px;margin:4px 0 8px}
 .under{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 24px;max-width:1032px;margin:6px auto 0}.under .foot{margin:0}.scope-line{color:var(--quiet);font-size:12px;overflow-wrap:anywhere}.scope-line #title{color:var(--ink)}
 .send{display:grid;place-items:center;width:58px;height:48px;border:0;border-radius:10px}
 .foot{max-width:1032px;margin:6px auto 0;color:var(--quiet);font-size:12px;min-height:18px}.foot.error,.error{color:var(--bad)}
@@ -237,6 +245,9 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
 <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V9"/><path d="M19 21V3"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
 </svg>
 <!-- Our own circuit-trace art for the Dashboard's banner and the library cards. -->
 <svg hidden aria-hidden="true">
@@ -320,9 +331,9 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     </section>
   </div></div>
   <div class="bottom">
-    <form class="composer" id="form"><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…" required></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…" required></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
-    <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
+    <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
   </div>
 </section>
 <section class="main away" id="librariesPage" aria-label="Knowledge Libraries">
@@ -385,7 +396,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='';
-const hint='Enter to ask · Shift+Enter for a new line · Check original pages for exact OCR formulas.';
+const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
   const out=await r.json();
@@ -425,7 +436,7 @@ function controls(){
   el.mode.disabled=busy||stopped;
   // The whole choice, in case the dropdown is too narrow to show it.
   for(const select of [el.library,el.scope,el.model,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
-  for(const id of ['new','notes','update','quit']) $(id).disabled=busy||stopped;
+  for(const id of ['new','notes','update','quit','clip']) $(id).disabled=busy||stopped;
   for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog')) button.disabled=busy||stopped;
   for(const button of document.querySelectorAll('.manage')) button.disabled=busy||stopped||library!=='ready'||Boolean(libraryProblem);
   $('librarySave').disabled=busy||stopped||draft?.stale;
@@ -985,6 +996,10 @@ function reset(){
   history=[];
   showPlaceholder();
   for(const turn of el.thread.querySelectorAll('.turn')) turn.remove();
+  // The thread's image previews go with it, and so does any image waiting in the composer.
+  clearImage();
+  for(const url of sentImages) URL.revokeObjectURL(url);
+  sentImages.clear();
   el.welcome.hidden=false;
   el.question.value='';
   notice(hint);
@@ -1017,11 +1032,13 @@ el.scroll.addEventListener('scroll',()=>{
 function bottom(){if(follow) el.scroll.scrollTop=el.scroll.scrollHeight}
 // The answer is finished: show it from its question, unless the student scrolled away.
 function land(turn){if(follow) turn.scrollIntoView({block:'start'})}
-function addTurn(question){
+function addTurn(question,imageUrl){
   el.welcome.hidden=true;
   const turn=make('article','turn');
-  const you=make('div','you');
-  you.append(make('div','bubble',question),avatar('user'));
+  const you=make('div','you'), bubble=make('div','bubble');
+  if(imageUrl){const shot=make('img','shot');shot.src=imageUrl;shot.alt='Attached image';bubble.append(shot)}
+  bubble.append(question);
+  you.append(bubble,avatar('user'));
   const reply=make('div','answer','Searching your notes and asking the study model…');
   const label=make('div','reply-label','Spectre Studio');
   turn.append(you,avatar('brain','ai'),label,reply);
@@ -1129,7 +1146,7 @@ function addSources(turn,sources,timing,searched){
   return cards;
 }
 // More than one file fits a name in the question. A button asks again with that file.
-function showChoices(turn,reply,choose,question,mode){
+function showChoices(turn,reply,choose,question,mode,image){
   const many=choose.files.length>1;
   reply.textContent=many?'“'+choose.name+'” could mean more than one file here. Which one do you mean?':
     'I couldn’t find that exact path in what you selected. Did you mean this file?';
@@ -1142,7 +1159,7 @@ function showChoices(turn,reply,choose,question,mode){
     button.onclick=()=>{
       if(busy||stopped) return;
       turn.remove();
-      ask(question,mode,[...choose.picked,path]);
+      ask(question,mode,[...choose.picked,path],image);
     };
     list.append(button);
   }
@@ -1335,11 +1352,18 @@ el.form.addEventListener('submit',e=>{
   const question=el.question.value.trim();
   if(busy||stopped||!question||!indexed.length||!el.scope.value) return;
   el.question.value='';
-  ask(question,el.mode.value);
+  // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
+  const image=attached;
+  attached=null;showAttachment();
+  ask(question,el.mode.value,[],image);
 });
+// Previews shown in the thread. New chat frees them.
+const sentImages=new Set();
 // files are the student's choices, if a file name in the question could mean several files.
-async function ask(question,mode,files=[]){
-  const {turn,reply,label}=addTurn(question);
+// image is the attached image, if any. Asking again after a file choice reuses it.
+async function ask(question,mode,files=[],image=null){
+  const {turn,reply,label}=addTurn(question,image?.url);
+  if(image) sentImages.add(image.url);
   busy=true;notice('Working locally…');controls();
   // Poll for live progress. "waiting" stops a late poll from
   // overwriting the final answer after it arrives.
@@ -1348,10 +1372,11 @@ async function ask(question,mode,files=[]){
     try{const p=await api('progress');if(waiting) showLive(reply,p.live)}catch(_){}
   },600);
   try {
-    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2)});
+    if(image&&!image.sent) image.sent=await shrinkImage(image);
+    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
-      showChoices(turn,reply,result.choose,question,mode);
+      showChoices(turn,reply,result.choose,question,mode,image);
       notice('Pick a file to continue.');
       return;
     }
@@ -1366,9 +1391,12 @@ async function ask(question,mode,files=[]){
     online(true);
     notice(hint);
   }catch(error){
+    clearInterval(poll);
     showModelState('');
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
+    // Put the image back for a retry, with its own preview, so the one in the thread stays.
+    if(image&&!attached){attached={...image,url:URL.createObjectURL(image.blob)};showAttachment()}
     notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
@@ -1379,6 +1407,98 @@ el.mode.addEventListener('change',()=>{
   el.question.focus();
 });
 el.question.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!el.send.disabled)el.form.requestSubmit(el.send)}});
+// Attaching an image to the next question: the paperclip's menu, Ctrl+V, or dropping a file.
+// All three go through attachImage(). attached is the image waiting in the composer.
+const MAX_DECODE_PIXELS=50e6, MAX_SIDE=1600;
+let attached=null, attachCount=0;
+async function attachImage(file,name=file.name){
+  if(!file||!file.type.startsWith('image/')){notice('Only images can be attached. Try a PNG or JPEG.',true);return}
+  if(file.size>25e6){notice('This image is too large to attach (over 25 MB). Try a smaller screenshot.',true);return}
+  const count=++attachCount, url=URL.createObjectURL(file), img=new Image();
+  try{
+    // Loading gives the size without drawing anything, so a huge image is refused first.
+    await new Promise((done,fail)=>{img.onload=done;img.onerror=fail;img.src=url});
+    if(img.naturalWidth*img.naturalHeight>MAX_DECODE_PIXELS){
+      URL.revokeObjectURL(url);
+      notice('This image is too large to attach (over 50 megapixels). Try a smaller screenshot.',true);
+      return;
+    }
+    await img.decode();
+  }catch(_){
+    URL.revokeObjectURL(url);
+    notice('This image couldn’t be opened. Try a PNG or JPEG.',true);
+    return;
+  }
+  // A newer image arrived while this one loaded: keep the newer one.
+  if(count!==attachCount){URL.revokeObjectURL(url);return}
+  clearImage();
+  attached={blob:file,url,img,name:name||'Image',size:file.size};
+  showAttachment();
+  notice(hint);controls();el.question.focus();
+}
+// Frees the preview as soon as the image is replaced or removed.
+function clearImage(){
+  if(attached) URL.revokeObjectURL(attached.url);
+  attached=null;
+  showAttachment();
+}
+function showAttachment(){
+  const box=$('attachments');
+  box.replaceChildren();
+  box.hidden=!attached;
+  if(!attached) return;
+  const chip=make('div','chip'), thumb=make('img'), label=make('span','label'), title=make('b','',attached.name), remove=make('button','remove');
+  thumb.src=attached.url;thumb.alt='';
+  title.title=attached.name;
+  label.append(title,make('small','',sizeText(attached.size)+' · image'));
+  remove.type='button';remove.title='Remove image';remove.setAttribute('aria-label','Remove image '+attached.name);
+  remove.append(icon('x'));
+  remove.onclick=()=>{clearImage();el.question.focus()};
+  chip.append(thumb,label,remove);
+  box.append(chip);
+}
+function sizeText(bytes){return bytes<1e6?Math.max(1,Math.round(bytes/1e3))+' KB':(bytes/1e6).toFixed(1)+' MB'}
+// At most 1600 px a side, as base64 for /api/ask. PNG stays PNG; anything else becomes JPEG.
+async function shrinkImage(item){
+  const img=item.img, scale=Math.min(1,MAX_SIDE/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas'), type=item.blob.type==='image/png'?'image/png':'image/jpeg';
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const context=canvas.getContext('2d');
+  // JPEG has no transparency: put see-through parts on white instead of black.
+  if(type==='image/jpeg'){context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height)}
+  context.drawImage(img,0,0,canvas.width,canvas.height);
+  const problem=()=>new Error('The image couldn’t be prepared. Attach it again.');
+  const blob=await new Promise((done,fail)=>canvas.toBlob(b=>b?done(b):fail(problem()),type,0.9));
+  const data=await new Promise((done,fail)=>{
+    const reader=new FileReader();
+    reader.onload=()=>done(String(reader.result).split(',')[1]);
+    reader.onerror=()=>fail(problem());
+    reader.readAsDataURL(blob);
+  });
+  return {type,data};
+}
+$('attachImage').onclick=()=>{$('attachMenu').hidePopover();$('imageFile').click()};
+$('imageFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) attachImage(file)};
+el.question.addEventListener('paste',e=>{
+  const file=[...e.clipboardData.files].find(item=>item.type.startsWith('image/'));
+  if(!file) return;  // Text pastes as usual.
+  e.preventDefault();
+  if(!busy&&!stopped) attachImage(file,'Pasted image.'+(file.type.split('/')[1]||'png'));
+});
+const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+let dragDepth=0;
+el.form.addEventListener('dragenter',e=>{if(!hasFiles(e)) return;e.preventDefault();dragDepth++;if(!busy&&!stopped) el.form.classList.add('dropping')});
+el.form.addEventListener('dragover',e=>{if(!hasFiles(e)) return;e.preventDefault();e.dataTransfer.dropEffect=busy||stopped?'none':'copy'});
+el.form.addEventListener('dragleave',e=>{if(hasFiles(e)&&--dragDepth<=0){dragDepth=0;el.form.classList.remove('dropping')}});
+el.form.addEventListener('drop',e=>{
+  if(!hasFiles(e)) return;
+  e.preventDefault();dragDepth=0;el.form.classList.remove('dropping');
+  if(!busy&&!stopped&&e.dataTransfer.files[0]) attachImage(e.dataTransfer.files[0]);
+});
+// A file dropped anywhere else would open in place of the app, so it's ignored there.
+window.addEventListener('dragover',e=>{if(hasFiles(e)) e.preventDefault()});
+window.addEventListener('drop',e=>{if(hasFiles(e)) e.preventDefault()});
 el.library.addEventListener('change',()=>{homeId='';changeScope(el.library.value)});
 el.scope.addEventListener('change',()=>changeScope(el.library.value,el.scope.value));
 el.model.addEventListener('change',async()=>{
