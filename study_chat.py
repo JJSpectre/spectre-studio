@@ -1217,7 +1217,30 @@ def checked_query(content):
     return phrase
 
 
-def prepare_question(data, query=None):
+def scope_files(data):
+    """The files chosen within one course, as (available, missing) paths. (None, []) means all files.
+    A missing file is never dropped silently: the caller stops and asks."""
+    value = data.get("scope_files")
+    if value is None:
+        return None, []
+    scope_id = data.get("scope")
+    if not isinstance(scope_id, str) or not scope_id.startswith("course:"):
+        raise AppError("Files can be chosen only within one course.")
+    if not isinstance(value, list) or not 1 <= len(value) <= 200:
+        raise AppError("Choose the files again.")
+    course = scope_id[len("course:"):]
+    indexed = {source_path(metadata["source"]) for metadata in index_rows()["metadatas"]
+               if metadata and metadata.get("course") == course and isinstance(metadata.get("source"), str)}
+    available, missing = [], []
+    for item in value:
+        path = item.get("path") if isinstance(item, dict) else None
+        if not isinstance(path, str) or not path.startswith(course + "/") or len(path) > 1000:
+            raise AppError("Choose the files again.")
+        (available if path in indexed and notes_file(path) is not None else missing).append(path)
+    return available, missing
+
+
+def prepare_question(data, query=None, chosen=None):
     image = question_image(data.get("image"))
     question = data.get("question", "")
     history = data.get("history", [])
@@ -1231,6 +1254,9 @@ def prepare_question(data, query=None):
         raise AppError("Choose Explain or Solve.")
     scope = search_scope(data.get("scope"))
     save_last_scope(scope.id)
+    if chosen:
+        # Only the chosen files: retrieval, named files, follow-ups and Solve's search_notes all use this scope.
+        scope = search_scope(scope.id, chosen)
     prior, earlier_image = [], False
     if isinstance(history, list):
         for turn in history[-2:]:
@@ -1249,6 +1275,8 @@ def prepare_question(data, query=None):
         # It also stays on the files the previous answer was narrowed to.
         if isinstance(history[-1], dict):
             files = file_list(history[-1].get("files", []))
+            if chosen:
+                files = [path for path in files if path in chosen]   # never wider than the chosen files
     else:
         query, ask = question, ask_part(question)
     if files:
@@ -1961,7 +1989,11 @@ def save_chat_turn(data, result):
     def clean(value, keys):
         return {key: str(value.get(key, ""))[:300] for key in keys} if isinstance(value, dict) else {}
     meta = data.get("chat_meta") if isinstance(data.get("chat_meta"), dict) else {}
+    files = meta.get("scope", {}).get("files") if isinstance(meta.get("scope"), dict) else None
     meta = {"library": clean(meta.get("library"), ("id", "name")), "scope": clean(meta.get("scope"), ("id", "label"))}
+    if isinstance(files, list):
+        meta["scope"]["files"] = [{"path": item["path"][:1000], "size": item.get("size"), "mtime": item.get("mtime")}
+                                  for item in files[:200] if isinstance(item, dict) and isinstance(item.get("path"), str)]
     question = data.get("question") if isinstance(data.get("question"), str) else ""
     turn = {"question": question.strip(), "had_image": data.get("image") is not None,
             "mode": data.get("mode") if data.get("mode") in ("explain", "solve") else "explain",
@@ -1977,6 +2009,9 @@ def save_chat_turn(data, result):
 
 
 def answer_question(data):
+    chosen, missing = scope_files(data)
+    if missing:
+        return {"scope_missing": {"available": chosen, "missing": missing}}
     timing, phrase = {}, None
     since = lambda start: round(time.monotonic() - start, 2)
     if data.get("image") is not None:
@@ -2001,7 +2036,7 @@ def answer_question(data):
             timing["image_query"] = since(step)
     step = time.monotonic()
     try:
-        scope, sources, messages = prepare_question(data, query=phrase)
+        scope, sources, messages = prepare_question(data, query=phrase, chosen=chosen)
     except FileChoice as choice:
         return {"choose": choice.args[0]}
     timing["retrieval"] = since(step)
@@ -2312,7 +2347,7 @@ def documents():
         except OSError:
             continue
         status = file_status(report.get(relative), passages.get(relative, 0), size, mtime)
-        courses[course].append(row(relative, size=size, status=status))
+        courses[course].append(row(relative, size=size, mtime=mtime, status=status))
     for relative in passages:
         if relative not in on_disk:
             courses.setdefault(relative.split("/", 1)[0], []).append(row(relative, size=None, status="gone"))
@@ -2392,6 +2427,15 @@ def open_saved_chat(data):
     for turn in chat["turns"]:
         for source in turn.get("sources") or []:
             source["exists"] = notes_file(source_path(str(source.get("name", "")))) is not None
+    # The chosen files: still there, gone, or changed since the chat (size or date differs).
+    from index_report import fingerprint
+    for item in (chat.get("scope") or {}).get("files") or []:
+        found = notes_file(str(item.get("path", "")))
+        if found is None:
+            item["state"] = "missing"
+        else:
+            size, mtime = fingerprint(found)
+            item["state"] = "changed" if (size, mtime) != (item.get("size"), item.get("mtime")) else "available"
     return chat
 
 

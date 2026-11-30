@@ -187,6 +187,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .open-original{margin-top:10px}.gone{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--warn);font-size:13.5px}.gone .icon{width:16px;height:16px;flex:none;margin-top:2px}
 .docs-tools{display:flex;flex-wrap:wrap;gap:12px;max-width:1270px;margin:0 auto;padding:14px 24px 0}.docs-tools .pick-box{width:230px;flex:none}.docs-tools .pick-box select{width:100%;max-width:none;padding-left:40px}.docs-tools .search-box{flex:1;min-width:200px}.docs-tools .search-box input{padding:9px 14px 9px 42px}
 .doc-chips{display:flex;flex-wrap:wrap;gap:8px;max-width:1270px;margin:0 auto;padding:12px 24px 0}.doc-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--quiet);font-size:13px}.doc-chip b{color:var(--ink);font-weight:600}.doc-chip[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}.doc-chip:hover:not(:disabled){border-color:var(--accent)}
+.import-result.doc-result{max-width:1222px;margin:12px auto 0}@media(max-width:760px){.import-result.doc-result{margin:12px 12px 0}}
 .docs-note{max-width:1270px;margin:0 auto;padding:10px 24px 0;color:var(--quiet);font-size:13.5px}.docs-list{max-width:1270px;margin:0 auto;padding:12px 24px 24px}
 .course-block{margin-bottom:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.course-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600}.course-head .icon{color:var(--accent)}.course-head span{color:var(--quiet);font-size:13px;font-weight:400}
 table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--quiet);font-size:12.5px;font-weight:500;text-align:left}.docs th.num,.docs td.num{text-align:right}
@@ -201,6 +202,12 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   .docs td{display:block;padding:0;border:0}.docs td:first-child{grid-column:1}.docs td.cell-acts{grid-column:2;grid-row:1}.docs td.cell{grid-column:1;color:var(--quiet);font-size:12.5px;text-align:left}
   .docs td.cell[data-label]::before{content:attr(data-label)" "}.docs-tools,.doc-chips,.docs-note,.docs-list{padding-left:12px;padding-right:12px}
 }
+.files-button{width:100%;padding:7px 23px 7px 9px;border:1px solid var(--control);border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.files-button:hover:not(:disabled){background:var(--raised)}
+.menu.files-menu{position-area:bottom span-right;width:min(400px,calc(100vw - 24px));padding:8px}.files-menu .search-box{margin-bottom:6px}.files-menu .search-box input{padding:6px 10px 6px 38px}
+.files-list{max-height:min(320px,50vh);overflow:auto}.files-list label{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;font-size:14px}.files-list label:hover{background:var(--raised)}.files-list input{flex:none;width:auto;margin:0}.files-list span{flex:1;min-width:0;overflow-wrap:anywhere}.files-list small{color:var(--quiet);font-size:12px}
+.files-acts{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.files-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;max-width:1032px;margin:0 auto 14px;color:var(--quiet);font-size:13.5px}.files-line .icon{width:16px;height:16px;color:var(--accent)}.files-line b{color:var(--ink);font-weight:600}.files-line .link{padding:0;border:0;background:none;color:var(--accent);text-decoration:underline}
+.files-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;max-width:1032px;margin:0 auto 14px;padding:10px 14px;border:1px solid var(--warn);border-radius:10px;color:var(--ink);font-size:14px}.files-banner>.icon{width:18px;height:18px;color:var(--warn)}.files-banner>span{flex:1;min-width:220px}
 .recent-all{margin-top:8px}.button.danger{background:#9b2c2c;border-color:#9b2c2c;color:#fff}.button.danger:hover:not(:disabled){background:#b23434}
 .choices{display:grid;gap:8px;margin-top:12px}.choice{display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--raised);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .choice .icon{color:var(--accent)}.choice span span{display:block;color:var(--quiet);font-size:13px}.choice:hover:not(:disabled){border-color:var(--accent)}
@@ -319,6 +326,8 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 <header class="bar">
   <div class="field wide"><label for="library">Library</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><select id="library" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
   <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+  <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
+    <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
 </header>
 <main class="pages">
@@ -357,6 +366,8 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <h1 class="sr">Chat</h1>
   <div class="scroll" id="scroll"><div class="thread" id="thread">
     <div class="chat-title" id="chatTitle" hidden></div>
+    <div class="files-banner" id="filesBanner" role="alert" hidden></div>
+    <div class="files-line" id="filesLine" hidden></div>
     <section class="welcome" id="welcome">
       <h2>Ask your notes</h2>
       <p>Each answer shows the passages from your own notes that it used.</p>
@@ -414,6 +425,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <button type="button" class="button" id="docUpdate"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Update index</button>
     </div>
     <div class="doc-chips" id="docChips" role="group" aria-label="Filter by status"></div>
+    <div class="import-result doc-result" id="docImportResult" role="status" hidden></div>
     <p class="docs-note" id="docsNote" hidden></p>
     <div class="docs-list" id="docsList"><p>Reading your documents…</p></div>
   </div>
@@ -504,6 +516,8 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='';
+// The files chosen within a course (empty: all files), and whether a missing one must be answered first.
+let scopeFiles=[], filesBlocked=false;
 const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
@@ -536,7 +550,8 @@ function showModelState(state){
   $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
 }
 function controls(){
-  el.send.disabled=busy||stopped||!indexed.length||!el.scope.value||(!el.question.value.trim()&&$('attachments').hidden);
+  el.send.disabled=busy||stopped||filesBlocked||!indexed.length||!el.scope.value||(!el.question.value.trim()&&$('attachments').hidden);
+  $('filesButton').disabled=busy||stopped;
   el.question.disabled=busy||stopped;
   el.library.disabled=busy||stopped||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
@@ -606,9 +621,11 @@ function showScope(libraryId='',scope=''){
     'Searching '+chosenLibrary().name+' · '+el.scope.selectedOptions[0].textContent;
   showStats();
   showStarters();
+  showFilesPicker();
 }
 function changeScope(libraryId,scope){
   showScope(libraryId,scope);
+  setScopeFiles([]);
   // A reopened chat whose library or course is gone keeps its answers while a new scope is chosen.
   if(currentChat?.missing){
     if(el.scope.value){currentChat.missing=false;Object.assign(currentChat,chatMeta());showChatTitle();notice(hint)}
@@ -1492,11 +1509,20 @@ async function ask(question,mode,files=[],image=null){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta()});
+    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
       showChoices(turn,reply,result.choose,question,mode,image);
       notice('Pick a file to continue.');
+      return;
+    }
+    if(result.scope_missing){
+      const gone=result.scope_missing.missing;
+      reply.textContent=gone.length+' of the chosen files '+(gone.length===1?'is':'are')+' no longer in notes, so nothing was searched.';
+      putBack(image);
+      if(!el.question.value) el.question.value=question;
+      showFilesProblem(scopeFiles.map(file=>({...file,state:gone.includes(file.path)?'missing':'available'})));
+      notice('Choose how to continue: see the note above the chat.',true);
       return;
     }
     if(result.needs_context){
@@ -1873,14 +1899,16 @@ async function indexImported(saved,course){
   try{
     const out=await updateIndex(saved);
     showImportResult({ok:true,saved,course,passages:out.file_passages});
-    if(onDocuments()){notice('Added “'+saved.split('/').pop()+'” to '+course+' and indexed it.');loadDocuments()}
+    if(onDocuments()) loadDocuments();
   }catch(error){
     showImportResult({ok:false,saved,course,error:error.message});
-    if(onDocuments()){notice('File saved. Index update failed: '+error.message,true);loadDocuments()}
+    if(onDocuments()) loadDocuments();
   }
 }
 function showImportResult(result){
-  const box=$('importResult');
+  // On the page that's showing: Documents or Chat. The other page's card is cleared.
+  const box=$(onDocuments()?'docImportResult':'importResult'), other=$(onDocuments()?'importResult':'docImportResult');
+  other.replaceChildren();other.hidden=true;
   box.replaceChildren();
   box.hidden=!result;
   if(!result) return;
@@ -1909,7 +1937,7 @@ function when(iso){
   return date.toLocaleDateString([],date.getFullYear()===now.getFullYear()?{month:'short',day:'numeric'}:{year:'numeric',month:'short',day:'numeric'});
 }
 function chatMeta(){
-  return {library:{id:el.library.value,name:chosenLibrary()?.name||''},scope:{id:el.scope.value,label:el.scope.selectedOptions[0]?.textContent||''}};
+  return {library:{id:el.library.value,name:chosenLibrary()?.name||''},scope:{id:el.scope.value,label:el.scope.selectedOptions[0]?.textContent||'',...(scopeFiles.length?{files:scopeFiles.map(fileFacts)}:{})}};
 }
 function showChatTitle(){
   const strip=$('chatTitle');
@@ -2027,6 +2055,11 @@ async function openChat(id){
   else{showScope('','');reset();showLibraries();showHome()}
   el.mode.value=chat.turns.at(-1)?.mode||'explain';
   currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:!known};
+  const chosen=(chat.scope?.files||[]).map(file=>({...file,name:file.path.split('/').pop()}));
+  if(known&&chosen.length){
+    if(chosen.some(file=>file.state==='missing')) showFilesProblem(chosen);
+    else setScopeFiles(chosen);
+  }
   for(const saved of chat.turns){
     const {turn,reply,label}=addTurn(saved.question);
     if(saved.had_image){const chip=make('span','no-image');chip.append(icon('image'),'Image (not saved)');turn.querySelector('.bubble').prepend(chip)}
@@ -2197,6 +2230,13 @@ function docMenu(file){
   open.onclick=async()=>{menu.hidePopover();try{notice((await api('open',{path:file.path})).message)}catch(error){notice(error.message,true)}};
   folder.onclick=async()=>{menu.hidePopover();try{await api('reveal',{path:file.path})}catch(error){notice(error.message,true)}};
   remove.onclick=()=>{menu.hidePopover();askRemove(file)};
+  if(file.passages&&['indexed','partial','previous','changed'].includes(file.status)){
+    const search=make('button');
+    search.type='button';
+    search.append(icon('chat'),'Search in Chat');
+    search.onclick=()=>{menu.hidePopover();searchInChat(file)};
+    menu.append(search);
+  }
   menu.append(open,folder,remove);
   return [button,menu];
 }
@@ -2227,6 +2267,89 @@ $('docCourse').addEventListener('change',showDocuments);
 $('docSearch').addEventListener('input',showDocuments);
 $('docUpdate').onclick=async()=>{try{await updateIndex()}catch(_){}await loadDocuments()};
 $('docAdd').onclick=()=>{importPrefer=$('docCourse').value;$('addFile').onclick()};
+// Choosing files within one course. Empty means all files. Citations keep what was shown;
+// this only decides what the next question searches, and it never widens by itself.
+const fileFacts=file=>({path:file.path,size:file.size,mtime:file.mtime});
+function setScopeFiles(files){
+  scopeFiles=files;filesBlocked=false;
+  $('filesBanner').hidden=true;$('filesBanner').replaceChildren();
+  showFilesPicker();controls();
+}
+function showFilesPicker(){
+  const course=el.scope.value.startsWith('course:')?el.scope.value.slice(7):'';
+  $('filesField').hidden=!course;
+  $('filesButton').textContent=!scopeFiles.length?'All files':scopeFiles.length===1?scopeFiles[0].name:scopeFiles.length+' files';
+  $('filesButton').title=scopeFiles.map(file=>file.path).join('\n')||'All files in '+course;
+  const line=$('filesLine');
+  line.replaceChildren();
+  line.hidden=!course||!scopeFiles.length;
+  if(line.hidden) return;
+  const all=make('button','link','Search all files');
+  all.type='button';
+  all.onclick=()=>{setScopeFiles([]);el.question.focus()};
+  const names=make('b','',scopeFiles.map(file=>file.name+(file.state==='changed'?' (changed since this chat)':'')).join(', '));
+  line.append(icon('files'),'Searching only ',names,' in '+course+' ·',all);
+}
+async function openFilesMenu(){
+  const course=el.scope.value.slice(7), list=$('filesList');
+  list.replaceChildren(make('p','','Reading the files…'));
+  try{const out=await apiWhenFree('documents');if(!out.updating) docData=out}catch(error){notice(error.message,true)}
+  const block=docData?.courses.find(item=>item.course===course);
+  const files=(block?.files||[]).filter(file=>file.passages&&file.status!=='gone');
+  const term=$('filesFind').value.trim().toLocaleLowerCase();
+  list.replaceChildren();
+  for(const file of files.filter(item=>item.path.toLocaleLowerCase().includes(term))){
+    const label=make('label'), box=make('input'), text=make('span','',file.name);
+    box.type='checkbox';box.value=file.path;box.checked=scopeFiles.some(item=>item.path===file.path);
+    if(file.folder) text.append(make('small','',' · '+file.folder));
+    label.append(box,text,make('small','',file.passages.toLocaleString()));
+    list.append(label);
+  }
+  if(!list.children.length) list.append(make('p','',files.length?'No files match.':'No indexed files in '+course+'.'));
+  list.dataset.files=JSON.stringify(files.map(file=>({path:file.path,name:file.name,size:file.size,mtime:file.mtime})));
+}
+$('filesMenu').addEventListener('toggle',e=>{if(e.newState==='open'){$('filesFind').value='';openFilesMenu();$('filesFind').focus()}});
+$('filesFind').addEventListener('input',openFilesMenu);
+$('filesAll').onclick=()=>{$('filesMenu').hidePopover();setScopeFiles([])};
+$('filesDone').onclick=()=>{
+  const known=JSON.parse($('filesList').dataset.files||'[]'), ticked=new Set([...$('filesList').querySelectorAll('input:checked')].map(box=>box.value));
+  // Ticks hidden by the find box still count.
+  for(const file of scopeFiles) if(!known.some(item=>item.path===file.path)) ticked.add(file.path);
+  const chosen=[...known.filter(file=>ticked.has(file.path)),...scopeFiles.filter(file=>ticked.has(file.path)&&!known.some(item=>item.path===file.path))];
+  $('filesMenu').hidePopover();
+  setScopeFiles(chosen);
+};
+// Some chosen files are gone: stop and ask. Never widen to the course by itself.
+function showFilesProblem(files){
+  const gone=files.filter(file=>file.state==='missing'), left=files.filter(file=>file.state!=='missing');
+  const course=el.scope.value.slice(7), banner=$('filesBanner'), text=make('span');
+  scopeFiles=left;filesBlocked=true;
+  banner.replaceChildren();banner.hidden=false;
+  text.append('This chat searched '+files.length+' file'+(files.length===1?'':'s')+' in '+course+'. ',make('b','',gone.map(file=>file.path.split('/').pop()).join(', ')),(gone.length===1?' is':' are')+' no longer in notes.');
+  banner.append(icon('alert'),text);
+  if(left.length){
+    const go=make('button','button primary','Continue with the '+left.length+' available file'+(left.length===1?'':'s'));
+    go.type='button';go.onclick=()=>{setScopeFiles(left);el.question.focus()};
+    banner.append(go);
+  }else{
+    const all=make('button','button','Search all files in '+course);
+    all.type='button';all.onclick=()=>{setScopeFiles([]);el.question.focus()};
+    banner.append(all);
+  }
+  const choose=make('button','button','Choose files');
+  choose.type='button';choose.onclick=()=>$('filesMenu').showPopover();
+  banner.append(choose);
+  showFilesPicker();controls();
+}
+// Documents ⋮ "Search in Chat": a new chat that searches only this file.
+function searchInChat(file){
+  const course=file.path.split('/')[0];
+  const group=libraries.find(item=>item.id!=='unsorted'&&item.courses.includes(course))||libraries.find(item=>item.id==='unsorted'&&item.courses.includes(course));
+  if(!group){notice(course+' isn’t in the index yet. Run Update index first.',true);return}
+  changeScope(group.id,'course:'+course);
+  setScopeFiles([{path:file.path,name:file.name,size:file.size,mtime:file.mtime}]);
+  showPage('chatPage');el.question.focus();
+}
 $('quit').onclick=async()=>{
   try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');showModelState('');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
   catch(error){notice(error.message,true)}
