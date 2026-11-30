@@ -65,6 +65,14 @@ def darken_title_bar(window):
         logging.exception("Could not darken the title bar")
 
 
+def pick_notes_file(window):
+    """The Windows file dialog for "Add a file to a course". Returns the chosen path or None."""
+    import webview
+
+    chosen = window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Notes (*.pdf;*.txt;*.md)",))
+    return chosen[0] if chosen else None
+
+
 def open_window():
     import study_chat as backend
     import webview
@@ -83,6 +91,8 @@ def open_window():
             "Spectre Studio", backend.ORIGIN, width=1360, height=860,
             min_size=(690, 510), background_color="#0b1118", text_select=True,
         )
+        # "Add a file to a course" opens the Windows file dialog on this window.
+        backend.PICK_FILE = lambda: pick_notes_file(window)
         window.events.before_show += lambda: enable_right_click(window)
         window.events.before_show += lambda: darken_title_bar(window)
         closing = Event()

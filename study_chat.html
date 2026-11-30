@@ -175,6 +175,10 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .checks{max-height:200px;min-height:60px;margin-top:8px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:auto;scrollbar-width:thin}.checks p{padding:8px 10px}
 .check{display:flex;align-items:center;gap:12px;padding:6px 10px;border-radius:6px;cursor:pointer}.check:hover{background:var(--raised)}.check input{flex:none;width:17px;height:17px;margin:0;accent-color:var(--accent)}.check span{min-width:0;overflow-wrap:anywhere}.check span span{display:block;color:var(--quiet);font-size:13px}
 .dialog-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.import-file{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--control);border-radius:9px;background:var(--raised)}.import-file .icon{width:26px;height:26px;flex:none;color:var(--accent)}.import-file>span{min-width:0}.import-file b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.import-file small{color:var(--quiet);font-size:12.5px}
+.dest{font-family:Consolas,monospace;font-size:13px;padding:8px 12px;border:1px dashed var(--line);border-radius:8px;overflow-wrap:anywhere}dialog .pick-box select{padding-left:40px}
+.choice-list{display:grid;gap:8px}.choice-list label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.choice-list input{flex:none;width:auto;margin:3px 0 0}.choice-list label>span{flex:1;min-width:0}.choice-list label:has(input:checked){border-color:var(--accent);background:var(--active)}.choice-list span span{display:block;color:var(--quiet);font-size:13px}
+.import-result{display:flex;gap:12px;align-items:flex-start;max-width:1032px;margin:8px auto 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.import-result>.icon{width:22px;height:22px;flex:none;margin-top:1px}.import-result.ok>.icon{color:var(--good)}.import-result.bad{border-color:var(--warn)}.import-result.bad>.icon{color:var(--warn)}.import-result>div{min-width:0}.import-result b{display:block}.import-result .path{display:block;font-family:Consolas,monospace;font-size:13px;color:var(--quiet);overflow-wrap:anywhere}.import-result p{margin:6px 0 0;color:var(--quiet);font-size:13.5px}.import-result .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 .choices{display:grid;gap:8px;margin-top:12px}.choice{display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--raised);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .choice .icon{color:var(--accent)}.choice span span{display:block;color:var(--quiet);font-size:13px}.choice:hover:not(:disabled){border-color:var(--accent)}
 .reasoning .excerpt{max-height:340px;overflow:auto}.live{color:var(--quiet);font-style:italic}
@@ -248,6 +252,8 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <symbol id="i-clip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 </svg>
 <!-- Our own circuit-trace art for the Dashboard's banner and the library cards. -->
 <svg hidden aria-hidden="true">
@@ -331,8 +337,9 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     </section>
   </div></div>
   <div class="bottom">
-    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
+    <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
   </div>
 </section>
@@ -391,6 +398,29 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary in-dialog">Delete library</button></div>
   </form>
 </dialog>
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <form id="importForm">
+    <h2 id="importTitle">Add a file to a course</h2>
+    <div class="import-file"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span><b id="importName"></b><small id="importFacts"></small></span></div>
+    <div class="pick"><label for="importCourse">Course</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="importCourse"></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+    <p>Saves to</p><div class="dest" id="importDest"></div>
+    <p>After copying, the index updates. Only the new file is read and embedded.</p>
+    <p class="error" id="importError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary in-dialog">Add and index</button></div>
+  </form>
+</dialog>
+<dialog id="conflictDialog" aria-labelledby="conflictTitle" aria-describedby="conflictText">
+  <form id="conflictForm">
+    <h2 id="conflictTitle"></h2>
+    <p id="conflictText"></p>
+    <fieldset class="choice-list" id="conflictChoices">
+      <label><input type="radio" name="conflictMode" value="keep" checked><span>Keep both<span id="conflictKeep"></span></span></label>
+      <label><input type="radio" name="conflictMode" value="replace"><span>Replace the existing file<span>The old file is kept in rag-study\.import_backups, and its passages are replaced in the index.</span></span></label>
+    </fieldset>
+    <p class="error" id="conflictError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel" id="conflictCancel">Cancel</button><button type="submit" class="button primary in-dialog" id="conflictGo">Continue</button></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
@@ -437,7 +467,7 @@ function controls(){
   // The whole choice, in case the dropdown is too narrow to show it.
   for(const select of [el.library,el.scope,el.model,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
   for(const id of ['new','notes','update','quit','clip']) $(id).disabled=busy||stopped;
-  for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog')) button.disabled=busy||stopped;
+  for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog,.import-result button')) button.disabled=busy||stopped;
   for(const button of document.querySelectorAll('.manage')) button.disabled=busy||stopped||library!=='ready'||Boolean(libraryProblem);
   $('librarySave').disabled=busy||stopped||draft?.stale;
   for(const id of ['homeAsk','homeSolve']) $(id).disabled=busy||stopped||!homeReady();
@@ -1665,7 +1695,9 @@ function showIndex({step='',percent=0,file,files,name,page,pages,done,total}={})
   bar.value=percent;
   number.textContent=percent+'%';
 }
-$('update').onclick=async()=>{
+// Update the index with the progress bars. file, if given, is a file in notes whose passages are counted.
+// Returns the result, or throws after showing the error.
+async function updateIndex(file){
   busy=true;controls();notice('');showIndex({step:'counting'});
   library='loading';showStats();
   let updating=true;
@@ -1673,9 +1705,109 @@ $('update').onclick=async()=>{
     try{const out=await api('progress');if(updating&&out.index.step) showIndex(out.index)}
     catch(_){}
   },500);
-  try{const out=await api('rebuild');showCourses(out);notice([out.message,...problems(out)].join(' · '),problems(out).length>0)}
-  catch(error){updating=false;notice(error.message,true);await refreshLibrary()}finally{updating=false;clearInterval(poll);showIndex();busy=false;controls();checkOcr()}
+  try{const out=await api('rebuild',file?{file}:{});showCourses(out);notice([out.message,...problems(out)].join(' · '),problems(out).length>0);return out}
+  catch(error){updating=false;notice(error.message,true);await refreshLibrary();throw error}finally{updating=false;clearInterval(poll);showIndex();busy=false;controls();checkOcr()}
+}
+$('update').onclick=()=>updateIndex().catch(()=>{});
+// "Add a file to a course". The server opens the Windows file dialog and copies the file;
+// the page only holds a one-time id for the picked file, never its path.
+let picked=null;
+$('addFile').onclick=async()=>{
+  $('attachMenu').hidePopover();
+  if(busy||stopped) return;
+  let out;
+  try{out=await api('import-pick')}catch(error){notice(error.message,true);return}
+  if(out.cancelled) return;
+  picked=out;
+  $('importName').textContent=$('importName').title=out.name;
+  $('importFacts').textContent=out.kind+' · '+sizeText(out.size)+' · from '+out.from_folder;
+  const select=$('importCourse');
+  select.replaceChildren();
+  for(const group of out.targets){
+    const box=document.createElement('optgroup');
+    box.label=group.library;
+    for(const course of group.courses){const option=document.createElement('option');option.value=option.textContent=course;box.append(option)}
+    select.append(box);
+  }
+  // Chat's course first, if it's a course folder.
+  const here=scopeCourses()[0];
+  if([...select.options].some(option=>option.value===here)) select.value=here;
+  showDestination();
+  $('importError').textContent='';
+  $('importDialog').showModal();
 };
+function showDestination(){$('importDest').textContent='notes\\'+$('importCourse').value+'\\'+(picked?.name||'')}
+$('importCourse').onchange=showDestination;
+$('importForm').onsubmit=e=>{e.preventDefault();sendImport()};
+$('conflictForm').onsubmit=e=>{
+  e.preventDefault();
+  if($('conflictDialog').dataset.kind==='identical') return $('conflictDialog').close();
+  sendImport($('conflictForm').elements.conflictMode.value);
+};
+// mode answers a same-name conflict: keep (a free name) or replace.
+async function sendImport(mode){
+  const course=$('importCourse').value, error=$('conflictDialog').open?$('conflictError'):$('importError');
+  error.textContent='';
+  busy=true;controls();
+  let out;
+  try{out=await api('import',{pick:picked.pick,course,...(mode?{mode}:{})})}
+  catch(problem){error.textContent=problem.message;return}
+  finally{busy=false;controls()}
+  if(out.conflict) return askConflict(out.conflict,course);
+  $('importDialog').close();$('conflictDialog').close();
+  if(out.identical) return showIdentical(out.identical,course);
+  await indexImported(out.saved,course);
+}
+function askConflict(conflict,course){
+  $('importDialog').close();
+  const dialog=$('conflictDialog');
+  dialog.dataset.kind='conflict';
+  $('conflictTitle').textContent='“'+picked.name+'” is already in '+course;
+  $('conflictText').textContent='The existing file is different: '+sizeText(conflict.size)+', changed '+new Date(conflict.modified).toLocaleDateString()+'. The new one is '+sizeText(conflict.new_size)+'.';
+  $('conflictKeep').textContent='Save the new one as “'+conflict.free_name+'”.';
+  $('conflictChoices').hidden=false;$('conflictCancel').hidden=false;$('conflictGo').textContent='Continue';
+  $('conflictForm').elements.conflictMode.value='keep';
+  $('conflictError').textContent='';
+  dialog.showModal();
+}
+function showIdentical(path,course){
+  const dialog=$('conflictDialog');
+  dialog.dataset.kind='identical';
+  $('conflictTitle').textContent='This file is already in '+course;
+  $('conflictText').textContent='It’s byte-for-byte the same as notes\\'+path.replaceAll('/','\\')+'. Nothing was copied.';
+  $('conflictChoices').hidden=true;$('conflictCancel').hidden=true;$('conflictGo').textContent='OK';
+  $('conflictError').textContent='';
+  dialog.showModal();
+}
+// Index the saved file. A failure keeps the file and offers Retry, which never copies it again.
+async function indexImported(saved,course){
+  showImportResult(null);
+  try{
+    const out=await updateIndex(saved);
+    showImportResult({ok:true,saved,course,passages:out.file_passages});
+  }catch(error){
+    showImportResult({ok:false,saved,course,error:error.message});
+  }
+}
+function showImportResult(result){
+  const box=$('importResult');
+  box.replaceChildren();
+  box.hidden=!result;
+  if(!result) return;
+  box.className='import-result '+(result.ok?'ok':'bad');
+  const body=make('div'), acts=make('div','acts');
+  const where='notes\\'+result.saved.replaceAll('/','\\');
+  const count=result.ok&&result.passages!=null?' · '+result.passages.toLocaleString()+' passage'+(result.passages===1?'':'s'):'';
+  body.append(make('b','',result.ok?'Added to '+result.course+' and indexed':'File saved. Index update failed.'),make('span','path',where+count));
+  if(!result.ok) body.append(make('p','',result.error));
+  const button=(text,cls,action)=>{const node=make('button','button'+(cls?' '+cls:''),text);node.type='button';node.onclick=action;acts.append(node)};
+  if(!result.ok) button('Retry indexing','primary',()=>indexImported(result.saved,result.course));
+  button('Show in folder','',async()=>{try{await api('reveal',{path:result.saved})}catch(error){notice(error.message,true)}});
+  button('Dismiss','',()=>showImportResult(null));
+  body.append(acts);
+  box.append(icon(result.ok?'check':'alert'),body);
+  controls();
+}
 $('quit').onclick=async()=>{
   try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');showModelState('');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
   catch(error){notice(error.message,true)}

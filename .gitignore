@@ -20,6 +20,8 @@ last_index_check.*
 
 # Backup copies from earlier updates
 *.before-*
+# Old files that "Replace" swapped out when adding a file to a course
+/.import_backups/
 
 # Private working notes
 README-CLAUDE.txt

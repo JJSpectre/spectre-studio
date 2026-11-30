@@ -32,6 +32,14 @@ LOG = ROOT / "study-chat.log"
 LAST_COURSE = ROOT / "last_course.txt"
 LAST_CHECK = ROOT / "last_index_check.txt"
 LIBRARIES_FILE = ROOT / "libraries.toml"
+NOTES = ROOT / "notes"
+# Old files that "Replace" swapped out. Outside notes, so they are never indexed.
+IMPORT_BACKUPS = ROOT / ".import_backups"
+# Opens the Windows file dialog and returns the chosen path or None. Set by study_app.pyw;
+# None in browser mode. PICKS maps a one-time id to a picked path, so the page never sends a path.
+PICK_FILE = None
+PICKS = {}
+PICK_SECONDS = 600
 # The libraries as last shown on the page. A question uses these, so what it searches
 # matches what the page says. Read again when the app opens, after Update index,
 # and after the Knowledge Libraries page saves.
@@ -2150,6 +2158,76 @@ def rebuild(progress_callback=None):
     return result
 
 
+def import_pick():
+    """Open the file dialog. The chosen file is remembered under a one-time id for the import."""
+    from importer import ImportProblem, check_source, import_targets
+    if PICK_FILE is None:
+        raise AppError("Adding files works in the Spectre Studio desktop app. "
+                       "You can also copy files into a course folder and click Update index.")
+    chosen = PICK_FILE()
+    if not chosen:
+        return {"cancelled": True}
+    try:
+        facts = check_source(chosen)
+    except ImportProblem as error:
+        raise AppError(str(error)) from None
+    now = time.monotonic()
+    for pick in [pick for pick, (_, at) in PICKS.items() if now - at > PICK_SECONDS]:
+        del PICKS[pick]
+    while len(PICKS) >= 5:
+        del PICKS[next(iter(PICKS))]
+    pick = secrets.token_urlsafe(16)
+    PICKS[pick] = (Path(chosen), now)
+    return {"pick": pick, **facts, "targets": import_targets(NOTES, LIBRARIES)}
+
+
+def import_file(data):
+    """Copy the picked file into a course, or say why not. mode answers a same-name conflict."""
+    from importer import ImportProblem, do_import, plan_import
+    pick = data.get("pick")
+    entry = PICKS.get(pick) if isinstance(pick, str) else None
+    if entry is None or time.monotonic() - entry[1] > PICK_SECONDS:
+        raise AppError("Choose the file again. The last choice expired or was already added.")
+    source, mode = entry[0], data.get("mode")
+    try:
+        plan = plan_import(NOTES, data.get("course"), source)
+        if "identical" in plan:
+            del PICKS[pick]
+            return plan
+        if "conflict" in plan and mode not in ("keep", "replace"):
+            return plan
+        result = do_import(NOTES, data["course"], source, "new" if "new" in plan else mode, IMPORT_BACKUPS)
+    except ImportProblem as error:
+        raise AppError(str(error)) from None
+    except OSError as error:
+        raise AppError(f"The file couldn't be copied ({error.strerror or error}). Nothing was changed.") from None
+    del PICKS[pick]
+    print(f"[import] {source} -> notes/{result['saved']}" + (f" (old file kept at {result['backup']})"
+                                                           if result["backup"] else ""), flush=True)
+    return result
+
+
+def file_passages(relative):
+    """How many indexed passages came from this file in notes."""
+    return sum(1 for metadata in index_rows()["metadatas"]
+               if metadata and source_path(metadata.get("source", "")) == relative)
+
+
+def reveal(data):
+    """Open Explorer with a file in notes selected."""
+    relative = data.get("path")
+    if not isinstance(relative, str) or not relative or len(relative) > 1000:
+        raise AppError("That file isn't in the notes folder.")
+    root = NOTES.resolve()
+    target = (root / relative).resolve()
+    if root not in target.parents or not target.is_file():
+        raise AppError("That file isn't in the notes folder anymore.")
+    if os.name != "nt":
+        raise AppError("Open the notes folder from your file manager.")
+    subprocess.Popen(["explorer", f"/select,{target}"], creationflags=NO_WINDOW)
+    return {"message": "Opened the folder."}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -2225,6 +2303,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "Choose a library or course."})
             save_last_scope(scope)
             return self.reply(200, {"message": "Search scope saved."})
+        if self.path == "/api/import-pick":
+            # Doesn't take WORK while the file dialog is open. The copy itself does.
+            try:
+                return self.reply(200, import_pick())
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
+            except Exception:
+                traceback.print_exc()
+                return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
         if not WORK.acquire(blocking=False):
             return self.reply(409, {"error": "Spectre Studio is busy. Wait for the current task to finish."})
         try:
@@ -2244,6 +2331,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = ask(data)
             elif self.path == "/api/rebuild":
                 result = rebuild()
+                if isinstance(data.get("file"), str):
+                    result["file_passages"] = file_passages(data["file"])
+            elif self.path == "/api/import":
+                result = import_file(data)
+            elif self.path == "/api/reveal":
+                result = reveal(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")
