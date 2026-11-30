@@ -331,7 +331,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     </section>
   </div></div>
   <div class="bottom">
-    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…" required></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
   </div>
@@ -428,7 +428,7 @@ function showModelState(state){
   $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
 }
 function controls(){
-  el.send.disabled=busy||stopped||!indexed.length||!el.scope.value||!el.question.value.trim();
+  el.send.disabled=busy||stopped||!indexed.length||!el.scope.value||(!el.question.value.trim()&&$('attachments').hidden);
   el.question.disabled=busy||stopped;
   el.library.disabled=busy||stopped||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
@@ -1136,7 +1136,9 @@ function addSources(turn,sources,timing,searched){
   const count=(n,word)=>n+' '+word+(n===1?'':'s');
   fact('layers','Retrieved: '+count(sources.length,'passage')+' from '+count(files.size,'file'));
   fact('folder','Searched: '+(searched.files.length?searched.files.join(', '):searched.label));
+  if(searched.query) fact('search','Searched your notes for: '+searched.query);
   if(timing){
+    if(timing.image_query!==undefined) fact('clock','Reading image: '+timing.image_query+' s');
     fact('clock','Retrieval: '+timing.retrieval+' s');
     fact('clock','Model setup: '+timing.model_setup+' s');
     fact('clock','Answer: '+timing.answer+' s');
@@ -1350,7 +1352,7 @@ function showAnswer(target,value,citations,finished=true){
 el.form.addEventListener('submit',e=>{
   e.preventDefault();
   const question=el.question.value.trim();
-  if(busy||stopped||!question||!indexed.length||!el.scope.value) return;
+  if(busy||stopped||(!question&&!attached)||!indexed.length||!el.scope.value) return;
   el.question.value='';
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
   const image=attached;
@@ -1359,6 +1361,10 @@ el.form.addEventListener('submit',e=>{
 });
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
+// Put an image back in the composer for a retry, with its own preview, so the one in the thread stays.
+function putBack(image){
+  if(image&&!attached){attached={...image,url:URL.createObjectURL(image.blob)};showAttachment();controls()}
+}
 // files are the student's choices, if a file name in the question could mean several files.
 // image is the attached image, if any. Asking again after a file choice reuses it.
 async function ask(question,mode,files=[],image=null){
@@ -1380,12 +1386,18 @@ async function ask(question,mode,files=[],image=null){
       notice('Pick a file to continue.');
       return;
     }
+    if(result.needs_context){
+      reply.textContent=result.needs_context;
+      putBack(image);
+      notice('Add a crop or a few words, then ask again.');
+      return;
+    }
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citations=addSources(turn,result.sources,result.timing,result.searched);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
-    history.push({question,files:result.searched.files});
+    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files});
     showPlaceholder();
     if(result.model) showModelState('loaded');
     online(true);
@@ -1395,8 +1407,7 @@ async function ask(question,mode,files=[],image=null){
     showModelState('');
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
-    // Put the image back for a retry, with its own preview, so the one in the thread stays.
-    if(image&&!attached){attached={...image,url:URL.createObjectURL(image.blob)};showAttachment()}
+    putBack(image);
     notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
@@ -1453,7 +1464,7 @@ function showAttachment(){
   label.append(title,make('small','',sizeText(attached.size)+' · image'));
   remove.type='button';remove.title='Remove image';remove.setAttribute('aria-label','Remove image '+attached.name);
   remove.append(icon('x'));
-  remove.onclick=()=>{clearImage();el.question.focus()};
+  remove.onclick=()=>{clearImage();controls();el.question.focus()};
   chip.append(thumb,label,remove);
   box.append(chip);
 }

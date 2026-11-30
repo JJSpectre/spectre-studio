@@ -1136,13 +1136,82 @@ def image_pixels(raw, kind):
     return None
 
 
-def prepare_question(data):
+# An image with no typed question: the model first reads one search phrase from it.
+QUERY_PROMPT = (
+    "You turn a student's image into one search phrase for their class notes. Reply with JSON only: "
+    '{"query": "<phrase>"} or {"query": null}. The phrase names the topic or method the image asks '
+    'about, in 2 to 8 words, for example "one-proportion z confidence interval". Do not describe the '
+    "image. Leave out numbers and other calculation inputs unless they identify the source. Keep exact "
+    "lookup terms that appear in the image, such as calculator commands (1-PropZInt), part or fault "
+    "codes (P0302) and error codes, exactly as written. If the image is unreadable or you can't tell "
+    'what it asks about, return {"query": null}.'
+)
+QUERY_FORMAT = {"type": "json_schema", "json_schema": {"name": "search_phrase", "strict": True, "schema": {
+    "type": "object", "properties": {"query": {"type": ["string", "null"]}},
+    "required": ["query"], "additionalProperties": False}}}
+NEEDS_CONTEXT = ("I couldn't tell what to search for from this image. Crop it to the part you're "
+                 "asking about, or type a few words with it.")
+
+
+class NeedsContext(Exception):
+    """The image gave no usable search phrase, so nothing is searched."""
+
+
+def image_query(instance, image):
+    """The search phrase for an image-only question. Raises NeedsContext if there isn't one."""
+    payload = {"model": instance, "temperature": 0, "max_tokens": 80, "reasoning_effort": "none",
+               "response_format": QUERY_FORMAT, "messages": [
+                   {"role": "system", "content": QUERY_PROMPT},
+                   {"role": "user", "content": [
+                       {"type": "image_url", "image_url": {"url": image}},
+                       {"type": "text", "text": "Give the search phrase for this image."}]}]}
+    request = Request(BASE_URL + "/v1/chat/completions", data=json.dumps(payload).encode("utf-8"),
+                      headers={"Content-Type": "application/json"})
+    LIVE.clear()
+    LIVE.update(phase="tool", detail="Reading the image to choose a search", tokens=0, answer="")
+    try:
+        with urlopen(request, timeout=IDLE_TIMEOUT) as response:
+            reply = json.loads(response.read())
+        content = reply["choices"][0]["message"].get("content")
+    except HTTPError as error:
+        raise AppError(f"Reading the image failed. {lm_http_error(error)} "
+                       "Try again, or type a few words with the image.") from error
+    except (URLError, TimeoutError, ConnectionError) as error:
+        raise AppError("Reading the image failed: LM Studio didn't answer. Check that the model is "
+                       "loaded, then try again, or type a few words with the image.") from error
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        content = None   # A malformed reply counts as no phrase.
+    finally:
+        LIVE.clear()
+    return checked_query(content)
+
+
+def checked_query(content):
+    """The phrase from the model's reply, or NeedsContext. Never a stand-in phrase."""
+    if not isinstance(content, str):
+        raise NeedsContext
+    try:
+        value = json.loads(split_reasoning(content)[1].strip())
+    except ValueError:
+        raise NeedsContext from None
+    phrase = value.get("query") if isinstance(value, dict) and set(value) == {"query"} else None
+    if not isinstance(phrase, str) or "\n" in phrase.strip():
+        raise NeedsContext
+    phrase = phrase.strip()
+    if not 3 <= len(phrase) <= 120 or not keyword_words(phrase):
+        raise NeedsContext
+    return phrase
+
+
+def prepare_question(data, query=None):
+    image = question_image(data.get("image"))
     question = data.get("question", "")
     history = data.get("history", [])
-    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1800:
+    # An empty question is allowed only for an image, once a phrase was read from it.
+    if not isinstance(question, str) or len(question.strip()) > 1800 \
+            or not (question.strip() or (image and query)):
         raise AppError("Enter a question between 1 and 1,800 characters.")
     question = question.strip()
-    image = question_image(data.get("image"))
     mode = data.get("mode", "explain")
     if mode not in ("explain", "solve"):
         raise AppError("Choose Explain or Solve.")
@@ -1155,8 +1224,11 @@ def prepare_question(data):
                 prior.append(turn["question"][:350])
     # Only carry context into retrieval when a question points back to earlier turns.
     follow_up = re.search(r"^(?:why\b|how about\b|what about\b|(?:what|how)\b[^.!?]{0,35}\b(?:it|that|this|they|those|them)\b)", question, re.I)
-    files = named_files(question, scope, file_list(data.get("files", [])))
-    if prior and follow_up and not files:
+    files = [] if query else named_files(question, scope, file_list(data.get("files", [])))
+    if query:
+        # Image only: search the same scope with the phrase read from the image.
+        ask = query
+    elif prior and follow_up and not files:
         # A short follow-up says too little by itself, so it isn't split up.
         query = ask = prior[-1] + "\nFollow-up: " + question
         # It also stays on the files the previous answer was narrowed to.
@@ -1176,9 +1248,10 @@ def prepare_question(data):
     )
     prior_text = "\n".join(prior) if prior else "(none)"
     heading = "Problem to solve" if mode == "solve" else "Current question"
+    shown = question or "(No question typed: answer what the attached image asks.)"
     prompt = (
         f"{scope.heading}\nPrevious questions (for context only):\n{prior_text}\n\n"
-        f"{heading}: {question}\n\nRetrieved notes:\n{context}"
+        f"{heading}: {shown}\n\nRetrieved notes:\n{context}"
     )
     content = prompt
     if image:
@@ -1855,34 +1928,55 @@ def generate_answer(model_id, messages, *, label="", tools=None):
 
 
 def ask(data):
-    started = time.monotonic()
-    try:
-        scope, sources, messages = prepare_question(data)
-    except FileChoice as choice:
-        return {"choose": choice.args[0]}
-    retrieved = time.monotonic()
-    searched = {"label": scope.label, "files": scope.files}
-    if not sources:
-        return {"answer": "I couldn't find any notes in what you selected.", "sources": [],
-                "searched": searched}
+    timing, phrase = {}, None
+    since = lambda start: round(time.monotonic() - start, 2)
     if data.get("image") is not None:
         row = model_catalog().get(ACTIVE_MODEL, {})
         if (row.get("capabilities") or {}).get("vision") is False:
             raise AppError(f"{display_model(ACTIVE_MODEL, row)} can't read images. "
                            "Switch to Qwen 27B or remove the image.")
-    instance, name = activate_model(ACTIVE_MODEL)
-    loaded = time.monotonic()
+        question = data.get("question")
+        if isinstance(question, str) and not question.strip():
+            # No typed question: the model reads a search phrase from the image first,
+            # so it is set up before the search instead of after it.
+            image = question_image(data["image"])
+            step = time.monotonic()
+            instance, name = activate_model(ACTIVE_MODEL)
+            timing["model_setup"] = since(step)
+            step = time.monotonic()
+            try:
+                phrase = image_query(instance, image)
+            except NeedsContext:
+                timing["image_query"] = since(step)
+                return {"needs_context": NEEDS_CONTEXT, "timing": timing}
+            timing["image_query"] = since(step)
+    step = time.monotonic()
+    try:
+        scope, sources, messages = prepare_question(data, query=phrase)
+    except FileChoice as choice:
+        return {"choose": choice.args[0]}
+    timing["retrieval"] = since(step)
+    searched = {"label": scope.label, "files": scope.files}
+    if phrase:
+        searched["query"] = phrase
+    if not sources:
+        text = (f"I couldn't find notes about “{phrase}” in what you selected." if phrase
+                else "I couldn't find any notes in what you selected.")
+        return {"answer": text, "sources": [], "searched": searched}
+    if phrase is None:
+        step = time.monotonic()
+        instance, name = activate_model(ACTIVE_MODEL)
+        timing["model_setup"] = since(step)
     # Solve mode gets the calculator and note search. search_notes adds
     # passages to this same sources list, so new citations line up.
     # It searches the same scope, including any file the question named.
     tools = ({"scope": scope, "sources": sources, "searches": 0}
              if data.get("mode") == "solve" else None)
+    step = time.monotonic()
     answer, reasoning, tool_log = generate_answer(instance, messages, label=name, tools=tools)
+    timing["answer"] = since(step)
     return {"answer": answer, "reasoning": reasoning, "tools": tool_log, "sources": sources,
-            "searched": searched, "model": name, "timing": {
-        "retrieval": round(retrieved - started, 2), "model_setup": round(loaded - retrieved, 2),
-        "answer": round(time.monotonic() - loaded, 2),
-    }}
+            "searched": searched, "model": name, "timing": timing}
 
 
 def chunk_metadata(chunk):
