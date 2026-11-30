@@ -10,6 +10,9 @@ from threading import Event, Thread
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "study-chat-desktop.log"
 ICON = ROOT / "spectre-studio.ico"
+# Windows groups taskbar buttons by this ID. Without it,
+# the window counts as Python and shows Python's icon.
+APP_ID = "SpectreStudio.Desktop"
 
 
 def enable_right_click(window):
@@ -150,6 +153,10 @@ def main():
             stream=stream, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
         )
         try:
+            try:
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+            except Exception:
+                logging.exception("Could not set the taskbar app ID")
             launch_windows()
         except Exception as error:
             logging.exception("Desktop startup failed")

@@ -78,7 +78,7 @@ With Qwen split across both GPUs, generation ran at about 42 tokens/s (about 35 
            ...
    ```
 4. In LM Studio, load a chat model and turn on the **Local Server** (port 1234).
-5. Double-click **Setup Spectre Studio.cmd** once. It creates a **Spectre Studio** shortcut on your desktop.
+5. Double-click **Setup Spectre Studio.cmd** once. It builds **SpectreStudio.exe** (a small launcher with the app's icon) and creates **Spectre Studio** shortcuts on your desktop and in the Start Menu. To pin the app, right-click its taskbar button while it's open and choose **Pin to taskbar**. If you move the rag-study folder, run Setup again.
 6. Open Spectre Studio from the shortcut, go to the **Knowledge Libraries** page and click **Update index** to build the search database.
 
 ## Libraries
