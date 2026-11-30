@@ -7,6 +7,7 @@ import json
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -38,7 +39,15 @@ def _write(path, chat):
     temporary = path.with_name(f".{path.name}.saving")
     try:
         temporary.write_text(json.dumps(chat, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temporary, path)
+        for attempt in range(10):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                # Windows refuses while another request is reading the file. Reads are quick.
+                if attempt == 9:
+                    raise
+                time.sleep(0.05)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise

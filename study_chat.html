@@ -466,7 +466,7 @@ const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screen
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
   const out=await r.json();
-  if(!r.ok) throw new Error(out.error||'Request failed.');
+  if(!r.ok){const error=new Error(out.error||'Request failed.');error.status=r.status;throw error}
   return out;
 }
 function notice(text,error=false){
@@ -1892,8 +1892,28 @@ function savedSource(source,path){
   gone.append(icon('alert'),'This file is no longer in notes. Open original is unavailable; the excerpt above is what was cited.');
   return gone;
 }
+// A request the server refused only because another task held it (409) did nothing, so it's safe to
+// send again. Saved chats wait calmly, retry, and clear the waiting line once they get through.
+const waitingLine='Waiting for the current task to finish…';
+async function apiWhenFree(path,data){
+  for(let tries=0;;tries++){
+    try{
+      const out=await api(path,data);
+      if(tries&&el.message.textContent===waitingLine) notice(hint);
+      return out;
+    }catch(error){
+      if(error.status!==409||tries>=240) throw error;
+      if(!tries) notice(waitingLine);
+      await new Promise(done=>setTimeout(done,500));
+    }
+  }
+}
+let chatsProblem='';
 async function loadChats(){
-  try{chatList=(await api('chats')).chats}catch(error){notice(error.message,true);return}
+  try{chatList=(await apiWhenFree('chats')).chats}catch(error){chatsProblem=error.message;notice(error.message,true);return}
+  // An earlier failure of this list is cleared once it loads, but never a newer message.
+  if(chatsProblem&&el.message.textContent===chatsProblem) notice(hint);
+  chatsProblem='';
   showChats();showRecent();
 }
 function showChats(){
@@ -1951,9 +1971,11 @@ function showRecent(){
 }
 // Reopen a saved chat in Chat, drawn the same way as live answers, ready to continue.
 async function openChat(id){
+  // At startup, wait for the libraries, or every chat would look like its course is gone.
+  await statusReady;
   if(busy||stopped){notice('Wait for the current answer to finish.',true);return}
   let chat;
-  try{chat=await api('chat',{id})}catch(error){notice(error.message,true);return}
+  try{chat=await apiWhenFree('chat',{id})}catch(error){notice(error.message,true);return}
   const group=libraries.find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
@@ -1985,7 +2007,7 @@ $('renameForm').onsubmit=async e=>{
   const title=$('renameInput').value.trim();
   if(!title){$('renameError').textContent='Enter a title.';return}
   try{
-    const out=await api('chat-rename',{id:renaming.id,title});
+    const out=await apiWhenFree('chat-rename',{id:renaming.id,title});
     if(currentChat?.id===out.id){currentChat.title=out.title;showChatTitle()}
     $('renameDialog').close();
     await loadChats();
@@ -2001,7 +2023,7 @@ function askChatDelete(chat){
 $('chatDeleteForm').onsubmit=async e=>{
   e.preventDefault();
   try{
-    await api('chat-delete',{id:deleting.id});
+    await apiWhenFree('chat-delete',{id:deleting.id});
     if(currentChat?.id===deleting.id){currentChat=null;showChatTitle()}
     $('chatDeleteDialog').close();
     notice('Chat deleted.');
@@ -2016,7 +2038,7 @@ $('quit').onclick=async()=>{
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
-api('status').then(out=>{online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
+const statusReady=api('status').then(out=>{online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,'LM Studio · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>
 </body>

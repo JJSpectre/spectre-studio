@@ -70,6 +70,8 @@ PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
 TOKEN = secrets.token_urlsafe(32)
 WORK = threading.Lock()
+# Which request holds WORK, and which requests it has refused (each logged once).
+WORK_FOR = {"path": "", "refused": set()}
 EMBEDDER = None
 CLIENT = None
 COLLECTION = None
@@ -2399,8 +2401,28 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
+        if self.path in ("/api/chats", "/api/chat"):
+            # Read-only: these only read saved chat files, so they don't wait for other work.
+            try:
+                if self.path == "/api/chats":
+                    from chats import list_chats
+                    result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
+                        f"[chats] skipped {name}: {why}", flush=True))}
+                else:
+                    result = open_saved_chat(data)
+                return self.reply(200, result)
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
+            except Exception:
+                traceback.print_exc()
+                return self.reply(500, {"error": f"Spectre Studio encountered an error. See {LOG.name} in rag-study."})
         if not WORK.acquire(blocking=False):
+            # The page retries, so each refused route is logged once per task that holds WORK.
+            if self.path not in WORK_FOR["refused"]:
+                WORK_FOR["refused"].add(self.path)
+                print(f"[busy] {self.path} refused while {WORK_FOR['path'] or 'another task'} was running", flush=True)
             return self.reply(409, {"error": "Spectre Studio is busy. Wait for the current task to finish."})
+        WORK_FOR["path"], WORK_FOR["refused"] = self.path, set()
         try:
             if self.path == "/api/status":
                 result = app_status()
@@ -2424,12 +2446,6 @@ class Handler(BaseHTTPRequestHandler):
                 result = import_file(data)
             elif self.path == "/api/reveal":
                 result = reveal(data)
-            elif self.path == "/api/chats":
-                from chats import list_chats
-                result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
-                    f"[chats] skipped {name}: {why}", flush=True))}
-            elif self.path == "/api/chat":
-                result = open_saved_chat(data)
             elif self.path == "/api/chat-rename":
                 from chats import rename_chat
                 result = saved_chats(rename_chat, data.get("id"), data.get("title"))
@@ -2460,6 +2476,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if self.path == "/api/rebuild":
                 self.clear_index_progress()
+            WORK_FOR["path"] = ""
             WORK.release()
 
     @staticmethod
