@@ -40,6 +40,8 @@ IMPORT_BACKUPS = ROOT / ".import_backups"
 PICK_FILE = None
 PICKS = {}
 PICK_SECONDS = 600
+# Saved chats, one JSON file each. Private: kept out of Git, never sent anywhere.
+CHATS = ROOT / "saved_chats"
 # The libraries as last shown on the page. A question uses these, so what it searches
 # matches what the page says. Read again when the app opens, after Update index,
 # and after the Knowledge Libraries page saves.
@@ -1225,11 +1227,12 @@ def prepare_question(data, query=None):
         raise AppError("Choose Explain or Solve.")
     scope = search_scope(data.get("scope"))
     save_last_scope(scope.id)
-    prior = []
+    prior, earlier_image = [], False
     if isinstance(history, list):
         for turn in history[-2:]:
             if isinstance(turn, dict) and isinstance(turn.get("question"), str):
                 prior.append(turn["question"][:350])
+                earlier_image = earlier_image or turn.get("image") is True
     # Only carry context into retrieval when a question points back to earlier turns.
     follow_up = re.search(r"^(?:why\b|how about\b|what about\b|(?:what|how)\b[^.!?]{0,35}\b(?:it|that|this|they|those|them)\b)", question, re.I)
     files = [] if query else named_files(question, scope, file_list(data.get("files", [])))
@@ -1261,6 +1264,9 @@ def prepare_question(data, query=None):
         f"{scope.heading}\nPrevious questions (for context only):\n{prior_text}\n\n"
         f"{heading}: {shown}\n\nRetrieved notes:\n{context}"
     )
+    if earlier_image:
+        prompt += ("\n\nAn earlier question in this chat had an attached image that isn't available now. "
+                   "If answering needs that image, say so and suggest re-attaching it.")
     content = prompt
     if image:
         # Sent in the OpenAI form LM Studio accepts: the text, then the image.
@@ -1936,6 +1942,37 @@ def generate_answer(model_id, messages, *, label="", tools=None):
 
 
 def ask(data):
+    """Answer a question, then save it to its chat. Errors, file choices and
+    needs-context replies return early and are never saved."""
+    result = answer_question(data)
+    if "answer" in result:
+        result["chat"] = save_chat_turn(data, result)
+    return result
+
+
+def save_chat_turn(data, result):
+    """Add the answered question to its saved chat. The image itself is never saved."""
+    from chats import ChatProblem, save_turn
+
+    def clean(value, keys):
+        return {key: str(value.get(key, ""))[:300] for key in keys} if isinstance(value, dict) else {}
+    meta = data.get("chat_meta") if isinstance(data.get("chat_meta"), dict) else {}
+    meta = {"library": clean(meta.get("library"), ("id", "name")), "scope": clean(meta.get("scope"), ("id", "label"))}
+    question = data.get("question") if isinstance(data.get("question"), str) else ""
+    turn = {"question": question.strip(), "had_image": data.get("image") is not None,
+            "mode": data.get("mode") if data.get("mode") in ("explain", "solve") else "explain",
+            **{key: result.get(key) for key in ("answer", "reasoning", "tools", "sources", "searched", "model", "timing")}}
+    chat_id = data.get("chat") if isinstance(data.get("chat"), str) else None
+    try:
+        saved = save_turn(CHATS, chat_id, meta, turn)
+    except (ChatProblem, OSError) as error:
+        # The answer still shows; only saving failed.
+        print(f"[chats] couldn't save an answer: {error}", flush=True)
+        return {"error": "This answer couldn't be added to Saved chats."}
+    return {"id": saved["id"], "title": saved["title"], "created": saved["created"]}
+
+
+def answer_question(data):
     timing, phrase = {}, None
     since = lambda start: round(time.monotonic() - start, 2)
     if data.get("image") is not None:
@@ -2228,6 +2265,56 @@ def reveal(data):
     return {"message": "Opened the folder."}
 
 
+def saved_chats(action, *args):
+    """Run a chats.py action on the saved-chats folder, with its message as a plain error."""
+    from chats import ChatProblem
+    try:
+        return action(CHATS, *args)
+    except ChatProblem as error:
+        raise AppError(str(error)) from None
+
+
+def notes_file(relative):
+    """The file a chat may open: inside notes, a type the indexer reads, with no link or
+    junction anywhere on the way from notes to it. None otherwise."""
+    from importer import EXTENSIONS
+    if not isinstance(relative, str) or not relative or len(relative) > 1000:
+        return None
+    root = NOTES.resolve()
+    named = root / relative
+    target = named.resolve()
+    if root not in target.parents or not target.is_file() or target.suffix.lower() not in EXTENSIONS:
+        return None
+    part = named
+    while part != root and part != part.parent:
+        if part.is_symlink() or part.is_junction():
+            return None
+        part = part.parent
+    return target
+
+
+def open_saved_chat(data):
+    """A saved chat, with each cited file marked as still in notes or not."""
+    from chats import load_chat
+    chat = saved_chats(load_chat, data.get("id"))
+    for turn in chat["turns"]:
+        for source in turn.get("sources") or []:
+            source["exists"] = notes_file(source_path(str(source.get("name", "")))) is not None
+    return chat
+
+
+def open_original(data):
+    """Open a cited file in its usual app. Only PDF, TXT and Markdown files in notes."""
+    target = notes_file(data.get("path"))
+    if target is None:
+        raise AppError("That file can't be opened. It may have moved, or it isn't a PDF, TXT or "
+                       "Markdown file in notes.")
+    if os.name != "nt":
+        raise AppError("Open the notes folder from your file manager.")
+    os.startfile(str(target))
+    return {"message": f"Opened {target.name}."}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -2337,6 +2424,21 @@ class Handler(BaseHTTPRequestHandler):
                 result = import_file(data)
             elif self.path == "/api/reveal":
                 result = reveal(data)
+            elif self.path == "/api/chats":
+                from chats import list_chats
+                result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
+                    f"[chats] skipped {name}: {why}", flush=True))}
+            elif self.path == "/api/chat":
+                result = open_saved_chat(data)
+            elif self.path == "/api/chat-rename":
+                from chats import rename_chat
+                result = saved_chats(rename_chat, data.get("id"), data.get("title"))
+            elif self.path == "/api/chat-delete":
+                from chats import delete_chat
+                saved_chats(delete_chat, data.get("id"))
+                result = {"message": "Chat deleted."}
+            elif self.path == "/api/open":
+                result = open_original(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")

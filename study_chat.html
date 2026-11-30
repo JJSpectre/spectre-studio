@@ -179,6 +179,13 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .dest{font-family:Consolas,monospace;font-size:13px;padding:8px 12px;border:1px dashed var(--line);border-radius:8px;overflow-wrap:anywhere}dialog .pick-box select{padding-left:40px}
 .choice-list{display:grid;gap:8px}.choice-list label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}.choice-list input{flex:none;width:auto;margin:3px 0 0}.choice-list label>span{flex:1;min-width:0}.choice-list label:has(input:checked){border-color:var(--accent);background:var(--active)}.choice-list span span{display:block;color:var(--quiet);font-size:13px}
 .import-result{display:flex;gap:12px;align-items:flex-start;max-width:1032px;margin:8px auto 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.import-result>.icon{width:22px;height:22px;flex:none;margin-top:1px}.import-result.ok>.icon{color:var(--good)}.import-result.bad{border-color:var(--warn)}.import-result.bad>.icon{color:var(--warn)}.import-result>div{min-width:0}.import-result b{display:block}.import-result .path{display:block;font-family:Consolas,monospace;font-size:13px;color:var(--quiet);overflow-wrap:anywhere}.import-result p{margin:6px 0 0;color:var(--quiet);font-size:13.5px}.import-result .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.chat-list{display:grid;gap:8px;max-width:1270px;margin:0 auto;padding:16px 24px 24px}.chat-row{display:flex;align-items:center;gap:8px;padding:4px 8px 4px 4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.chat-row:hover{border-color:var(--accent)}
+.chat-open{display:flex;flex:1;align-items:center;gap:14px;min-width:0;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left}.chat-open>.icon{width:22px;height:22px;flex:none;color:var(--accent)}.chat-open>span{flex:1;min-width:0}.chat-open b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chat-open small{display:block;color:var(--quiet);font-size:13px}.chat-open .when{flex:none;color:var(--quiet);font-size:13px;white-space:nowrap}
+.mode-chip{display:inline-block;padding:0 8px;margin:0 2px;border:1px solid var(--line);border-radius:999px;font-size:12px}
+.chat-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:1032px;margin:0 auto 18px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}.chat-title>.icon{width:18px;height:18px;color:var(--accent)}.chat-title b{font-weight:600;overflow-wrap:anywhere}.chat-title>span{color:var(--quiet)}.chat-title .grow{flex:1}.chat-title .missing{flex-basis:100%;color:var(--warn)}.chat-title .saved-dot{display:inline-flex;align-items:center;gap:6px;color:var(--good);font-size:13px}.saved-dot .icon{width:15px;height:15px}
+.no-image{display:flex;width:fit-content;align-items:center;gap:8px;padding:4px 10px;margin:2px 0 8px;border:1px dashed #6fa3e8;border-radius:7px;color:#cfe3ff;font-size:13.5px}.no-image .icon{width:16px;height:16px}
+.open-original{margin-top:10px}.gone{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--warn);font-size:13.5px}.gone .icon{width:16px;height:16px;flex:none;margin-top:2px}
+.recent-all{margin-top:8px}.button.danger{background:#9b2c2c;border-color:#9b2c2c;color:#fff}.button.danger:hover:not(:disabled){background:#b23434}
 .choices{display:grid;gap:8px;margin-top:12px}.choice{display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px solid var(--control);border-radius:8px;background:var(--raised);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .choice .icon{color:var(--accent)}.choice span span{display:block;color:var(--quiet);font-size:13px}.choice:hover:not(:disabled){border-color:var(--accent)}
 .reasoning .excerpt{max-height:340px;overflow:auto}.live{color:var(--quiet);font-style:italic}
@@ -253,6 +260,8 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
 <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
 </svg>
 <!-- Our own circuit-trace art for the Dashboard's banner and the library cards. -->
@@ -271,7 +280,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <div class="layout">
 <aside class="side" aria-label="Navigation and status">
   <div class="brand"><svg class="icon mark" aria-hidden="true"><use href="#i-brain"/></svg><div>Spectre Studio<div class="sub">Local AI Learning &amp; Reference</div></div></div>
-  <nav aria-label="Pages"><button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button><button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button><button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button></nav>
+  <nav aria-label="Pages"><button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button><button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button><button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button><button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button></nav>
   <section class="model-card" aria-label="Model">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
     <div class="pick-box" id="modelPick"><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
@@ -313,7 +322,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
       </div>
       <div class="panels">
         <section class="panel libs"><h2><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</h2><ul id="homeList"></ul><button type="button" class="button manage" id="homeNew" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New library</button></section>
-        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>Your recent chats will show here once saved chats are added.</p></div></section>
+        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity</h2><ul id="recentList"></ul><div class="empty" id="recentEmpty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>No saved chats yet. Ask something in Chat and it will show here.</p></div><button type="button" class="button recent-all" id="recentAll" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>All saved chats</button></section>
         <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
         <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>System Status</h2>
           <div class="fact" id="homeLm" title="When the app last asked"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>LM Studio</span><b>Checking…</b></div>
@@ -330,6 +339,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 <section class="main away" id="chatPage" aria-label="Chat">
   <h1 class="sr">Chat</h1>
   <div class="scroll" id="scroll"><div class="thread" id="thread">
+    <div class="chat-title" id="chatTitle" hidden></div>
     <section class="welcome" id="welcome">
       <h2>Ask your notes</h2>
       <p>Each answer shows the passages from your own notes that it used.</p>
@@ -364,6 +374,16 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     <div class="library-list" id="libraryList"><p>Reading your libraries…</p></div>
   </div>
   <div class="bottom"><div class="foot" id="libraryMessage" role="status"></div></div>
+</section>
+<section class="main away" id="chatsPage" aria-label="Saved chats">
+  <div class="scroll">
+    <header class="library-head">
+      <div class="page"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><div><h1>Saved chats</h1><strong>Saved automatically on this PC. Nothing leaves it.</strong></div></div>
+      <div class="library-search"><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="chatSearch" maxlength="120" placeholder="Search chat titles" aria-label="Search chat titles"></div></div>
+    </header>
+    <div class="chat-list" id="chatList"><p>Reading your saved chats…</p></div>
+  </div>
+  <div class="bottom"><div class="foot" id="chatsMessage" role="status"></div></div>
 </section>
 </main>
 </div>
@@ -421,6 +441,22 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel" id="conflictCancel">Cancel</button><button type="submit" class="button primary in-dialog" id="conflictGo">Continue</button></div>
   </form>
 </dialog>
+<dialog id="renameDialog" aria-labelledby="renameTitle">
+  <form id="renameForm" autocomplete="off">
+    <h2 id="renameTitle">Rename chat</h2>
+    <div class="pick"><label for="renameInput">Title</label><input type="text" id="renameInput" maxlength="120"></div>
+    <p class="error" id="renameError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary in-dialog">Rename</button></div>
+  </form>
+</dialog>
+<dialog id="chatDeleteDialog" aria-labelledby="chatDeleteTitle" aria-describedby="chatDeleteText">
+  <form id="chatDeleteForm">
+    <h2 id="chatDeleteTitle">Delete this chat?</h2>
+    <p id="chatDeleteText"></p>
+    <p class="error" id="chatDeleteError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Delete chat</button></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
@@ -435,7 +471,7 @@ async function api(path,data={},signal) {
 }
 function notice(text,error=false){
   el.message.textContent=text;el.message.classList.toggle('error',error);
-  for(const id of ['homeMessage','libraryMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
+  for(const id of ['homeMessage','libraryMessage','chatsMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
 }
 // A line in the sidebar's status card. The check is only for something confirmed.
 function statusLine(line,ok,text){
@@ -531,7 +567,10 @@ function showScope(libraryId='',scope=''){
 }
 function changeScope(libraryId,scope){
   showScope(libraryId,scope);
-  reset();
+  // A reopened chat whose library or course is gone keeps its answers while a new scope is chosen.
+  if(currentChat?.missing){
+    if(el.scope.value){currentChat.missing=false;Object.assign(currentChat,chatMeta());showChatTitle();notice(hint)}
+  }else reset();
   showLibraries();
   showHome();
   api('scope',{scope:el.scope.value}).catch(()=>{});
@@ -951,7 +990,7 @@ for(const dialog of document.querySelectorAll('dialog')){
 function onDashboard(){return $('shell').dataset.page==='dashboardPage'}
 function showPage(name){
   $('shell').dataset.page=name;
-  for(const [page,nav] of [['dashboardPage','navDashboard'],['librariesPage','navLibraries'],['chatPage','navChat']]){
+  for(const [page,nav] of [['dashboardPage','navDashboard'],['librariesPage','navLibraries'],['chatPage','navChat'],['chatsPage','navChats']]){
     const on=page===name;
     $(page).classList.toggle('away',!on);
     if(on) $(nav).setAttribute('aria-current','page');
@@ -1030,6 +1069,7 @@ function reset(){
   clearImage();
   for(const url of sentImages) URL.revokeObjectURL(url);
   sentImages.clear();
+  currentChat=null;showChatTitle();
   el.welcome.hidden=false;
   el.question.value='';
   notice(hint);
@@ -1121,7 +1161,7 @@ function sourceParts(name){
   const slash=path.lastIndexOf('/');
   return {path,folder:path.slice(0,Math.max(slash,0)),file:path.slice(slash+1),pages:pages||''};
 }
-function addSources(turn,sources,timing,searched){
+function addSources(turn,sources,timing,searched,saved=false){
   if(!sources.length) return [];
   const panel=make('section','sources-panel');
   const heading=make('h2');
@@ -1152,6 +1192,7 @@ function addSources(turn,sources,timing,searched){
     };
     new ResizeObserver(fit).observe(excerpt);
     body.append(excerpt,more);
+    if(saved) body.append(savedSource(source,path));
     entry.append(row,body);
     panel.append(entry);
     cards.push(()=>{
@@ -1409,7 +1450,7 @@ async function ask(question,mode,files=[],image=null){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null});
+    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta()});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
       showChoices(turn,reply,result.choose,question,mode,image);
@@ -1427,11 +1468,15 @@ async function ask(question,mode,files=[],image=null){
     const citations=addSources(turn,result.sources,result.timing,result.searched);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
-    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files});
+    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
     if(result.model) showModelState('loaded');
     online(true);
     notice(hint);
+    if(result.chat?.id){
+      if(currentChat?.id!==result.chat.id) currentChat={id:result.chat.id,title:result.chat.title,created:result.chat.created,...chatMeta()};
+      showChatTitle();loadChats();
+    }else if(result.chat?.error) notice(result.chat.error,true);
   }catch(error){
     clearInterval(poll);
     showModelState('');
@@ -1808,13 +1853,171 @@ function showImportResult(result){
   box.append(icon(result.ok?'check':'alert'),body);
   controls();
 }
+// Saved chats. The server saves each answered question; the page lists, reopens, renames and deletes them.
+let currentChat=null, chatList=[], renaming=null, deleting=null;
+const modeName=mode=>mode==='solve'?'Solve':'Explain';
+function when(iso){
+  const date=new Date(iso), now=new Date(), day=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  const days=Math.round((day(now)-day(date))/864e5), time=date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  if(days===0) return 'Today, '+time;
+  if(days===1) return 'Yesterday, '+time;
+  return date.toLocaleDateString([],date.getFullYear()===now.getFullYear()?{month:'short',day:'numeric'}:{year:'numeric',month:'short',day:'numeric'});
+}
+function chatMeta(){
+  return {library:{id:el.library.value,name:chosenLibrary()?.name||''},scope:{id:el.scope.value,label:el.scope.selectedOptions[0]?.textContent||''}};
+}
+function showChatTitle(){
+  const strip=$('chatTitle');
+  strip.replaceChildren();
+  strip.hidden=!currentChat;
+  if(!currentChat) return;
+  const where=[currentChat.library?.name,currentChat.scope?.label].filter(Boolean).join(' · ');
+  const saved=make('span','saved-dot'), rename=make('button','square');
+  saved.append(icon('check'),'Saved');
+  rename.type='button';rename.title='Rename';rename.setAttribute('aria-label','Rename this chat');rename.append(icon('pencil'));
+  rename.onclick=()=>askRename(currentChat);
+  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,rename);
+  if(currentChat.missing) strip.append(make('span','missing','This chat searched '+(currentChat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.'));
+}
+// Open original for a cited file that's still in notes, or say it's gone. The saved excerpt stays either way.
+function savedSource(source,path){
+  if(source.exists){
+    const open=make('button','button open-original');
+    open.type='button';
+    open.append(icon('external'),'Open original');
+    open.onclick=async()=>{try{notice((await api('open',{path})).message)}catch(error){notice(error.message,true)}};
+    return open;
+  }
+  const gone=make('div','gone');
+  gone.append(icon('alert'),'This file is no longer in notes. Open original is unavailable; the excerpt above is what was cited.');
+  return gone;
+}
+async function loadChats(){
+  try{chatList=(await api('chats')).chats}catch(error){notice(error.message,true);return}
+  showChats();showRecent();
+}
+function showChats(){
+  const box=$('chatList'), typed=$('chatSearch').value.trim(), term=typed.toLocaleLowerCase();
+  box.replaceChildren();
+  const rows=chatList.filter(chat=>chat.title.toLocaleLowerCase().includes(term));
+  if(!rows.length){
+    const empty=make('div','empty');
+    empty.append(icon('history'),make('p','',chatList.length?'No chat titles match “'+typed+'”.':'No saved chats yet. Ask something in Chat and it’s saved here automatically.'));
+    box.append(empty);
+    return;
+  }
+  for(const chat of rows){
+    const row=make('div','chat-row'), open=make('button','chat-open'), text=make('span'), small=make('small');
+    open.type='button';
+    open.onclick=()=>openChat(chat.id);
+    const images=chat.images?' · '+chat.images+' image'+(chat.images===1?'':'s')+' (not saved)':'';
+    small.append([chat.library?.name,chat.scope?.label].filter(Boolean).join(' · ')+' ',make('span','mode-chip',modeName(chat.mode)),' · '+chat.questions+' question'+(chat.questions===1?'':'s')+images);
+    text.append(make('b','',chat.title),small);
+    open.append(icon('chat'),text,make('span','when',when(chat.updated)));
+    row.append(open,...chatMenu(chat));
+    box.append(row);
+  }
+}
+// The ⋮ button on a saved chat, like the one on a library's card.
+function chatMenu(chat){
+  const button=make('button','square menu-button'), menu=make('div','menu'), rename=make('button'), remove=make('button');
+  button.type=rename.type=remove.type='button';
+  button.title='More actions';
+  button.setAttribute('aria-label','More actions for '+chat.title);
+  button.append(icon('more','upright'));
+  menu.popover='auto';
+  button.popoverTargetElement=menu;
+  rename.append(icon('pencil'),'Rename');
+  remove.append(icon('trash'),'Delete');
+  rename.onclick=()=>{menu.hidePopover();askRename(chat)};
+  remove.onclick=()=>{menu.hidePopover();askChatDelete(chat)};
+  menu.append(rename,remove);
+  return [button,menu];
+}
+function showRecent(){
+  const list=$('recentList');
+  list.replaceChildren();
+  $('recentEmpty').hidden=chatList.length>0;
+  $('recentAll').hidden=!chatList.length;
+  for(const chat of chatList.slice(0,5)){
+    const item=make('li'), button=make('button','lib'), text=make('span','',chat.title);
+    button.type='button';
+    text.append(make('span','',[chat.scope?.label||chat.library?.name,modeName(chat.mode),when(chat.updated)].filter(Boolean).join(' · ')));
+    button.append(icon('chat'),text,icon('chevron','go'));
+    button.onclick=()=>openChat(chat.id);
+    item.append(button);
+    list.append(item);
+  }
+}
+// Reopen a saved chat in Chat, drawn the same way as live answers, ready to continue.
+async function openChat(id){
+  if(busy||stopped){notice('Wait for the current answer to finish.',true);return}
+  let chat;
+  try{chat=await api('chat',{id})}catch(error){notice(error.message,true);return}
+  const group=libraries.find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
+  const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
+  if(known) changeScope(group.id,scope);
+  else{showScope('','');reset();showLibraries();showHome()}
+  el.mode.value=chat.turns.at(-1)?.mode||'explain';
+  currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:!known};
+  for(const saved of chat.turns){
+    const {turn,reply,label}=addTurn(saved.question);
+    if(saved.had_image){const chip=make('span','no-image');chip.append(icon('image'),'Image (not saved)');turn.querySelector('.bubble').prepend(chip)}
+    addReasoning(turn,saved.reasoning);
+    addToolLog(turn,saved.tools);
+    const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},true);
+    if(saved.model) label.textContent='Spectre Studio · '+saved.model;
+    showAnswer(reply,saved.answer,citations);
+  }
+  history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
+  showPlaceholder();showChatTitle();showPage('chatPage');controls();
+  notice(known?hint:'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.',!known);
+}
+function askRename(chat){
+  renaming=chat;
+  $('renameInput').value=chat.title;
+  $('renameError').textContent='';
+  $('renameDialog').showModal();
+  $('renameInput').select();
+}
+$('renameForm').onsubmit=async e=>{
+  e.preventDefault();
+  const title=$('renameInput').value.trim();
+  if(!title){$('renameError').textContent='Enter a title.';return}
+  try{
+    const out=await api('chat-rename',{id:renaming.id,title});
+    if(currentChat?.id===out.id){currentChat.title=out.title;showChatTitle()}
+    $('renameDialog').close();
+    await loadChats();
+  }catch(error){$('renameError').textContent=error.message}
+};
+function askChatDelete(chat){
+  deleting=chat;
+  $('chatDeleteText').textContent='“'+chat.title+'” and its '+chat.questions+' answer'+(chat.questions===1?'':'s')+' will be removed from this PC. This can’t be undone. Your notes and index aren’t affected.';
+  $('chatDeleteError').textContent='';
+  $('chatDeleteDialog').showModal();
+  $('chatDeleteDialog').querySelector('.cancel').focus();
+}
+$('chatDeleteForm').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    await api('chat-delete',{id:deleting.id});
+    if(currentChat?.id===deleting.id){currentChat=null;showChatTitle()}
+    $('chatDeleteDialog').close();
+    notice('Chat deleted.');
+    await loadChats();
+  }catch(error){$('chatDeleteError').textContent=error.message}
+};
+$('navChats').onclick=$('recentAll').onclick=()=>{showPage('chatsPage');loadChats()};
+$('chatSearch').addEventListener('input',showChats);
+el.mode.addEventListener('change',showChatTitle);
 $('quit').onclick=async()=>{
   try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');showModelState('');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
 api('status').then(out=>{online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
-.catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,'LM Studio · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel()});
+.catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,'LM Studio · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>
 </body>
 </html>

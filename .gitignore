@@ -22,6 +22,8 @@ last_index_check.*
 *.before-*
 # Old files that "Replace" swapped out when adding a file to a course
 /.import_backups/
+# Saved chats (questions, answers and cited excerpts) stay on this PC
+/saved_chats/
 
 # Private working notes
 README-CLAUDE.txt
