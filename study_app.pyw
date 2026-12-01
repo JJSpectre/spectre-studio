@@ -73,6 +73,30 @@ def pick_notes_file(window):
     return chosen[0] if chosen else None
 
 
+def restrict_pdf_navigation(window, url):
+    """Keep the viewer on its local wrapper and PDF, including PDF link clicks."""
+    view = window.native.webview
+    allowed = {url, url.replace("/pdf-view/", "/pdf-file/")}
+
+    def check_navigation(_, args):
+        args.Cancel = str(args.Uri).partition("#")[0] not in allowed
+
+    def block_new_window(_, args):
+        args.Handled = True
+
+    def configure(*_):
+        core = view.CoreWebView2
+        if core is not None:
+            core.NavigationStarting += check_navigation
+            core.FrameNavigationStarting += check_navigation
+            core.NewWindowRequested += block_new_window
+
+    if view.CoreWebView2 is None:
+        view.CoreWebView2InitializationCompleted += configure
+    else:
+        configure()
+
+
 def open_window():
     import study_chat as backend
     import webview
@@ -93,12 +117,36 @@ def open_window():
         )
         # "Add a file to a course" opens the Windows file dialog on this window.
         backend.PICK_FILE = lambda: pick_notes_file(window)
+        viewers = set()
+        closing = Event()
+
+        def open_pdf_viewer(url, release):
+            if closing.is_set():
+                raise backend.AppError("Spectre Studio is closing.")
+            viewer = webview.create_window(
+                "Open cited page · Spectre Studio", url, width=960, height=800,
+                min_size=(420, 420), background_color="#0b1118",
+            )
+            viewers.add(viewer)
+            viewer.events.before_show += lambda: restrict_pdf_navigation(viewer, url)
+            viewer.events.before_show += lambda: darken_title_bar(viewer)
+
+            def close_viewer():
+                viewers.discard(viewer)
+                release()
+                if not closing.is_set():
+                    window.show()
+
+            viewer.events.closed += close_viewer
+
+        backend.OPEN_PDF_WINDOW = open_pdf_viewer
         window.events.before_show += lambda: enable_right_click(window)
         window.events.before_show += lambda: darken_title_bar(window)
-        closing = Event()
 
         def mark_closed():
             closing.set()
+            for viewer in tuple(viewers):
+                viewer.destroy()
 
         def serve():
             try:

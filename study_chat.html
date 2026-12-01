@@ -185,6 +185,7 @@ dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .chat-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:1032px;margin:0 auto 18px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}.chat-title>.icon{width:18px;height:18px;color:var(--accent)}.chat-title b{font-weight:600;overflow-wrap:anywhere}.chat-title>span{color:var(--quiet)}.chat-title .grow{flex:1}.chat-title .missing{flex-basis:100%;color:var(--warn)}.chat-title .saved-dot{display:inline-flex;align-items:center;gap:6px;color:var(--good);font-size:13px}.saved-dot .icon{width:15px;height:15px}
 .no-image{display:flex;width:fit-content;align-items:center;gap:8px;padding:4px 10px;margin:2px 0 8px;border:1px dashed #6fa3e8;border-radius:7px;color:#cfe3ff;font-size:13.5px}.no-image .icon{width:16px;height:16px}
 .open-original{margin-top:10px}.gone{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--warn);font-size:13.5px}.gone .icon{width:16px;height:16px;flex:none;margin-top:2px}
+.source-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.source-actions .open-original{margin-top:0}
 .docs-tools{display:flex;flex-wrap:wrap;gap:12px;max-width:1270px;margin:0 auto;padding:14px 24px 0}.docs-tools .pick-box{width:230px;flex:none}.docs-tools .pick-box select{width:100%;max-width:none;padding-left:40px}.docs-tools .search-box{flex:1;min-width:200px}.docs-tools .search-box input{padding:9px 14px 9px 42px}
 .doc-chips{display:flex;flex-wrap:wrap;gap:8px;max-width:1270px;margin:0 auto;padding:12px 24px 0}.doc-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--quiet);font-size:13px}.doc-chip b{color:var(--ink);font-weight:600}.doc-chip[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}.doc-chip:hover:not(:disabled){border-color:var(--accent)}
 .import-result.doc-result{max-width:1222px;margin:12px auto 0}@media(max-width:760px){.import-result.doc-result{margin:12px 12px 0}}
@@ -1220,7 +1221,7 @@ function sourceParts(name){
   const slash=path.lastIndexOf('/');
   return {path,folder:path.slice(0,Math.max(slash,0)),file:path.slice(slash+1),pages:pages||''};
 }
-function addSources(turn,sources,timing,searched,saved=false){
+function addSources(turn,sources,timing,searched,citationTurn=null,saved=false){
   if(!sources.length) return [];
   const panel=make('section','sources-panel');
   const heading=make('h2');
@@ -1251,7 +1252,22 @@ function addSources(turn,sources,timing,searched,saved=false){
     };
     new ResizeObserver(fit).observe(excerpt);
     body.append(excerpt,more);
-    if(saved) body.append(savedSource(source,path));
+    const canOpen = !saved || source.exists;
+    const actions = make('div','source-actions');
+    if('__CITED_PDF_DESKTOP__'==='1' && canOpen && citationTurn && /\.pdf$/i.test(path) && (pages || Number.isInteger(source.page_start))){
+      const openPage=make('button','button primary','Open cited page');
+      openPage.type='button';
+      openPage.onclick=async()=>{
+        if(openPage.hasAttribute('aria-busy')) return;
+        openPage.setAttribute('aria-busy','true');
+        try{await api('open-cited-page',{...citationTurn,citation:i+1})}
+        catch(error){notice(error.message,true)}
+        finally{openPage.removeAttribute('aria-busy')}
+      };
+      actions.append(openPage);
+    }
+    if(saved || actions.childElementCount) actions.append(savedSource({...source,exists:canOpen},path));
+    if(actions.childElementCount) body.append(actions);
     entry.append(row,body);
     panel.append(entry);
     cards.push(()=>{
@@ -1533,7 +1549,8 @@ async function ask(question,mode,files=[],image=null){
     }
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
-    const citations=addSources(turn,result.sources,result.timing,result.searched);
+    const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
+    const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
@@ -2060,12 +2077,12 @@ async function openChat(id){
     if(chosen.some(file=>file.state==='missing')) showFilesProblem(chosen);
     else setScopeFiles(chosen);
   }
-  for(const saved of chat.turns){
+  for(const [index,saved] of chat.turns.entries()){
     const {turn,reply,label}=addTurn(saved.question);
     if(saved.had_image){const chip=make('span','no-image');chip.append(icon('image'),'Image (not saved)');turn.querySelector('.bubble').prepend(chip)}
     addReasoning(turn,saved.reasoning);
     addToolLog(turn,saved.tools);
-    const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},true);
+    const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
     if(saved.model) label.textContent='Spectre Studio · '+saved.model;
     showAnswer(reply,saved.answer,citations);
   }
@@ -2135,8 +2152,8 @@ async function loadDocuments(){
 function docDetail(file){
   const reason=file.unreadable?.reason, on=file.unreadable?.when?' on '+when(file.unreadable.when):'';
   if(file.status==='partial'){
-    const skipped=file.skipped.map(s=>'page '+s.page+' ('+(s.image?'':'all images, ')+s.reason+')').join(', ');
-    return ['warn','Skipped '+file.skipped.length+' image'+(file.skipped.length===1?'':'s')+': '+skipped+'. The text on those pages was indexed. Retrying would skip the same images.'];
+    const pages=[...new Set(file.skipped.map(item=>item.page))];
+    return ['warn','Embedded-image OCR was skipped on PDF page'+(pages.length===1?' ':'s ')+pages.join(', ')+'. Extracted page text was indexed.'];
   }
   if(file.status==='previous') return ['bad','Couldn’t be read'+on+(reason?' ('+reason+')':'')+'. Search still uses its passages from '+(file.read?when(file.read):'an earlier update')+'.'];
   if(file.status==='unreadable') return ['bad','Couldn’t be read'+on+(reason?' ('+reason+')':'')+'. It has no passages yet.'];
@@ -2198,12 +2215,35 @@ function docRow(file){
   name.append(box);
   const detail=docDetail(file);
   if(detail) name.append(make('div','doc-detail '+detail[0],detail[1]));
+  for(const item of file.recovery||[]){
+    const messages={added:'Added searchable OCR text.', 'no-extra':'Rendered successfully. No additional text found.',
+      uncertain:(item.added?'Added searchable text. ':'')+'Some text was uncertain.',
+      failed:item.detail||'Couldn’t recover this page.'};
+    name.append(make('div','doc-detail '+(['failed','uncertain'].includes(item.state)?'warn':''),
+      'PDF page '+item.page+' · '+messages[item.state]));
+  }
   const cell=(value,label,cls='cell')=>{const td=make('td',cls,value);if(label) td.dataset.label=label;return td};
   const [label,glyph]=docStatus[file.status]||[file.status,'minus'];
   const status=make('td','cell'), badge=make('span','badge b-'+file.status);
   badge.append(icon(glyph),label);
   status.append(badge);
   const acts=make('td','cell-acts'), box2=make('div','doc-acts');
+  if(file.status==='partial' && file.skipped.some(skip=>!(file.recovery||[]).some(
+    item=>item.page===skip.page && ['added','no-extra'].includes(item.state)))){
+    const retry=make('button','button','Retry skipped pages');
+    retry.type='button';
+    retry.onclick=async()=>{
+      if(busy) return;
+      busy=true;controls();notice('Retrying skipped PDF pages…');
+      try{
+        const out=await apiWhenFree('document-recover',{path:file.path});
+        if(out.courses) showCourses(out);
+        notice(out.message);
+      }catch(error){notice(error.message,true)}
+      finally{busy=false;controls();await loadDocuments()}
+    };
+    box2.append(retry);
+  }
   if(['previous','unreadable','new','changed'].includes(file.status)){
     const retry=make('button','button',file.status==='new'?'Index now':file.status==='changed'?'Index again':'Retry');
     retry.type='button';

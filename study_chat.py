@@ -22,6 +22,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from html import escape
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -38,6 +39,10 @@ IMPORT_BACKUPS = ROOT / ".import_backups"
 # Opens the Windows file dialog and returns the chosen path or None. Set by study_app.pyw;
 # None in browser mode. PICKS maps a one-time id to a picked path, so the page never sends a path.
 PICK_FILE = None
+OPEN_PDF_WINDOW = None
+PDF_VIEWS = {}
+PDF_VIEWS_LOCK = threading.Lock()
+PDF_VIEW_TTL = 600
 PICKS = {}
 PICK_SECONDS = 600
 # Saved chats, one JSON file each. Private: kept out of Git, never sent anywhere.
@@ -49,7 +54,7 @@ REPORT = ROOT / "index_report.json"
 # and after the Knowledge Libraries page saves.
 LIBRARIES = []
 # The pages ingest.py adds to a PDF's source: "COURSE/a.pdf (PDF page 3, OCR)".
-PAGE_LABEL = re.compile(r"(?<=\.pdf) \(PDF pages? \d+(?:–\d+)?(?:, OCR)?\)$", re.I)
+PAGE_LABEL = re.compile(r"(?<=\.pdf) \(PDF pages? (?P<start>[0-9]+)(?:–(?P<end>[0-9]+))?(?:, OCR)?\)$", re.I)
 EMBED_MODEL = "nomic-ai/nomic-embed-text-v1.5"
 DOC_PREFIX = "search_document: "
 # Saved with the index. If either value changes, Update index re-embeds everything.
@@ -1240,6 +1245,14 @@ def scope_files(data):
     return available, missing
 
 
+def citation_source(metadata, text):
+    source = {"name": metadata["source"], "text": text}
+    for key in ("page_start", "page_end"):
+        if key in metadata:
+            source[key] = metadata[key]
+    return source
+
+
 def prepare_question(data, query=None, chosen=None):
     image = question_image(data.get("image"))
     question = data.get("question", "")
@@ -1281,7 +1294,7 @@ def prepare_question(data, query=None, chosen=None):
         query, ask = question, ask_part(question)
     if files:
         scope = search_scope(scope.id, files)
-    sources = [{"name": metadata["source"], "text": text} for metadata, text
+    sources = [citation_source(metadata, text) for metadata, text
                in search_passages(query, scope, FIRST_SOURCES, ask=ask)]
     if not sources:
         return scope, [], []
@@ -1485,7 +1498,7 @@ def search_notes(scope, query, sources, limit=3):
                             skip=[source["text"] for source in sources])
     added = []
     for metadata, document in found:
-        sources.append({"name": metadata["source"], "text": document})
+        sources.append(citation_source(metadata, document))
         added.append(len(sources))
     if not added:
         return "No new passages found for that search."
@@ -2315,7 +2328,7 @@ def documents():
     from importer import EXTENSIONS, course_folders
     from index_report import file_status, fingerprint, load_report, notes_files
     # While the index itself is being changed, don't read it half-way.
-    if WORK.locked() and WORK_FOR["path"] in ("/api/rebuild", "/api/document-remove"):
+    if WORK.locked() and WORK_FOR["path"] in ("/api/rebuild", "/api/document-remove", "/api/document-recover"):
         return {"updating": True}
     report = load_report(REPORT)["files"]
     passages, pages = Counter(), {}
@@ -2337,7 +2350,8 @@ def documents():
         return {"path": relative, "name": parts[-1], "folder": "/".join(parts[1:-1]),
                 "type": EXTENSIONS.get(Path(relative).suffix.lower(), ""), "pages": pages.get(relative),
                 "passages": passages.get(relative, 0), "read": entry.get("read"),
-                "skipped": entry.get("skipped") or [], "unreadable": entry.get("unreadable"), **facts}
+                "skipped": entry.get("skipped") or [], "recovery": entry.get("recovery") or [],
+                "unreadable": entry.get("unreadable"), **facts}
     for relative, path in on_disk.items():
         course = relative.split("/", 1)[0]
         if course not in courses:
@@ -2401,6 +2415,70 @@ def saved_chats(action, *args):
         raise AppError(str(error)) from None
 
 
+def retry_skipped_pages(data):
+    """Retry recorded skips for one unchanged PDF and persist additional OCR."""
+    from index_report import fingerprint, load_report, write_report
+    from ingest import load_pdf_cache, pdf_cache_file
+    from page_recovery import RecoveryError, recover_page
+
+    relative = data.get("path")
+    target = notes_file(relative)
+    if target is None or target.suffix.lower() != ".pdf":
+        raise AppError("Choose an existing PDF in notes.")
+    report = load_report(REPORT)
+    entry = report["files"].get(relative, {})
+    pages_to_retry = sorted({item["page"] for item in entry.get("skipped", []) if item["page"] > 0})
+    if entry.get("unreadable") or not pages_to_retry:
+        raise AppError("This PDF has no recorded pages to retry.")
+    expected = entry.get("size"), entry.get("mtime")
+    if fingerprint(target) != expected:
+        raise AppError("The PDF changed after indexing. Use Index again first.")
+    cache = pdf_cache_file(target.read_bytes(), NOTES.parent / ".ocr_cache")
+    saved = load_pdf_cache(cache)
+    if saved is None:
+        raise AppError("The PDF's extraction cache is unavailable. Use Update index first.")
+    pages, images, skipped = saved
+    if not set(pages_to_retry).issubset({page for page, _, _ in skipped}):
+        raise AppError("The PDF's skip information changed. Use Update index first.")
+    existing_text = dict(pages)
+    extra = {page: text for page, number, text in images if number == -1}
+    for page, _, text in images:
+        if page in pages_to_retry:
+            existing_text[page] = existing_text.get(page, "") + "\n" + text
+    results = {item["page"]: item for item in entry.get("recovery", [])}
+    pending = [page for page in pages_to_retry if results.get(page, {}).get("state") not in ("added", "no-extra")]
+    for page in pending:
+        try:
+            text, uncertain = recover_page(target, page, existing_text.get(page, ""))
+        except RecoveryError as error:
+            results[page] = {"page": page, "state": "failed", "detail": str(error)}
+            continue
+        if text:
+            extra[page] = "\n".join(filter(None, (extra.get(page), text)))
+        state = "uncertain" if uncertain else "added" if page in extra else "no-extra"
+        results[page] = {"page": page, "state": state, "added": page in extra}
+    if fingerprint(target) != expected:
+        raise AppError("The PDF changed during the retry. Use Index again.")
+
+    if extra and pending:
+        # A separate image slot gives page OCR stable IDs without replacing embedded-image passages.
+        images = [(page, number, text) for page, number, text in images if number != -1]
+        images.extend((page, -1, text) for page, text in sorted(extra.items()))
+        write_report(cache, {"pages": pages, "image_texts": images, "skipped": skipped})
+        result = rebuild()
+        report = load_report(REPORT)
+        entry = report["files"].get(relative, {})
+        if (entry.get("size"), entry.get("mtime")) != expected or entry.get("unreadable"):
+            raise AppError("The PDF changed or couldn't be indexed. Review its status in Documents.")
+    else:
+        result = {}
+    entry["recovery"] = [results[page] for page in pages_to_retry if page in results]
+    write_report(REPORT, report)
+    count = len(pending)
+    result["message"] = f"OCR retry complete · {count} page{'s' if count != 1 else ''} checked." if count else "These skipped pages have already been checked."
+    return result
+
+
 def notes_file(relative):
     """The file a chat may open: inside notes, a type the indexer reads, with no link or
     junction anywhere on the way from notes to it. None otherwise."""
@@ -2418,6 +2496,43 @@ def notes_file(relative):
             return None
         part = part.parent
     return target
+
+
+def resolve_cited_page(source):
+    """Return a checked PDF path, physical page range, and optional printed label."""
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+
+    name = source.get("name")
+    if not isinstance(name, str):
+        raise AppError("This citation has no PDF file.")
+    try:
+        target = notes_file(source_path(name))
+    except (OSError, RuntimeError, ValueError):
+        target = None
+    if target is None or target.suffix.lower() != ".pdf":
+        raise AppError("The cited PDF could not be found in notes.")
+
+    if "page_start" in source or "page_end" in source:
+        start, end = source.get("page_start"), source.get("page_end")
+    else:
+        label = PAGE_LABEL.search(name)
+        if label is None or any(len(value) > 9 for value in label.groups() if value is not None):
+            raise AppError("This citation has no valid PDF page number.")
+        start = int(label["start"])
+        end = int(label["end"]) if label["end"] else start
+    if type(start) is not int or type(end) is not int or not 1 <= start <= end:
+        raise AppError("This citation has no valid PDF page number.")
+
+    try:
+        with target.open("rb") as file:
+            reader = PdfReader(file)
+            if end > len(reader.pages):
+                raise AppError("The cited page is outside the current PDF.")
+            printed = reader.page_labels[start - 1] if "/PageLabels" in reader.root_object else None
+    except (OSError, PyPdfError, ValueError, IndexError) as error:
+        raise AppError("The cited PDF could not be read.") from error
+    return target, start, end, printed
 
 
 def open_saved_chat(data):
@@ -2451,6 +2566,49 @@ def open_original(data):
     return {"message": f"Opened {target.name}."}
 
 
+def open_cited_page(data):
+    """Open a citation from a server-saved answer, never a client-provided path."""
+    if OPEN_PDF_WINDOW is None:
+        raise AppError("Open Spectre Studio in its desktop window to view a cited page.")
+    turn, number = data.get("turn"), data.get("citation")
+    if type(turn) is not int or type(number) is not int or turn < 0 or number < 1:
+        raise AppError("Choose a citation from a saved answer.")
+    from chats import load_chat
+    chat = saved_chats(load_chat, data.get("chat"))
+    try:
+        source = chat["turns"][turn]["sources"][number - 1]
+    except (IndexError, KeyError, TypeError) as error:
+        raise AppError("That citation is no longer available.") from error
+    if not isinstance(source, dict):
+        raise AppError("That citation is no longer available.")
+    target, start, end, printed = resolve_cited_page(source)
+    relative = source_path(source["name"])
+    stat = target.stat()
+    identifier = secrets.token_urlsafe(24)
+    with PDF_VIEWS_LOCK:
+        now = time.monotonic()
+        for expired in [key for key, view in PDF_VIEWS.items() if view["expires"] <= now]:
+            PDF_VIEWS.pop(expired)
+        if len(PDF_VIEWS) >= 32:
+            raise AppError("Close a cited page window before opening another.")
+        PDF_VIEWS[identifier] = {
+            "path": relative, "name": target.name, "start": start, "end": end,
+            "printed": printed, "citation": number, "expires": now + PDF_VIEW_TTL,
+            "fingerprint": (stat.st_size, stat.st_mtime_ns),
+        }
+
+    def release():
+        with PDF_VIEWS_LOCK:
+            PDF_VIEWS.pop(identifier, None)
+
+    try:
+        OPEN_PDF_WINDOW(f"{ORIGIN}/pdf-view/{identifier}", release)
+    except Exception:
+        release()
+        raise
+    return {"message": "Opened cited PDF page."}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -2459,12 +2617,12 @@ class Handler(BaseHTTPRequestHandler):
         body = value.encode("utf-8") if as_html else json.dumps(value).encode("utf-8")
         self.send(status, body, "text/html; charset=utf-8" if as_html else "application/json; charset=utf-8")
 
-    def send(self, status, body, content_type):
+    def send(self, status, body, content_type, *, csp=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", csp or "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src blob:; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         try:
@@ -2475,8 +2633,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != f"{HOST}:{PORT}":
             return self.reply(403, {"error": "Local access only."})
+        pdf = re.fullmatch(r"/pdf-(view|file)/([A-Za-z0-9_-]{32})", self.path)
+        if pdf:
+            return self.serve_cited_pdf(*pdf.groups())
         if self.path == "/":
-            return self.reply(200, (ROOT / "study_chat.html").read_text(encoding="utf-8").replace("__LOCAL_TOKEN__", TOKEN), as_html=True)
+            page = (ROOT / "study_chat.html").read_text(encoding="utf-8")
+            return self.reply(200, page.replace("__LOCAL_TOKEN__", TOKEN).replace(
+                "__CITED_PDF_DESKTOP__", "1" if OPEN_PDF_WINDOW else "0"), as_html=True)
         if self.path == "/api/hello":
             return self.reply(200, {"app": "rag-study-chat"})
         if self.path in STATIC_FILES:
@@ -2487,6 +2650,86 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404, {"error": "Not found."})
             return self.send(200, body, content_type)
         return self.reply(404, {"error": "Not found."})
+
+    def serve_cited_pdf(self, kind, identifier):
+        with PDF_VIEWS_LOCK:
+            view = PDF_VIEWS.get(identifier)
+            if view is not None and view["expires"] <= time.monotonic():
+                PDF_VIEWS.pop(identifier)
+                view = None
+        if view is None:
+            return self.reply(404, {"error": "Reopen the cited page from Chat."})
+        if kind == "view":
+            start, end = view["start"], view["end"]
+            pages = f"PDF page {start}" if start == end else f"PDF pages {start}–{end}"
+            label = f"Citation [{view['citation']}] · {pages}"
+            if view["printed"]:
+                printed = "Printed page" if start == end else "Starts on printed page"
+                label += f" · {printed} {view['printed']}"
+            html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Open cited page · Spectre Studio</title>
+<style>
+body {{ margin:0; height:100vh; display:flex; flex-direction:column;
+  background:#0f151c; color:#eaf2fb; font:15px "Segoe UI",sans-serif }}
+header {{ padding:12px 16px; overflow-wrap:anywhere }} small {{ display:block; color:#a9bacd }}
+iframe {{ border:0; width:100%; flex:1; min-height:0 }}
+</style>
+<header><strong>{escape(view['name'])}</strong><small>{escape(label)}</small></header>
+<iframe title="Cited PDF" src="/pdf-file/{identifier}#page={start}"></iframe></html>"""
+            return self.send(200, html.encode(), "text/html; charset=utf-8",
+                             csp="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; "
+                                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        try:
+            path = notes_file(view["path"])
+            if path is None or path.suffix.lower() != ".pdf":
+                return self.reply(404, {"error": "The cited PDF is no longer in notes."})
+            file = path.open("rb")
+        except (OSError, RuntimeError, ValueError):
+            return self.reply(404, {"error": "The cited PDF could not be opened."})
+        with file:
+            stat = os.fstat(file.fileno())
+            size = stat.st_size
+            if (size, stat.st_mtime_ns) != view["fingerprint"]:
+                return self.reply(409, {"error": "The PDF changed. Reopen the cited page from Chat."})
+            first, last = 0, size - 1
+            header = self.headers.get("Range")
+            if header is not None:
+                match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header)
+                if match:
+                    left, right = match.groups()
+                    if left:
+                        first = int(left)
+                        last = min(last, int(right)) if right else last
+                    else:
+                        first = max(0, size - int(right or "0"))
+                if not match or first > last:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+            self.send_response(206 if header else 200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(last - first + 1))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+            if header:
+                self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            self.end_headers()
+            file.seek(first)
+            remaining = last - first + 1
+            try:
+                while remaining:
+                    block = file.read(min(remaining, 65536))
+                    if not block:
+                        break
+                    self.wfile.write(block)
+                    remaining -= len(block)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
     def do_POST(self):
         if (self.headers.get("Host") != f"{HOST}:{PORT}"
@@ -2518,6 +2761,14 @@ class Handler(BaseHTTPRequestHandler):
             # Doesn't take WORK either. It only looks for Tesseract and its English data.
             from ingest import ocr_state
             return self.reply(200, {"state": ocr_state()})
+        if self.path == "/api/open-cited-page":
+            try:
+                return self.reply(200, open_cited_page(data))
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
+            except Exception:
+                traceback.print_exc()
+                return self.reply(500, {"error": "The cited page viewer couldn't open."})
         if self.path == "/api/scope":
             # Only remembered for next time. Each question's scope is checked when it's asked.
             scope = data.get("scope")
@@ -2593,6 +2844,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = open_original(data)
             elif self.path == "/api/document-remove":
                 result = remove_document(data)
+            elif self.path == "/api/document-recover":
+                result = retry_skipped_pages(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")
@@ -2612,7 +2865,7 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self.reply(500, {"error": f"Spectre Studio encountered an error. See {LOG.name} in rag-study."})
         finally:
-            if self.path == "/api/rebuild":
+            if self.path in ("/api/rebuild", "/api/document-recover"):
                 self.clear_index_progress()
             WORK_FOR["path"] = ""
             WORK.release()
