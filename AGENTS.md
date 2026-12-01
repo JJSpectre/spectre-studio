@@ -17,3 +17,8 @@ Read docs/private/HANDOFF.md and docs/private/DESIGN_SPEC.md before doing anythi
 7. **The user commits.** Don't commit or push.
 8. **Report honestly.** Say what was tested and what wasn't, show failures as failures, and keep mistakes in a test
    separate from bugs in the app.
+9. **Record what was tested.** Every commit message and every "Changes since handoff" line in HANDOFF.md says what was
+   tested, or "not tested" / "not recorded" when nothing was.
+10. **Model-agnostic.** Nothing assumes a particular model, Qwen included. Any model in LM Studio is picked up
+    automatically, and features check capabilities (vision, tool use), never names. Test new features with a second
+    model when possible, but only one the user already loaded (rule 5).
