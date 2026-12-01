@@ -253,6 +253,14 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 }
 @media(forced-colors:active){.nav[aria-current=page],.lib[aria-pressed=true],.composer textarea:focus{outline:2px solid Highlight}.dot.on{background:Highlight;forced-color-adjust:none}.answer ol>li::before,.source-number{border:1px solid}.gpu progress,.index-card progress,.index-slim progress{appearance:auto}.views button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+.workspace-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line,#2a394b);border-radius:10px;background:var(--panel,#141d28)}
+.workspace-card[hidden]{display:none}
+.workspace-card strong{min-width:0;overflow-wrap:anywhere}
+.agent-references{padding-bottom:14px}
+.agent-reference{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 12px}
+.agent-reference:focus{outline:2px solid var(--accent);outline-offset:2px}
+.agent-reference .source-name{overflow-wrap:anywhere}
+.agent-activity{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -342,7 +350,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
-  <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="code" title="Ask about code">Code</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="code" title="Ask about code">Code</option><option value="agent" title="Ask about a read-only workspace">Agent</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
 </header>
 <main class="pages">
 <section class="main" id="dashboardPage" aria-label="Dashboard">
@@ -380,6 +388,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <h1 class="sr">Chat</h1>
   <div class="scroll" id="scroll"><div class="thread" id="thread">
     <div class="chat-title" id="chatTitle" hidden></div>
+    <section class="workspace-card" id="workspaceCard" aria-label="Agent workspace" hidden>
+      <strong id="workspaceName" aria-live="polite">No workspace selected</strong>
+      <span class="mode-chip">Read-only</span>
+      <button type="button" class="button" id="workspacePick">Choose workspace</button>
+    </section>
     <div class="files-banner" id="filesBanner" role="alert" hidden></div>
     <div class="files-line" id="filesLine" hidden></div>
     <section class="welcome" id="welcome">
@@ -532,6 +545,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='';
+let agentWorkspace=null;
+// Agent needs the desktop app's folder dialog, so browser mode has no Agent option.
+if('__WORKSPACE_DESKTOP__'!=='1') el.mode.querySelector('option[value=agent]').remove();
 // The files chosen within a course (empty: all files), and whether a missing one must be answered first.
 let scopeFiles=[], filesBlocked=false;
 const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
@@ -566,19 +582,25 @@ function showModelState(state){
   $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
 }
 function searchesNotes(mode=el.mode.value){
-  return mode!=='code'||$('codeNotes').checked;
+  return mode!=='agent'&&(mode!=='code'||$('codeNotes').checked);
 }
 function controls(){
   const code=el.mode.value==='code';
+  const agent=el.mode.value==='agent';
   const scopeNeeded=searchesNotes();
-  const hasInput=el.question.value.trim()||(!code&&!$('attachments').hidden);
-  el.send.disabled=busy||stopped||!hasInput||(scopeNeeded&&(filesBlocked||!indexed.length||!el.scope.value));
+  const hasInput=el.question.value.trim()||(!agent&&!code&&!$('attachments').hidden);
+  el.send.disabled=busy||stopped||!hasInput||(agent&&!agentWorkspace)||(scopeNeeded&&(filesBlocked||!indexed.length||!el.scope.value));
+  $('workspaceCard').hidden=!agent;
+  $('workspacePick').disabled=busy||stopped;
+  $('workspacePick').textContent=agentWorkspace?'Change workspace':'Choose workspace';
+  $('workspaceName').textContent=agentWorkspace?.name||'No workspace selected';
+  $('clip').hidden=agent;
   $('codeNotesOption').hidden=!code;
   $('attachCode').hidden=!code;
   $('codeNotes').disabled=busy||stopped;
   $('filesButton').disabled=busy||stopped;
   el.question.disabled=busy||stopped;
-  el.library.disabled=busy||stopped||!indexed.length;
+  el.library.disabled=busy||stopped||agent||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
   el.model.disabled=busy||stopped||!modelOptions.length;
   el.mode.disabled=busy||stopped;
@@ -767,7 +789,9 @@ function pickHome(id){homeId=id;showPick()}
 function askHome(mode){
   if(busy||stopped||!homeReady()) return;
   const group=homeGroup();
+  const wasAgent=el.mode.value==='agent';
   el.mode.value=mode;
+  if(wasAgent) reset();
   showPlaceholder();
   if(group&&group.id!==el.library.value) openScope(group.id,'library:'+group.id);
   else{showPage('chatPage');el.question.focus()}
@@ -1143,6 +1167,10 @@ function showCourses(out){
   controls();
 }
 function showPlaceholder(){
+  if(el.mode.value==='agent'){
+    el.question.placeholder='Ask about this workspace…';
+    return;
+  }
   el.question.placeholder=history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':
     el.mode.value==='code'?'Ask about code…':'Ask a question about your notes…';
 }
@@ -1419,7 +1447,7 @@ function appendAnswerInline(target,text,citations,formulas,finished,depth=0){
       if(!openSource){target.append(document.createTextNode(value));continue}
       const button=make('button','citation','['+number+']');
       button.type='button';
-      button.setAttribute('aria-label','Show retrieved passage '+number);
+      button.setAttribute('aria-label',(citations.fileReferences?'Show file reference ':'Show retrieved passage ')+number);
       button.addEventListener('click',openSource);
       target.append(button);
     }else{
@@ -1588,6 +1616,36 @@ function putBack(image,code){
 }
 // files are the student's choices, if a file name in the question could mean several files.
 // image is the attached image, if any. Asking again after a file choice reuses it.
+function addWorkspaceEvidence(turn,references=[],activity=[]){
+  const citations=[];
+  citations.fileReferences=true;
+  if(references.length){
+    const panel=make('section','sources-panel agent-references'), heading=make('h2');
+    heading.append(icon('layers'),'File references ('+references.length+')');
+    panel.append(heading);
+    references.forEach(({path,start_line:start,end_line:end},index)=>{
+      const row=make('div','source agent-reference');
+      row.tabIndex=-1;
+      row.append(make('span','source-number','['+(index+1)+']'),make('strong','source-name',path),
+        make('span','',start===end?'Line '+start:'Lines '+start+'–'+end));
+      panel.append(row);
+      citations.push(()=>{
+        row.focus({preventScroll:true});
+        row.scrollIntoView({block:'nearest'});
+      });
+    });
+    turn.append(panel);
+  }
+  if(activity.length){
+    const panel=make('details','sources agent-activity'), list=make('ul');
+    panel.append(make('summary','','File activity ('+activity.length+')'),list);
+    for(const {tool,path} of activity){
+      list.append(make('li','',(tool==='read_workspace'?'Read ':'Listed ')+(path==='.'?'workspace root':path)));
+    }
+    turn.append(panel);
+  }
+  return citations;
+}
 async function ask(question,mode,files=[],image=null,code=null){
   const {turn,reply,label}=addTurn(question,image?.url);
   if(code) showCodeFilename(turn,code.name);
@@ -1601,7 +1659,8 @@ async function ask(question,mode,files=[],image=null,code=null){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',{question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
+    const request=api('ask',mode==='agent'?{question,mode,workspace_id:agentWorkspace?.workspace_id}:
+      {question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
       showChoices(turn,reply,result.choose,question,mode,image,code);
@@ -1626,10 +1685,11 @@ async function ask(question,mode,files=[],image=null,code=null){
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
-    const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
+    const citations=mode==='agent'?addWorkspaceEvidence(turn,result.file_references,result.file_activity):
+      addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
-    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image),code:Boolean(code)});
+    if(mode!=='agent') history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image),code:Boolean(code)});
     showPlaceholder();
     if(result.model) showModelState('loaded');
     online(true);
@@ -1650,10 +1710,30 @@ async function ask(question,mode,files=[],image=null,code=null){
 el.question.addEventListener('input',controls);
 $('codeNotes').addEventListener('change',controls);
 el.mode.addEventListener('change',()=>{
+  if((el.mode.value==='agent')===$('workspaceCard').hidden) reset();
   if(el.mode.value!=='code') clearCodeFile();
   showPlaceholder();
   controls();
   el.question.focus();
+});
+$('workspacePick').addEventListener('click',async()=>{
+  if(busy||stopped||el.mode.value!=='agent') return;
+  busy=true;
+  controls();
+  let picked=false;
+  try{
+    const result=await api('workspace-pick');
+    if(!result.cancelled){
+      agentWorkspace=result;
+      picked=true;
+      reset();
+    }
+  }catch(error){notice(error.message,true)}
+  finally{
+    busy=false;
+    controls();
+    (picked?el.question:$('workspacePick')).focus();
+  }
 });
 el.question.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!el.send.disabled)el.form.requestSubmit(el.send)}});
 // Attaching an image to the next question: the paperclip's menu, Ctrl+V, or dropping a file.
@@ -1693,6 +1773,7 @@ async function attachCodeFile(file){
   showAttachment();notice(hint);controls();el.question.focus();
 }
 async function attachImage(file,name=file.name){
+  if(el.mode.value==='agent') return;
   if(!file||!file.type.startsWith('image/')){notice('Only images can be attached. Try a PNG or JPEG.',true);return}
   if(file.size>25e6){notice('This image is too large to attach (over 25 MB). Try a smaller screenshot.',true);return}
   const count=++attachCount, url=URL.createObjectURL(file), img=new Image();

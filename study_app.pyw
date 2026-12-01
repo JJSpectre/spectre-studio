@@ -117,6 +117,11 @@ def open_window():
         )
         # "Add a file to a course" opens the Windows file dialog on this window.
         backend.PICK_FILE = lambda: pick_notes_file(window)
+        def pick_workspace_folder():
+            chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
+            return chosen[0] if chosen else None
+
+        backend.PICK_WORKSPACE = pick_workspace_folder
         viewers = set()
         closing = Event()
 
