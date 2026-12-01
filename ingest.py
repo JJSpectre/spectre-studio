@@ -147,34 +147,97 @@ def pdf_cache_file(data, cache):
 
 
 def load_pdf_cache(target):
-    """Return (pages, image_texts, skipped) saved earlier, or None if missing or damaged."""
+    """Return extracted pages, images, raw skips and any page recovery outcomes."""
     try:
         saved = json.loads(target.read_text(encoding="utf-8"))
         pages = [(page, text) for page, text in saved["pages"]]
         image_texts = [(page, image, text) for page, image, text in saved["image_texts"]]
         # Files saved before images could be skipped have no list.
         skipped = [(page, image, reason) for page, image, reason in saved.get("skipped", [])]
+        recovery = {item["page"]: item for item in saved.get("recovery", [])
+                    if isinstance(item, dict) and type(item.get("page")) is int
+                    and item.get("state") in ("added", "no-extra", "uncertain", "failed")}
     except (OSError, ValueError, KeyError, TypeError):
         return None
     for *numbers, text in pages + image_texts + skipped:
         if not isinstance(text, str) or not all(type(number) is int for number in numbers):
             return None
-    return pages, image_texts, skipped
+    return pages, image_texts, skipped, recovery
 
 
-def read_pdf(path, *, cache=OCR_CACHE, progress=None, track=None):
-    """Read a PDF, or reuse the saved result if this exact file was read before."""
+def recover_skips(path, pages, images, skipped, recovery, *, force, progress):
+    """Try each skipped physical page once unless the user retries unresolved pages."""
+    from page_recovery import RECOVERY_VERSION, RecoveryError, recover_page
+
+    image_numbers = {}
+    for page, number, _ in skipped:
+        image_numbers.setdefault(page, set()).add(number)
+    pending = sorted(page for page in image_numbers if
+                     recovery.get(page, {}).get("version") != RECOVERY_VERSION
+                     or (force and recovery[page]["state"] in ("uncertain", "failed")))
+    if not pending:
+        return False
+    existing = dict(pages)
+    extra = {page: text for page, number, text in images if number == -1}
+    for page, _, text in images:
+        if page in pending:
+            existing[page] = existing.get(page, "") + "\n" + text
+    for page in pending:
+        if progress is not None:
+            progress(f"Recovering {path.name} · PDF page {page}")
+        try:
+            text, uncertain = recover_page(path, page, existing.get(page, ""), sorted(image_numbers[page]))
+        except RecoveryError as error:
+            recovery[page] = {"page": page, "state": "failed", "detail": str(error),
+                              "version": RECOVERY_VERSION}
+            continue
+        if text:
+            extra[page] = "\n".join(filter(None, (extra.get(page), text)))
+        state = "uncertain" if uncertain else "added" if page in extra else "no-extra"
+        recovery[page] = {"page": page, "state": state, "added": page in extra,
+                          "version": RECOVERY_VERSION}
+    images[:] = [(page, number, text) for page, number, text in images if number != -1]
+    images.extend((page, -1, text) for page, text in sorted(extra.items()))
+    return True
+
+
+def read_pdf(path, *, cache=OCR_CACHE, progress=None, track=None, prepared=None, recover=True, force=False):
+    """Read or reuse a PDF, then recover skipped images through bounded page OCR."""
+    from index_report import fingerprint, write_report
+
     try:
-        data = Path(path).read_bytes()
+        fingerprint_before = fingerprint(path)
+        if prepared is not None and prepared[0] == fingerprint_before:
+            _, target, saved = prepared
+        else:
+            data = Path(path).read_bytes()
+            target = pdf_cache_file(data, cache)
+            saved = load_pdf_cache(target)
     except OSError as exc:
         raise UnreadablePDF(f"couldn't be opened ({short_reason(exc)})") from exc
-    target = pdf_cache_file(data, cache)
-    saved = load_pdf_cache(target)
-    if saved is not None:
-        return saved
-    pages, image_texts, skipped = parse_pdf(path, data, cache=cache, progress=progress, track=track)
-    write_cache(target, json.dumps({"pages": pages, "image_texts": image_texts, "skipped": skipped}))
-    return pages, image_texts, skipped
+    if saved is None:
+        pages, images, skipped = parse_pdf(path, data, cache=cache, progress=progress, track=track)
+        recovery = {}
+    else:
+        pages, images, skipped, recovery = saved
+    recovered = recover and os.name == "nt" and bool(skipped) and recover_skips(
+        path, pages, images, skipped, recovery, force=force, progress=progress)
+    try:
+        changed = fingerprint(path) != fingerprint_before
+    except OSError:
+        changed = True
+    if changed:
+        raise UnreadablePDF("changed while it was being indexed")
+    if saved is None or recovered:
+        data = {"pages": pages, "image_texts": images, "skipped": skipped,
+                "recovery": list(recovery.values())}
+        if recovered:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_report(target, data)
+        else:
+            write_cache(target, json.dumps(data))
+    unresolved = [item for item in skipped if recovery.get(item[0], {}).get("state") not in ("added", "no-extra")]
+    return pages, images, unresolved, recovery
 
 
 def parse_pdf(path, data, *, cache=OCR_CACHE, progress=None, track=None):
@@ -282,19 +345,25 @@ def count_pages(data):
 def check_pdfs(notes_dir, cache):
     """Each PDF's saved result, and the page count of each one that still has to be read."""
     saved, unread = {}, {}
+    from index_report import fingerprint
     for path in sorted(notes_dir.glob("*/**/*")):
         if path.suffix.lower() == ".pdf" and path.is_file():
             try:
+                before = fingerprint(path)
                 data = path.read_bytes()
-                saved[path] = load_pdf_cache(pdf_cache_file(data, cache))
+                target = pdf_cache_file(data, cache)
+                cached = load_pdf_cache(target)
+                if cached is not None and fingerprint(path) == before:
+                    saved[path] = (before, target, cached)
             except OSError:
-                data, saved[path] = b"", None
-            if saved[path] is None:
+                data = b""
+            if path not in saved:
                 unread[path] = count_pages(data)
     return saved, unread
 
 
-def load_chunks(notes_dir=NOTES_DIR, *, progress=None, track=None, on_skip=None):
+def load_chunks(notes_dir=NOTES_DIR, *, progress=None, track=None, on_skip=None,
+                on_recovery=None, retry_path=None):
     """Read every course's notes. track gets each step and how far it is, for a progress bar.
 
     on_skip gets (source, page, image, reason) for each skipped image. Page 0 is a whole file.
@@ -317,21 +386,22 @@ def load_chunks(notes_dir=NOTES_DIR, *, progress=None, track=None, on_skip=None)
             ext = path.suffix.lower()
             source = path.relative_to(notes_dir).as_posix()
             if ext == ".pdf":
-                found = saved.pop(path, None)
-                if found is None:
-                    def on_page(page, pages, path=path, done=done):
-                        if track is not None and path in unread:
-                            track("reading", file=order.index(path) + 1, files=len(order), name=path.name,
-                                  page=page, pages=pages, done=min(done + page - 1, total), total=total)
-                    try:
-                        found = read_pdf(path, cache=cache, progress=progress, track=on_page)
-                    except UnreadablePDF as exc:
-                        if on_skip is not None:
-                            on_skip(source, 0, 0, str(exc))
-                        continue
-                    finally:
-                        done += unread.get(path, 0)
-                pages, image_texts, skipped = found
+                def on_page(page, pages, path=path, done=done):
+                    if track is not None and path in unread:
+                        track("reading", file=order.index(path) + 1, files=len(order), name=path.name,
+                              page=page, pages=pages, done=min(done + page - 1, total), total=total)
+                try:
+                    pages, image_texts, skipped, recovery = read_pdf(
+                        path, cache=cache, progress=progress, track=on_page, prepared=saved.pop(path, None),
+                        recover=retry_path is None or source == retry_path, force=source == retry_path)
+                except UnreadablePDF as exc:
+                    if on_skip is not None:
+                        on_skip(source, 0, 0, str(exc))
+                    continue
+                finally:
+                    done += unread.get(path, 0)
+                if recovery and on_recovery is not None:
+                    on_recovery(source, list(recovery.values()))
                 if on_skip is not None:
                     for page_number, image_number, reason in skipped:
                         on_skip(source, page_number, image_number, reason)

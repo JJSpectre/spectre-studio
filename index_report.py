@@ -46,7 +46,7 @@ def load_report(path):
     return {"files": {}}
 
 
-def build_report(previous, notes_dir, skips, now=None):
+def build_report(previous, notes_dir, skips, now=None, *, recoveries=None):
     """The new report after an update. skips are (source, page, image, reason) as rebuild() collects them:
     page 0 means the whole file couldn't be read, so its older entry (and passages) are kept."""
     now = now or _now()
@@ -67,12 +67,9 @@ def build_report(previous, notes_dir, skips, now=None):
             entry["unreadable"] = {"when": now, "reason": unread[relative]}
         else:
             entry = {"read": now, "size": size, "mtime": mtime, "skipped": skipped.get(relative, []), "unreadable": None}
-            prior = old.get(relative) or {}
-            if (size, mtime) == (prior.get("size"), prior.get("mtime")) and prior.get("recovery"):
-                skipped_pages = {item["page"] for item in entry["skipped"]}
-                recovery = [item for item in prior["recovery"] if item["page"] in skipped_pages]
-                if recovery:
-                    entry["recovery"] = recovery
+            recovery = (recoveries or {}).get(relative)
+            if recovery:
+                entry["recovery"] = recovery
         files[relative] = entry
     return {"updated": now, "files": files}
 

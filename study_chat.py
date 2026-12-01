@@ -2113,7 +2113,7 @@ def skipped_summary(skips):
     return " · ".join(parts)
 
 
-def rebuild(progress_callback=None):
+def rebuild(progress_callback=None, *, retry_path=None):
     global CLIENT, COLLECTION, INDEX, INDEX_PROGRESS
     from ingest import OCRError, load_chunks
 
@@ -2143,6 +2143,7 @@ def rebuild(progress_callback=None):
         show("embedding", share + (100 - share) * done // total, done=done, total=total)
 
     skips = []
+    recoveries = {}
 
     def on_skip(source, page, image, reason):
         skips.append((source, page, image, reason))
@@ -2152,7 +2153,8 @@ def rebuild(progress_callback=None):
 
     progress("Reading course notes and checking the OCR cache…")
     try:
-        chunks = load_chunks(progress=progress, track=track, on_skip=on_skip)
+        chunks = load_chunks(progress=progress, track=track, on_skip=on_skip,
+                             on_recovery=recoveries.__setitem__, retry_path=retry_path)
     except OCRError as error:
         raise AppError(str(error)) from error
     if not chunks and not (DB / "chroma.sqlite3").is_file():
@@ -2235,7 +2237,7 @@ def rebuild(progress_callback=None):
     # Each file's result, for the Documents page. Saved only when the update got this far.
     from index_report import build_report, load_report, write_report
     try:
-        write_report(REPORT, build_report(load_report(REPORT), NOTES, skips))
+        write_report(REPORT, build_report(load_report(REPORT), NOTES, skips, recoveries=recoveries))
     except OSError as error:
         print(f"Couldn't save the per-file index report: {error}", flush=True)
     heading = "Index updated" if to_embed or relabel or stale_ids else "Index is up to date"
@@ -2416,67 +2418,19 @@ def saved_chats(action, *args):
 
 
 def retry_skipped_pages(data):
-    """Retry recorded skips for one unchanged PDF and persist additional OCR."""
-    from index_report import fingerprint, load_report, write_report
-    from ingest import load_pdf_cache, pdf_cache_file
-    from page_recovery import RecoveryError, recover_page
+    """Force another attempt only for the selected PDF's unresolved pages."""
+    from index_report import fingerprint, load_report
 
     relative = data.get("path")
     target = notes_file(relative)
     if target is None or target.suffix.lower() != ".pdf":
         raise AppError("Choose an existing PDF in notes.")
-    report = load_report(REPORT)
-    entry = report["files"].get(relative, {})
-    pages_to_retry = sorted({item["page"] for item in entry.get("skipped", []) if item["page"] > 0})
-    if entry.get("unreadable") or not pages_to_retry:
+    entry = load_report(REPORT)["files"].get(relative, {})
+    if entry.get("unreadable") or not entry.get("skipped"):
         raise AppError("This PDF has no recorded pages to retry.")
-    expected = entry.get("size"), entry.get("mtime")
-    if fingerprint(target) != expected:
+    if fingerprint(target) != (entry.get("size"), entry.get("mtime")):
         raise AppError("The PDF changed after indexing. Use Index again first.")
-    cache = pdf_cache_file(target.read_bytes(), NOTES.parent / ".ocr_cache")
-    saved = load_pdf_cache(cache)
-    if saved is None:
-        raise AppError("The PDF's extraction cache is unavailable. Use Update index first.")
-    pages, images, skipped = saved
-    if not set(pages_to_retry).issubset({page for page, _, _ in skipped}):
-        raise AppError("The PDF's skip information changed. Use Update index first.")
-    existing_text = dict(pages)
-    extra = {page: text for page, number, text in images if number == -1}
-    for page, _, text in images:
-        if page in pages_to_retry:
-            existing_text[page] = existing_text.get(page, "") + "\n" + text
-    results = {item["page"]: item for item in entry.get("recovery", [])}
-    pending = [page for page in pages_to_retry if results.get(page, {}).get("state") not in ("added", "no-extra")]
-    for page in pending:
-        try:
-            text, uncertain = recover_page(target, page, existing_text.get(page, ""))
-        except RecoveryError as error:
-            results[page] = {"page": page, "state": "failed", "detail": str(error)}
-            continue
-        if text:
-            extra[page] = "\n".join(filter(None, (extra.get(page), text)))
-        state = "uncertain" if uncertain else "added" if page in extra else "no-extra"
-        results[page] = {"page": page, "state": state, "added": page in extra}
-    if fingerprint(target) != expected:
-        raise AppError("The PDF changed during the retry. Use Index again.")
-
-    if extra and pending:
-        # A separate image slot gives page OCR stable IDs without replacing embedded-image passages.
-        images = [(page, number, text) for page, number, text in images if number != -1]
-        images.extend((page, -1, text) for page, text in sorted(extra.items()))
-        write_report(cache, {"pages": pages, "image_texts": images, "skipped": skipped})
-        result = rebuild()
-        report = load_report(REPORT)
-        entry = report["files"].get(relative, {})
-        if (entry.get("size"), entry.get("mtime")) != expected or entry.get("unreadable"):
-            raise AppError("The PDF changed or couldn't be indexed. Review its status in Documents.")
-    else:
-        result = {}
-    entry["recovery"] = [results[page] for page in pages_to_retry if page in results]
-    write_report(REPORT, report)
-    count = len(pending)
-    result["message"] = f"OCR retry complete · {count} page{'s' if count != 1 else ''} checked." if count else "These skipped pages have already been checked."
-    return result
+    return rebuild(retry_path=relative)
 
 
 def notes_file(relative):
