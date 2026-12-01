@@ -7,6 +7,7 @@
 <title>Spectre Studio</title>
 <link rel="stylesheet" href="/vendor/katex/katex.min.css">
 <script defer src="/vendor/katex/katex.min.js"></script>
+<script defer data-manual src="/vendor/prism/prism.min.js"></script>
 <style>
 :root{color-scheme:dark;
   --bg:#0b1118;--side:#0f151c;--panel:#131c28;--raised:#1b2736;--line:#2b3a4d;--control:#62788f;
@@ -104,6 +105,8 @@ input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px so
 .composer{border:1px solid var(--line);background:var(--panel);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;margin:auto;max-width:1032px}
 .composer textarea{resize:vertical;min-height:48px;max-height:180px;flex:1;min-width:0;border:1px solid var(--control);border-radius:10px;background:var(--raised);color:var(--ink);caret-color:var(--accent);padding:11px 14px}
 .composer textarea::placeholder{color:var(--quiet);opacity:1}
+.code-notes{flex:0 0 100%;display:flex;align-items:center;gap:8px;font-size:13px}
+.code-notes input{accent-color:var(--primary)}
 .composer textarea:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:0}
 .composer .button{flex:none;height:48px;background:var(--raised)}
 .composer .clip{display:grid;place-items:center;flex:none;width:44px;height:48px;padding:0;border:0;border-radius:10px;background:none;color:var(--quiet)}.composer .clip:hover:not(:disabled){color:var(--accent);background:var(--raised)}.composer .clip .icon{width:22px;height:22px}
@@ -124,6 +127,16 @@ input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px so
 .answer ol>li::before{content:counter(list-item);box-sizing:border-box;position:absolute;left:0;top:.12em;min-width:28px;padding:0 5px;border-radius:5px;background:var(--primary);color:#fff;font-size:.85em;font-weight:600;line-height:1.5;text-align:center}
 .answer blockquote{border-left:3px solid var(--control);padding-left:.75em;color:var(--quiet)}
 .answer code{background:var(--raised);border-radius:4px;padding:.07em .3em;font-family:Consolas,monospace}.answer pre{margin:0 0 .7em;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.answer pre code{background:none;padding:0}
+.answer .code-block{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 .7em}
+.answer .code-block pre{border:0;border-radius:0;margin:0;tab-size:4}
+.code-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 9px;background:var(--raised);color:var(--quiet);font-size:13px}
+.code-toolbar .button{padding:3px 8px;font-size:13px}
+.code-block .keyword,.code-block .selector,.code-block .atrule{color:#c4a4ff}
+.code-block .function,.code-block .tag,.code-block .class-name{color:#79c8ff}
+.code-block .number,.code-block .boolean,.code-block .string,.code-block .attr-value{color:#6de4bc}
+.code-block .comment,.code-block .prolog{color:var(--quiet)}
+.code-block .operator,.code-block .attr-name{color:#ffc58e}
+@media(forced-colors:active){.code-block .token{color:CanvasText}}
 .answer .citation{padding:0 .4em;border:1px solid #3f78bd;border-radius:5px;background:var(--active);color:#fff;font-size:.8em;font-weight:600;vertical-align:.08em;margin:0 .1em}.answer .citation:hover{background:var(--primary)}
 .answer .katex{white-space:normal;font-size:1.1em}.answer .katex-display{margin:.5em 0;padding:.1em 0;overflow-x:auto;overflow-y:hidden}.answer .katex-display>.katex{white-space:nowrap}
 .answer .table-scroll{overflow-x:auto;margin:0 0 .7em}.answer table{border-collapse:collapse;font-size:.95em}.answer th,.answer td{border:1px solid var(--control);padding:5px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}.answer th{background:#22324a;font-weight:600}
@@ -329,7 +342,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
-  <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+  <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="code" title="Ask about code">Code</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
 </header>
 <main class="pages">
 <section class="main" id="dashboardPage" aria-label="Dashboard">
@@ -376,7 +389,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     </section>
   </div></div>
   <div class="bottom">
-    <form class="composer" id="form"><div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+    <form class="composer" id="form">
+      <label class="code-notes" id="codeNotesOption" hidden><input type="checkbox" id="codeNotes">Search the selected library’s notes</label>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="attachCode" hidden><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span>Attach a code file<span>One UTF-8 source file, up to 32 KiB.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><input type="file" id="codeFile" accept=".py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.rs,.go,.rb,.php,.sql,.html,.css,.json,.sh,.ps1" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
@@ -550,8 +565,17 @@ function showModelState(state){
   $('modelStateText').textContent=text;
   $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
 }
+function searchesNotes(mode=el.mode.value){
+  return mode!=='code'||$('codeNotes').checked;
+}
 function controls(){
-  el.send.disabled=busy||stopped||filesBlocked||!indexed.length||!el.scope.value||(!el.question.value.trim()&&$('attachments').hidden);
+  const code=el.mode.value==='code';
+  const scopeNeeded=searchesNotes();
+  const hasInput=el.question.value.trim()||(!code&&!$('attachments').hidden);
+  el.send.disabled=busy||stopped||!hasInput||(scopeNeeded&&(filesBlocked||!indexed.length||!el.scope.value));
+  $('codeNotesOption').hidden=!code;
+  $('attachCode').hidden=!code;
+  $('codeNotes').disabled=busy||stopped;
   $('filesButton').disabled=busy||stopped;
   el.question.disabled=busy||stopped;
   el.library.disabled=busy||stopped||!indexed.length;
@@ -1119,7 +1143,8 @@ function showCourses(out){
   controls();
 }
 function showPlaceholder(){
-  el.question.placeholder=history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':'Ask a question about your notes…';
+  el.question.placeholder=history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':
+    el.mode.value==='code'?'Ask about code…':'Ask a question about your notes…';
 }
 function reset(){
   history=[];
@@ -1127,6 +1152,7 @@ function reset(){
   for(const turn of el.thread.querySelectorAll('.turn')) turn.remove();
   // The thread's image previews go with it, and so does any image waiting in the composer.
   clearImage();
+  clearCodeFile();
   for(const url of sentImages) URL.revokeObjectURL(url);
   sentImages.clear();
   currentChat=null;showChatTitle();
@@ -1294,7 +1320,7 @@ function addSources(turn,sources,timing,searched,citationTurn=null,saved=false){
   return cards;
 }
 // More than one file fits a name in the question. A button asks again with that file.
-function showChoices(turn,reply,choose,question,mode,image){
+function showChoices(turn,reply,choose,question,mode,image,code){
   const many=choose.files.length>1;
   reply.textContent=many?'“'+choose.name+'” could mean more than one file here. Which one do you mean?':
     'I couldn’t find that exact path in what you selected. Did you mean this file?';
@@ -1307,7 +1333,7 @@ function showChoices(turn,reply,choose,question,mode,image){
     button.onclick=()=>{
       if(busy||stopped) return;
       turn.remove();
-      ask(question,mode,[...choose.picked,path],image);
+      ask(question,mode,[...choose.picked,path],image,code);
     };
     list.append(button);
   }
@@ -1418,6 +1444,54 @@ function tableColumns(lines,i){
   if(!marks.every(mark=>/^:?-+:?$/.test(mark))||marks.length!==tableRow(header).length) return null;
   return marks.map(mark=>mark.endsWith(':')?(mark.startsWith(':')?'center':'right'):'left');
 }
+const codeLanguages=new Map(Object.entries({
+  py:['python','Python'],python:['python','Python'],js:['javascript','JavaScript'],javascript:['javascript','JavaScript'],
+  ts:['typescript','TypeScript'],typescript:['typescript','TypeScript'],html:['markup','HTML'],xml:['markup','XML'],
+  css:['css','CSS'],bash:['bash','Bash'],sh:['bash','Shell'],c:['c','C'],cpp:['cpp','C++'],'c++':['cpp','C++'],
+  cs:['csharp','C#'],'c#':['csharp','C#'],csharp:['csharp','C#'],java:['java','Java'],sql:['sql','SQL'],
+  json:['json','JSON'],go:['go','Go'],rust:['rust','Rust'],rs:['rust','Rust']
+}));
+function appendCodeTokens(parent,tokens){
+  for(const token of tokens){
+    if(typeof token==='string'){
+      parent.append(document.createTextNode(token));
+    }else{
+      const span=make('span','token');
+      span.classList.add(token.type);
+      if(typeof token.content==='string') span.textContent=token.content;
+      else appendCodeTokens(span,Array.isArray(token.content)?token.content:[token.content]);
+      parent.append(span);
+    }
+  }
+}
+function answerCode(raw,language,finished){
+  const pre=make('pre'), code=make('code','',raw);
+  pre.append(code);
+  if(!finished) return pre;
+  const [id,label]=codeLanguages.get(language.toLowerCase())||['',language||'Plain text'];
+  const grammar=id&&window.Prism?.languages[id];
+  if(grammar&&raw.length<=8000){
+    try{
+      const tokens=document.createDocumentFragment();
+      appendCodeTokens(tokens,window.Prism.tokenize(raw,grammar));
+      code.replaceChildren(tokens);
+    }catch(_){ /* Plain text remains available if a grammar fails. */ }
+  }
+  const card=make('div','code-block'), toolbar=make('div','code-toolbar');
+  const copy=make('button','button','Copy code');
+  copy.type='button';
+  copy.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(raw);
+      notice('Code copied.');
+    }catch(_){
+      notice('Clipboard unavailable. Select and copy the code manually.',true);
+    }
+  };
+  toolbar.append(make('span','',label),copy);
+  card.append(toolbar,pre);
+  return card;
+}
 function showAnswer(target,value,citations,finished=true){
   const {text,formulas}=takeMath(String(value??'').replace(/\r\n?/g,'\n'));
   target.replaceChildren();
@@ -1444,9 +1518,8 @@ function showAnswer(target,value,citations,finished=true){
         if(trimmed.length>=marker.length&&[...trimmed].every(c=>c===marker[0])) break;
         code.push(candidate);
       }
-      const pre=make('pre');
-      pre.append(make('code','',putMathBack(code.join('\n'),formulas)));
-      target.append(pre);
+      const language=line.slice(fence[0].length).trim().match(/^[\w#+-]{1,24}(?=\s|$)/)?.[0]||'';
+      target.append(answerCode(putMathBack(code.join('\n'),formulas),language,finished));
     }else if(title){
       block(title[1].length<3?'h3':'h4',title[2]);
       i++;
@@ -1498,23 +1571,26 @@ function showAnswer(target,value,citations,finished=true){
 el.form.addEventListener('submit',e=>{
   e.preventDefault();
   const question=el.question.value.trim();
-  if(busy||stopped||(!question&&!attached)||!indexed.length||!el.scope.value) return;
+  if(el.send.disabled) return;
   el.question.value='';
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
-  const image=attached;
-  attached=null;showAttachment();
-  ask(question,el.mode.value,[],image);
+  const image=attached, code=codeAttachment;
+  attached=null;clearCodeFile();
+  ask(question,el.mode.value,[],image,code);
 });
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
 // Put an image back in the composer for a retry, with its own preview, so the one in the thread stays.
-function putBack(image){
-  if(image&&!attached){attached={...image,url:URL.createObjectURL(image.blob)};showAttachment();controls()}
+function putBack(image,code){
+  if(image&&!attached) attached={...image,url:URL.createObjectURL(image.blob)};
+  if(code&&!codeAttachment&&el.mode.value==='code') codeAttachment=code;
+  showAttachment();controls();
 }
 // files are the student's choices, if a file name in the question could mean several files.
 // image is the attached image, if any. Asking again after a file choice reuses it.
-async function ask(question,mode,files=[],image=null){
+async function ask(question,mode,files=[],image=null,code=null){
   const {turn,reply,label}=addTurn(question,image?.url);
+  if(code) showCodeFilename(turn,code.name);
   if(image) sentImages.add(image.url);
   busy=true;notice('Working locally…');controls();
   // Poll for live progress. "waiting" stops a late poll from
@@ -1525,17 +1601,17 @@ async function ask(question,mode,files=[],image=null){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',{question,scope:el.scope.value,mode,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
+    const request=api('ask',{question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
-      showChoices(turn,reply,result.choose,question,mode,image);
+      showChoices(turn,reply,result.choose,question,mode,image,code);
       notice('Pick a file to continue.');
       return;
     }
     if(result.scope_missing){
       const gone=result.scope_missing.missing;
       reply.textContent=gone.length+' of the chosen files '+(gone.length===1?'is':'are')+' no longer in notes, so nothing was searched.';
-      putBack(image);
+      putBack(image,code);
       if(!el.question.value) el.question.value=question;
       showFilesProblem(scopeFiles.map(file=>({...file,state:gone.includes(file.path)?'missing':'available'})));
       notice('Choose how to continue: see the note above the chat.',true);
@@ -1543,7 +1619,7 @@ async function ask(question,mode,files=[],image=null){
     }
     if(result.needs_context){
       reply.textContent=result.needs_context;
-      putBack(image);
+      putBack(image,code);
       notice('Add a crop or a few words, then ask again.');
       return;
     }
@@ -1553,7 +1629,7 @@ async function ask(question,mode,files=[],image=null){
     const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
-    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
+    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image),code:Boolean(code)});
     showPlaceholder();
     if(result.model) showModelState('loaded');
     online(true);
@@ -1567,12 +1643,14 @@ async function ask(question,mode,files=[],image=null){
     showModelState('');
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
-    putBack(image);
+    putBack(image,code);
     notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
 el.question.addEventListener('input',controls);
+$('codeNotes').addEventListener('change',controls);
 el.mode.addEventListener('change',()=>{
+  if(el.mode.value!=='code') clearCodeFile();
   showPlaceholder();
   controls();
   el.question.focus();
@@ -1582,6 +1660,38 @@ el.question.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.i
 // All three go through attachImage(). attached is the image waiting in the composer.
 const MAX_DECODE_PIXELS=50e6, MAX_SIDE=1600;
 let attached=null, attachCount=0;
+let codeAttachment=null, codePickTurn=0;
+const CODE_UPLOAD_LIMIT=32*1024;
+function clearCodeFile(){
+  codePickTurn++;
+  codeAttachment=null;
+  showAttachment();
+}
+function showCodeFilename(turn,name,saved=false){
+  const chip=make('span','no-image');
+  chip.append(icon('code'),name+(saved?' · Reattach to use again':''));
+  turn.querySelector('.bubble').prepend(chip);
+}
+async function attachCodeFile(file){
+  if(!file||busy||stopped||el.mode.value!=='code') return;
+  const choice=++codePickTurn;
+  const extension=file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  if(!$('codeFile').accept.split(',').includes(extension)||file.name.length>180||/[\\/:]/.test(file.name)){
+    notice('Choose a supported source file, such as .py, .js, or .java.',true);return;
+  }
+  if(file.size>CODE_UPLOAD_LIMIT){notice('The source file is over 32 KiB. Attach a smaller excerpt.',true);return}
+  let text;
+  try{
+    text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    if(!text.trim()||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new Error('Not source text');
+  }catch(_){
+    if(choice===codePickTurn) notice('The source file must contain UTF-8 text.',true);
+    return;
+  }
+  if(choice!==codePickTurn||busy||stopped||el.mode.value!=='code') return;
+  codeAttachment={name:file.name,text};
+  showAttachment();notice(hint);controls();el.question.focus();
+}
 async function attachImage(file,name=file.name){
   if(!file||!file.type.startsWith('image/')){notice('Only images can be attached. Try a PNG or JPEG.',true);return}
   if(file.size>25e6){notice('This image is too large to attach (over 25 MB). Try a smaller screenshot.',true);return}
@@ -1616,7 +1726,19 @@ function clearImage(){
 function showAttachment(){
   const box=$('attachments');
   box.replaceChildren();
-  box.hidden=!attached;
+  box.hidden=!attached&&!codeAttachment;
+  if(codeAttachment){
+    const {name}=codeAttachment;
+    const chip=make('div','chip'), label=make('span','label'), title=make('b','',name), remove=make('button','remove');
+    title.title=name;
+    label.append(title,make('small','','Code file · used for this question'));
+    remove.type='button';
+    remove.setAttribute('aria-label','Remove code file '+name);
+    remove.append(icon('x'));
+    remove.onclick=()=>{clearCodeFile();controls();el.question.focus()};
+    chip.append(icon('file'),label,remove);
+    box.append(chip);
+  }
   if(!attached) return;
   const chip=make('div','chip'), thumb=make('img'), label=make('span','label'), title=make('b','',attached.name), remove=make('button','remove');
   thumb.src=attached.url;thumb.alt='';
@@ -1651,6 +1773,8 @@ async function shrinkImage(item){
 }
 $('attachImage').onclick=()=>{$('attachMenu').hidePopover();$('imageFile').click()};
 $('imageFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) attachImage(file)};
+$('attachCode').onclick=()=>{$('attachMenu').hidePopover();$('codeFile').click()};
+$('codeFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) attachCodeFile(file)};
 el.question.addEventListener('paste',e=>{
   const file=[...e.clipboardData.files].find(item=>item.type.startsWith('image/'));
   if(!file) return;  // Text pastes as usual.
@@ -1945,7 +2069,7 @@ function showImportResult(result){
 }
 // Saved chats. The server saves each answered question; the page lists, reopens, renames and deletes them.
 let currentChat=null, chatList=[], renaming=null, deleting=null;
-const modeName=mode=>mode==='solve'?'Solve':'Explain';
+const modeName=mode=>mode==='solve'?'Solve':mode==='code'?'Code':'Explain';
 function when(iso){
   const date=new Date(iso), now=new Date(), day=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
   const days=Math.round((day(now)-day(date))/864e5), time=date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -2070,25 +2194,29 @@ async function openChat(id){
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
   else{showScope('','');reset();showLibraries();showHome()}
-  el.mode.value=chat.turns.at(-1)?.mode||'explain';
-  currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:!known};
+  const last=chat.turns.at(-1);
+  el.mode.value=last?.mode||'explain';
+  $('codeNotes').checked=last?.mode==='code'&&Boolean(last.searched?.label)&&last.searched.label!=='Notes search off';
+  const scopeMissing=searchesNotes()&&!known;
+  currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:scopeMissing};
   const chosen=(chat.scope?.files||[]).map(file=>({...file,name:file.path.split('/').pop()}));
-  if(known&&chosen.length){
+  if(known&&chosen.length&&searchesNotes()){
     if(chosen.some(file=>file.state==='missing')) showFilesProblem(chosen);
     else setScopeFiles(chosen);
   }
   for(const [index,saved] of chat.turns.entries()){
     const {turn,reply,label}=addTurn(saved.question);
     if(saved.had_image){const chip=make('span','no-image');chip.append(icon('image'),'Image (not saved)');turn.querySelector('.bubble').prepend(chip)}
+    if(saved.code_filename) showCodeFilename(turn,saved.code_filename,true);
     addReasoning(turn,saved.reasoning);
     addToolLog(turn,saved.tools);
     const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
     if(saved.model) label.textContent='Spectre Studio · '+saved.model;
     showAnswer(reply,saved.answer,citations);
   }
-  history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
+  history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image),code:Boolean(saved.code_filename)}));
   showPlaceholder();showChatTitle();showPage('chatPage');controls();
-  notice(known?hint:'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.',!known);
+  notice(scopeMissing?'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.':hint,scopeMissing);
 }
 function askRename(chat){
   renaming=chat;

@@ -1,0 +1,5 @@
+PrismJS 1.30.0
+Source: https://registry.npmjs.org/prismjs/-/prismjs-1.30.0.tgz
+Package integrity: sha512-DEvV2ZF2r2/63V+tK8hQvrR2ZGn10srHbXviTlcv7Kpzw8jWiNTqbVgjO3IY8RxrrOUF8VPMQQFysYYYv0YZxw==
+Components: core, markup, css, clike, javascript, typescript, python, bash, c, cpp, csharp, java, sql, json, go, rust
+Bundle SHA-256: fe25a33cc77243dbd900799f9ae83d4fe4db1087ee9d34ad5bd79871080ab626
