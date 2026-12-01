@@ -52,6 +52,11 @@ PICK_SECONDS = 600
 CHATS = ROOT / "saved_chats"
 # What the last Update index did with each file (index_report.py). Private, kept out of Git.
 REPORT = ROOT / "index_report.json"
+# Engine page choices: the default model for each feature, and the models a load never unloads.
+# Private to this PC, kept out of Git. Model ids in it come from LM Studio, never from this code.
+ENGINE_FILE = ROOT / "engine.json"
+ENGINE_ROLES = ("chat", "image", "code")
+ENGINE_LOCK = threading.Lock()   # held for each read-change-save of ENGINE_FILE
 # The libraries as last shown on the page. A question uses these, so what it searches
 # matches what the page says. Read again when the app opens, after Update index,
 # and after the Knowledge Libraries page saves.
@@ -59,6 +64,7 @@ LIBRARIES = []
 # The pages ingest.py adds to a PDF's source: "COURSE/a.pdf (PDF page 3, OCR)".
 PAGE_LABEL = re.compile(r"(?<=\.pdf) \(PDF pages? (?P<start>[0-9]+)(?:–(?P<end>[0-9]+))?(?:, OCR)?\)$", re.I)
 EMBED_MODEL = "nomic-ai/nomic-embed-text-v1.5"
+EMBED_DEVICE = "cuda:0"   # the configured embedding device; the Engine page shows it
 DOC_PREFIX = "search_document: "
 # Saved with the index. If either value changes, Update index re-embeds everything.
 INDEX_LABEL = {"embedding_model": EMBED_MODEL, "document_prefix": DOC_PREFIX}
@@ -813,6 +819,165 @@ def app_status():
     return response
 
 
+def load_engine_settings():
+    """The saved Engine choices. Anything missing or invalid counts as not chosen.
+
+    damaged is True when the file exists but couldn't be used, so the page can say so.
+    """
+    settings = {"roles": dict.fromkeys(ENGINE_ROLES), "keep_loaded": [], "damaged": False}
+    try:
+        saved = json.loads(ENGINE_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return settings
+    except (OSError, ValueError):
+        return {**settings, "damaged": True}
+    if not isinstance(saved, dict):
+        return {**settings, "damaged": True}
+    roles = saved.get("roles")
+    if isinstance(roles, dict):
+        for role in ENGINE_ROLES:
+            if isinstance(roles.get(role), str) and roles[role]:
+                settings["roles"][role] = roles[role]
+    keep = saved.get("keep_loaded")
+    if isinstance(keep, list):
+        settings["keep_loaded"] = sorted({key for key in keep if isinstance(key, str) and key})
+    return settings
+
+
+def save_engine_settings(settings):
+    """Save safely (temporary file, then replace). Callers hold ENGINE_LOCK."""
+    from index_report import write_report
+
+    write_report(ENGINE_FILE, {"roles": {role: settings["roles"].get(role) for role in ENGINE_ROLES},
+                               "keep_loaded": sorted(set(settings["keep_loaded"]))})
+
+
+def engine_models():
+    """Every chat model installed in LM Studio, with what LM Studio reports about it.
+
+    Only reads. Size, capabilities and context come from /api/v1/models. Loaded or loading
+    comes from /api/v0/models, because /api/v1 lists a model as loaded while it's loading;
+    state is "" when that list can't be read. Returns (models, number of embedding models).
+    """
+    response = model_api("/api/v1/models", timeout=4)
+    rows = response.get("models") if isinstance(response, dict) else None
+    if not isinstance(rows, list):
+        raise AppError("LM Studio didn't return its installed models.")
+    try:
+        states = {row["id"]: row["state"] for row in lm_json("/api/v0/models", timeout=3)["data"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        states = {}
+    keep = set(load_engine_settings()["keep_loaded"])
+
+    def number(value):
+        return value if type(value) is int and value > 0 else None
+
+    def text(value):
+        return value if isinstance(value, str) and value else None
+
+    models, embedding = [], 0
+    for row in rows:
+        if not isinstance(row, dict) or not text(row.get("key")):
+            continue
+        if row.get("type") == "embedding":
+            embedding += 1
+            continue
+        if row.get("type") not in ("llm", "vlm"):
+            continue
+        capabilities = row.get("capabilities") if isinstance(row.get("capabilities"), dict) else {}
+        quantization = row.get("quantization") if isinstance(row.get("quantization"), dict) else {}
+        loaded = [item.get("config") for item in row.get("loaded_instances") or []
+                  if isinstance(item, dict) and isinstance(item.get("config"), dict)]
+        models.append({
+            "id": row["key"], "name": text(row.get("display_name")) or row["key"],
+            # Only what LM Studio reports as true counts. Unknown is shown as "not reported".
+            "vision": capabilities.get("vision") is True,
+            "tools": capabilities.get("trained_for_tool_use") is True,
+            "size": number(row.get("size_bytes")), "params": text(row.get("params_string")),
+            "quantization": text(quantization.get("name")), "max_context": number(row.get("max_context_length")),
+            "context": next((number(config.get("context_length")) for config in loaded), None),
+            "state": {"loaded": "loaded", "loading": "loading", "not-loaded": "not-loaded"}.get(states.get(row["key"]), ""),
+            "keep_loaded": row["key"] in keep,
+        })
+    return models, embedding
+
+
+def resolve_roles(saved, models):
+    """Which model each feature uses.
+
+    The saved choice, if it's still installed and fits the role (image questions need vision).
+    Otherwise the one loaded model, not counting "Keep loaded" ones such as an editor's
+    autocomplete model. Otherwise none, and the page asks to choose on the Engine page.
+    """
+    def fits(role, model):
+        return role != "image" or model["vision"]
+
+    installed = {model["id"]: model for model in models}
+    loaded = [model for model in models if model["state"] == "loaded" and not model["keep_loaded"]]
+    roles = {}
+    for role in ENGINE_ROLES:
+        key = saved.get(role)
+        if key in installed and fits(role, installed[key]):
+            roles[role] = {"model": key, "source": "saved", "note": None}
+            continue
+        note = None if not key else "not-installed" if key not in installed else "no-vision"
+        if len(loaded) == 1 and fits(role, loaded[0]):
+            roles[role] = {"model": loaded[0]["id"], "source": "loaded", "note": note}
+        else:
+            roles[role] = {"model": None, "source": "choose", "note": note}
+    return roles
+
+
+def engine_status():
+    """Everything the Engine page shows. Only reads, and changes nothing."""
+    settings = load_engine_settings()
+    result = {"online": False, "models": [], "embedding_models": 0, "damaged": settings["damaged"],
+              "embedder": {"model": EMBED_MODEL, "device": EMBED_DEVICE}}
+    try:
+        result["models"], result["embedding_models"] = engine_models()
+        result["online"] = True
+    except AppError:
+        # LM Studio didn't answer. The saved choices are shown as saved, without checks.
+        result["roles"] = {role: {"model": key, "source": "saved" if key else "choose", "note": None}
+                           for role, key in settings["roles"].items()}
+        return result
+    result["roles"] = resolve_roles(settings["roles"], result["models"])
+    return result
+
+
+def set_engine_role(data):
+    """Save the default model for one feature. Loads and unloads nothing."""
+    role, key = data.get("role"), data.get("model")
+    if role not in ENGINE_ROLES:
+        raise AppError("Choose Chat, Image questions or Code assistant.")
+    if not isinstance(key, str) or not key or len(key) > 300:
+        raise AppError("Choose an installed model.")
+    models = {model["id"]: model for model in engine_models()[0]}
+    if key not in models:
+        raise AppError("That model isn't installed in LM Studio.")
+    if role == "image" and not models[key]["vision"]:
+        raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
+    with ENGINE_LOCK:
+        settings = load_engine_settings()
+        settings["roles"][role] = key
+        save_engine_settings(settings)
+    return engine_status()
+
+
+def set_keep_loaded(data):
+    """Mark or unmark a model that loading another model never unloads. Loads and unloads nothing."""
+    key, keep = data.get("model"), data.get("keep")
+    if not isinstance(key, str) or not key or len(key) > 300 or not isinstance(keep, bool):
+        raise AppError("Choose an installed model.")
+    if key not in {model["id"] for model in engine_models()[0]}:
+        raise AppError("That model isn't installed in LM Studio.")
+    with ENGINE_LOCK:
+        settings = load_engine_settings()
+        settings["keep_loaded"] = [item for item in settings["keep_loaded"] if item != key] + ([key] if keep else [])
+        save_engine_settings(settings)
+    return engine_status()
+
+
 def model_state(model):
     """What LM Studio says about one model right now. This only reads, and changes no selection.
 
@@ -840,7 +1005,7 @@ def embedding_model():
         os.environ["HF_HUB_OFFLINE"] = "1"
         from sentence_transformers import SentenceTransformer
         EMBEDDER = SentenceTransformer(
-            EMBED_MODEL, device="cuda:0", local_files_only=True,
+            EMBED_MODEL, device=EMBED_DEVICE, local_files_only=True,
         )
     return EMBEDDER
 
@@ -2912,6 +3077,19 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             # Never takes WORK, so the meters don't wait for answers or model switching.
             from gpu_meter import snapshot
             return self.reply(200, snapshot())
+        if self.path == "/api/engine":
+            # Only reads, so it doesn't take WORK. The Engine page stays right during answers.
+            return self.reply(200, engine_status())
+        if self.path in ("/api/engine-role", "/api/engine-keep"):
+            # Saves one choice in engine.json. Loads and unloads nothing, so it doesn't take WORK.
+            try:
+                change = set_engine_role if self.path == "/api/engine-role" else set_keep_loaded
+                return self.reply(200, change(data))
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
+            except OSError:
+                traceback.print_exc()
+                return self.reply(500, {"error": "Spectre Studio couldn't save the Engine settings."})
         if self.path == "/api/model-state":
             # Doesn't take WORK, so the model card stays right during answers and indexing.
             model = data.get("model")

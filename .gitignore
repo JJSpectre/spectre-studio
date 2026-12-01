@@ -26,6 +26,8 @@ last_index_check.*
 /saved_chats/
 # What the last Update index did with each file (names of your notes files)
 /index_report.json
+# Engine page choices on this PC (default model per feature, models kept loaded)
+/engine.json
 
 # Private working notes
 README-CLAUDE.txt
