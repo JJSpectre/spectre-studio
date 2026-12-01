@@ -27,6 +27,8 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from model_backends import BackendError, LMStudioBackend
+
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "chroma_db"
 LOG = ROOT / "study-chat.log"
@@ -81,6 +83,9 @@ MANAGED_MODELS = {model for _, model in STUDY_MODELS}
 INDEX_PROGRESS = {}
 READING_SHARE = 80     # percent of the progress bar for reading PDFs, if any need it
 BASE_URL = "http://127.0.0.1:1234"
+# The Engine page reaches models only through this backend (list, state, load, eject).
+# LM Studio for now; a built-in llama.cpp backend can replace it later.
+BACKEND = LMStudioBackend("127.0.0.1", 1234)
 HOST = "127.0.0.1"
 PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
@@ -853,53 +858,17 @@ def save_engine_settings(settings):
 
 
 def engine_models():
-    """Every chat model installed in LM Studio, with what LM Studio reports about it.
+    """Every chat model the backend has installed, each marked "Keep loaded" or not. Only reads.
 
-    Only reads. Size, capabilities and context come from /api/v1/models. Loaded or loading
-    comes from /api/v0/models, because /api/v1 lists a model as loaded while it's loading;
-    state is "" when that list can't be read. Returns (models, number of embedding models).
+    Returns (models, extra facts from the backend). What each model entry holds, and where
+    its loaded state comes from, is up to the backend (model_backends.py).
     """
-    response = model_api("/api/v1/models", timeout=4)
-    rows = response.get("models") if isinstance(response, dict) else None
-    if not isinstance(rows, list):
-        raise AppError("LM Studio didn't return its installed models.")
     try:
-        states = {row["id"]: row["state"] for row in lm_json("/api/v0/models", timeout=3)["data"]}
-    except (OSError, ValueError, KeyError, TypeError):
-        states = {}
+        models, extra = BACKEND.list_models()
+    except BackendError as error:
+        raise AppError(str(error)) from error
     keep = set(load_engine_settings()["keep_loaded"])
-
-    def number(value):
-        return value if type(value) is int and value > 0 else None
-
-    def text(value):
-        return value if isinstance(value, str) and value else None
-
-    models, embedding = [], 0
-    for row in rows:
-        if not isinstance(row, dict) or not text(row.get("key")):
-            continue
-        if row.get("type") == "embedding":
-            embedding += 1
-            continue
-        if row.get("type") not in ("llm", "vlm"):
-            continue
-        capabilities = row.get("capabilities") if isinstance(row.get("capabilities"), dict) else {}
-        quantization = row.get("quantization") if isinstance(row.get("quantization"), dict) else {}
-        loaded = [item.get("config") for item in row.get("loaded_instances") or []
-                  if isinstance(item, dict) and isinstance(item.get("config"), dict)]
-        models.append({
-            "id": row["key"], "name": text(row.get("display_name")) or row["key"],
-            # Only what LM Studio reports as true counts. Unknown is shown as "not reported".
-            "vision": capabilities.get("vision") is True,
-            "tools": capabilities.get("trained_for_tool_use") is True,
-            "size": number(row.get("size_bytes")), "params": text(row.get("params_string")),
-            "quantization": text(quantization.get("name")), "max_context": number(row.get("max_context_length")),
-            "context": next((number(config.get("context_length")) for config in loaded), None),
-            "state": {"loaded": "loaded", "loading": "loading", "not-loaded": "not-loaded"}.get(states.get(row["key"]), ""),
-            "keep_loaded": row["key"] in keep,
-        })
-    return models, embedding
+    return [{**model, "keep_loaded": model["id"] in keep} for model in models], extra
 
 
 def resolve_roles(saved, models):
@@ -931,13 +900,14 @@ def resolve_roles(saved, models):
 def engine_status():
     """Everything the Engine page shows. Only reads, and changes nothing."""
     settings = load_engine_settings()
-    result = {"online": False, "models": [], "embedding_models": 0, "damaged": settings["damaged"],
+    result = {"backend": {"id": BACKEND.id, "name": BACKEND.name, "online": False},
+              "models": [], "extra": {}, "damaged": settings["damaged"],
               "embedder": {"model": EMBED_MODEL, "device": EMBED_DEVICE}}
     try:
-        result["models"], result["embedding_models"] = engine_models()
-        result["online"] = True
+        result["models"], result["extra"] = engine_models()
+        result["backend"]["online"] = True
     except AppError:
-        # LM Studio didn't answer. The saved choices are shown as saved, without checks.
+        # The backend didn't answer. The saved choices are shown as saved, without checks.
         result["roles"] = {role: {"model": key, "source": "saved" if key else "choose", "note": None}
                            for role, key in settings["roles"].items()}
         return result
@@ -954,7 +924,7 @@ def set_engine_role(data):
         raise AppError("Choose an installed model.")
     models = {model["id"]: model for model in engine_models()[0]}
     if key not in models:
-        raise AppError("That model isn't installed in LM Studio.")
+        raise AppError(f"That model isn't installed in {BACKEND.name}.")
     if role == "image" and not models[key]["vision"]:
         raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
     with ENGINE_LOCK:
@@ -970,11 +940,83 @@ def set_keep_loaded(data):
     if not isinstance(key, str) or not key or len(key) > 300 or not isinstance(keep, bool):
         raise AppError("Choose an installed model.")
     if key not in {model["id"] for model in engine_models()[0]}:
-        raise AppError("That model isn't installed in LM Studio.")
+        raise AppError(f"That model isn't installed in {BACKEND.name}.")
     with ENGINE_LOCK:
         settings = load_engine_settings()
         settings["keep_loaded"] = [item for item in settings["keep_loaded"] if item != key] + ([key] if keep else [])
         save_engine_settings(settings)
+    return engine_status()
+
+
+ROLE_NAMES = {"chat": "Chat", "image": "Image questions", "code": "Code assistant"}
+
+
+def checked_model_id(value):
+    if not isinstance(value, str) or not value or len(value) > 300:
+        raise AppError("Choose an installed model.")
+    return value
+
+
+def load_plan(model_id):
+    """What loading one model would do. Only reads.
+
+    Lists the other loaded models with the features they serve. Each starts checked to be
+    unloaded first (one large model at a time), except "Keep loaded" ones.
+    """
+    models = engine_models()[0]
+    by_id = {model["id"]: model for model in models}
+    if checked_model_id(model_id) not in by_id:
+        raise AppError(f"That model isn't installed in {BACKEND.name}.")
+    roles = resolve_roles(load_engine_settings()["roles"], models)
+
+    def entry(model):
+        return {"id": model["id"], "name": model["name"], "size": model["size"], "state": model["state"],
+                "roles": [ROLE_NAMES[role] for role, value in roles.items() if value["model"] == model["id"]]}
+
+    return {"model": entry(by_id[model_id]),
+            "unload": [{**entry(model), "checked": not model["keep_loaded"]} for model in models
+                       if model["id"] != model_id and model["state"] == "loaded"]}
+
+
+def load_model(data):
+    """Load one model after the user confirmed which loaded models to unload first.
+
+    Only the confirmed models are unloaded, and only if they're still loaded. Takes WORK.
+    """
+    model_id, unload = data.get("model"), data.get("unload")
+    if not isinstance(unload, list) or len(unload) > 50 or not all(isinstance(item, str) for item in unload):
+        raise AppError("Choose which models to unload first.")
+    plan = load_plan(model_id)
+    loaded_others = {item["id"]: item["name"] for item in plan["unload"]}
+    if any(item not in loaded_others for item in unload):
+        raise AppError("A model you chose to unload isn't loaded any more. Check the Engine page and try again.")
+    try:
+        for item in dict.fromkeys(unload):
+            BACKEND.eject(item)
+        if unload:
+            states = BACKEND.states()
+            still = [loaded_others[item] for item in unload if states.get(item) != "not-loaded"]
+            if still:
+                raise AppError(f"{', '.join(still)} is still loaded. Check {BACKEND.name} before loading "
+                               "another model. Nothing else was changed.")
+        if plan["model"]["state"] == "loading":
+            BACKEND.wait_until_loaded(model_id)
+        elif plan["model"]["state"] != "loaded":
+            BACKEND.load(model_id)
+    except BackendError as error:
+        raise AppError(str(error)) from error
+    return engine_status()
+
+
+def eject_model(data):
+    """Unload one model the user chose on the Engine page. Takes WORK."""
+    model_id = checked_model_id(data.get("model"))
+    if model_id not in {model["id"] for model in engine_models()[0]}:
+        raise AppError(f"That model isn't installed in {BACKEND.name}.")
+    try:
+        BACKEND.eject(model_id)
+    except BackendError as error:
+        raise AppError(str(error)) from error
     return engine_status()
 
 
@@ -3080,6 +3122,12 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
         if self.path == "/api/engine":
             # Only reads, so it doesn't take WORK. The Engine page stays right during answers.
             return self.reply(200, engine_status())
+        if self.path == "/api/model-plan":
+            # Only reads: what Load would unload. Loading itself takes WORK (/api/model-load).
+            try:
+                return self.reply(200, load_plan(data.get("model")))
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
         if self.path in ("/api/engine-role", "/api/engine-keep"):
             # Saves one choice in engine.json. Loads and unloads nothing, so it doesn't take WORK.
             try:
@@ -3192,6 +3240,10 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = remove_document(data)
             elif self.path == "/api/document-recover":
                 result = retry_skipped_pages(data)
+            elif self.path == "/api/model-load":
+                result = load_model(data)
+            elif self.path == "/api/model-eject":
+                result = eject_model(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")
