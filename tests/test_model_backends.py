@@ -91,14 +91,15 @@ class Listing(BackendCase):
             "id": "maker/alpha-12b", "name": "Alpha 12B", "vision": True, "tools": True,
             "size": 7_000_000_000, "params": "12B", "quantization": "Q4_K_M", "max_context": 131072,
             "context": 16384, "state": "loaded"})
-        self.assertFalse(by_id["maker/beta-3b"]["vision"] or by_id["maker/beta-3b"]["tools"])
+        # Reported as false: no. Not reported at all (gamma): unknown, never no.
+        self.assertEqual((by_id["maker/beta-3b"]["vision"], by_id["maker/beta-3b"]["tools"]), (False, False))
 
     def test_missing_or_odd_fields_are_not_guessed(self):
         gamma = {model["id"]: model for model in self.backend.list_models()[0]}["maker/gamma-7b"]
         self.assertEqual(gamma["name"], "maker/gamma-7b")
         self.assertEqual((gamma["size"], gamma["params"], gamma["quantization"], gamma["max_context"]),
                          (None, None, None, None))
-        self.assertFalse(gamma["vision"] or gamma["tools"])
+        self.assertEqual((gamma["vision"], gamma["tools"]), (None, None))
 
     def test_state_comes_from_v0_not_v1(self):
         gamma = {model["id"]: model for model in self.backend.list_models()[0]}["maker/gamma-7b"]

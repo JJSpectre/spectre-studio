@@ -34,6 +34,11 @@ def _text(value):
     return value if isinstance(value, str) and value else None
 
 
+def _flag(value):
+    """True or False as reported. None when it isn't reported: unknown, which is not the same as no."""
+    return value if isinstance(value, bool) else None
+
+
 class LMStudioBackend:
     """LM Studio's local server: /api/v1 for models and load/unload, /api/v0 for load state."""
 
@@ -101,7 +106,8 @@ class LMStudioBackend:
     def list_models(self):
         """(chat models, extra facts). Each model has only what LM Studio reports.
 
-        Vision and tool use count only when reported as true. state is "" when it can't be read.
+        Vision and tool use are True or False when LM Studio reports them, None (unknown) when it
+        doesn't. state is "" when it can't be read.
         """
         rows = self._rows()
         try:
@@ -121,8 +127,8 @@ class LMStudioBackend:
                        if isinstance(item, dict) and isinstance(item.get("config"), dict)]
             models.append({
                 "id": row["key"], "name": _text(row.get("display_name")) or row["key"],
-                "vision": capabilities.get("vision") is True,
-                "tools": capabilities.get("trained_for_tool_use") is True,
+                "vision": _flag(capabilities.get("vision")),
+                "tools": _flag(capabilities.get("trained_for_tool_use")),
                 "size": _number(row.get("size_bytes")), "params": _text(row.get("params_string")),
                 "quantization": _text(quantization.get("name")),
                 "max_context": _number(row.get("max_context_length")),

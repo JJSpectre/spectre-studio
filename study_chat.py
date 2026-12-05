@@ -856,7 +856,7 @@ def resolve_roles(saved, models):
     autocomplete model. Otherwise none, and the page asks to choose on the Engine page.
     """
     def fits(role, model):
-        return role != "image" or model["vision"]
+        return role != "image" or model["vision"] is True   # unknown vision doesn't count
 
     installed = {model["id"]: model for model in models}
     loaded = [model for model in models if model["state"] == "loaded" and not model["keep_loaded"]]
@@ -902,7 +902,7 @@ def set_engine_role(data):
     models = {model["id"]: model for model in engine_models()[0]}
     if key not in models:
         raise AppError(f"That model isn't installed in {BACKEND.name}.")
-    if role == "image" and not models[key]["vision"]:
+    if role == "image" and models[key]["vision"] is not True:
         raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
     with ENGINE_LOCK:
         settings = load_engine_settings()
@@ -995,6 +995,55 @@ def eject_model(data):
     except BackendError as error:
         raise AppError(str(error)) from error
     return engine_status()
+
+
+def answer_model(role, choice=None, need_vision=False):
+    """The one model, and its loaded copy, that answers one question. Never loads or unloads.
+
+    role is "chat" or "code". choice is the model picked for this session, if any. It comes
+    before the saved default, and with neither, the one loaded model is used (resolve_roles).
+    An image needs a model that reports vision: the role's model if it does, otherwise the
+    Image questions model. A model that isn't loaded is named, and the question stops.
+    Tool use is returned (True, False or None for unknown), not checked: each feature decides.
+    Every step of one answer uses the instance returned here.
+    """
+    ensure_lm()
+    models = engine_models()[0]
+    installed = {model["id"]: model for model in models}
+    roles = resolve_roles(load_engine_settings()["roles"], models)
+    if choice is not None and choice not in installed:
+        raise AppError(f"The model picked for this session isn't installed in {BACKEND.name} any more. "
+                       "Pick another in the sidebar.")
+    key = choice if choice is not None else roles[role]["model"]
+    if key is None:
+        raise AppError(f"No model is chosen for {ROLE_NAMES[role]}, and there isn't exactly one model "
+                       "loaded to use instead. Pick one in the sidebar.")
+    model, used = installed[key], role
+    if need_vision and model["vision"] is not True:
+        image = roles["image"]["model"]
+        if image is None:
+            said = "can't read images" if model["vision"] is False else "doesn't say whether it can read images"
+            raise AppError(f"{model['name']} {said}, so it can't answer from the image. "
+                           "Remove the image, or pick a model with vision.")
+        model, used = installed[image], "image"
+    name = model["name"]
+    if model["state"] == "loading":
+        raise AppError(f"{name} is still loading. Wait for it to finish, then ask again.")
+    if model["state"] != "loaded":
+        if used == "image":
+            raise AppError(f"Image questions use {name}, which isn't loaded. "
+                           f"Load it in {BACKEND.name}, or remove the image.")
+        if model["state"] == "":
+            raise AppError(f"{BACKEND.name} didn't say whether {name} is loaded. Try again.")
+        raise AppError(f"{name} isn't loaded. Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
+    try:
+        instances = BACKEND.instances(model["id"])
+    except BackendError as error:
+        raise AppError(str(error)) from error
+    if not instances:
+        raise AppError(f"{BACKEND.name} didn't confirm that {name} is loaded. Try again.")
+    return {"id": model["id"], "name": name, "instance": instances[0], "role": used,
+            "vision": model["vision"], "tools": model["tools"]}
 
 
 def model_state(model):
