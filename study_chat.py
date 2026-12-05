@@ -7,7 +7,6 @@ import math
 import os
 import re
 import secrets
-import shutil
 import statistics
 import subprocess
 import sys
@@ -82,7 +81,6 @@ PENDING_LOAD = None
 MANAGED_MODELS = {model for _, model in STUDY_MODELS}
 INDEX_PROGRESS = {}
 READING_SHARE = 80     # percent of the progress bar for reading PDFs, if any need it
-BASE_URL = "http://127.0.0.1:1234"
 # The Engine page reaches models only through this backend (list, state, load, eject).
 # LM Studio for now; a built-in llama.cpp backend can replace it later.
 BACKEND = LMStudioBackend("127.0.0.1", 1234)
@@ -625,7 +623,7 @@ def course_info():
 
 def lm_json(path, data=None, timeout=5):
     request = Request(
-        BASE_URL + path,
+        BACKEND.base_url + path,
         data=json.dumps(data).encode("utf-8") if data is not None else None,
         headers={"Content-Type": "application/json"},
     )
@@ -634,34 +632,13 @@ def lm_json(path, data=None, timeout=5):
 
 
 def lm_online():
-    try:
-        return isinstance(lm_json("/v1/models", timeout=2).get("data"), list)
-    except (OSError, ValueError, AttributeError):
-        return False
+    return BACKEND.available()
 
 
 def ensure_lm():
-    if lm_online():
+    """Start the model server if it isn't answering. The backend knows how."""
+    if BACKEND.start():
         return
-    executable = shutil.which("lms")
-    if executable is None:
-        name = "lms.exe" if os.name == "nt" else "lms"
-        bundled = Path.home() / ".lmstudio" / "bin" / name
-        if bundled.is_file():
-            executable = str(bundled)
-    if executable:
-        try:
-            subprocess.run(
-                [executable, "server", "start", "--port", "1234", "--bind", HOST],
-                cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                timeout=20, creationflags=NO_WINDOW,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-        for _ in range(5):
-            if lm_online():
-                return
-            time.sleep(0.4)
     raise AppError(
         "Couldn't start the model server automatically. Open LM Studio → Local Server "
         "and start it on port 1234. Then retry here. VS Code isn't needed."
@@ -1406,7 +1383,7 @@ def image_query(instance, image):
                    {"role": "user", "content": [
                        {"type": "image_url", "image_url": {"url": image}},
                        {"type": "text", "text": "Give the search phrase for this image."}]}]}
-    request = Request(BASE_URL + "/v1/chat/completions", data=json.dumps(payload).encode("utf-8"),
+    request = Request(BACKEND.chat_url, data=json.dumps(payload).encode("utf-8"),
                       headers={"Content-Type": "application/json"})
     LIVE.clear()
     LIVE.update(phase="tool", detail="Reading the image to choose a search", tokens=0, answer="")
@@ -2166,7 +2143,7 @@ def run_tool(call, tools):
 def stream_completion(payload, started, tokens):
     """Stream one response. Returns (content, reasoning, tool_calls, finish_reason, tokens)."""
     request = Request(
-        BASE_URL + "/v1/chat/completions",
+        BACKEND.chat_url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
