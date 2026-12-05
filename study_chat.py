@@ -1006,8 +1006,9 @@ def eject_model(data):
 def answer_model(role, choice=None, need_vision=False):
     """The one model, and its loaded copy, that answers one question. Never loads or unloads.
 
-    role is "chat" or "code". choice is the model picked for this session, if any. It comes
-    before the saved default, and with neither, the one loaded model is used (resolve_roles).
+    role is "chat" or "code". choice is Chat's model for this session (the sidebar picker), if any.
+    Chat: choice, then the saved Chat role, then the one loaded model (resolve_roles).
+    Code: a saved Code assistant role always wins; without one, Code uses the model Chat is using.
     An image needs a model that reports vision: the role's model if it does, otherwise the
     Image questions model. A model that isn't loaded is named, and the question stops.
     Tool use is returned (True, False or None for unknown), not checked: each feature decides.
@@ -1017,10 +1018,12 @@ def answer_model(role, choice=None, need_vision=False):
     models = engine_models()[0]
     installed = {model["id"]: model for model in models}
     roles = resolve_roles(load_engine_settings()["roles"], models)
-    if choice is not None and choice not in installed:
+    saved_code = role == "code" and roles["code"]["source"] == "saved"
+    if not saved_code and choice is not None and choice not in installed:
         raise AppError(f"The model picked for this session isn't installed in {BACKEND.name} any more. "
                        "Pick another in the sidebar.")
-    key = choice if choice is not None else roles[role]["model"]
+    key = (roles["code"]["model"] if saved_code else choice if choice is not None
+           else roles["chat" if role == "code" else role]["model"])
     if key is None:
         raise AppError(f"No model is chosen for {ROLE_NAMES[role]}, and there isn't exactly one model "
                        "loaded to use instead. Pick one in the sidebar.")
@@ -1041,6 +1044,9 @@ def answer_model(role, choice=None, need_vision=False):
                            f"Load it in {BACKEND.name}, or remove the image.")
         if model["state"] == "":
             raise AppError(f"{BACKEND.name} didn't say whether {name} is loaded. Try again.")
+        if saved_code and used == "code":
+            raise AppError(f"Code assistant uses {name}, which isn't loaded. "
+                           f"Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
         raise AppError(f"{name} isn't loaded. Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
     try:
         instances = BACKEND.instances(model["id"])
@@ -2472,10 +2478,17 @@ def answer_workspace_question(data):
     identifier, question = data.get("workspace_id"), data.get("question")
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
         raise AppError("Enter a workspace question of up to 4,000 characters.")
+    # Agent reads the workspace only through tools, so its model must report tool use. That is
+    # checked before the workspace folder is touched and before anything is generated.
+    chosen_model = answer_model("code", CHAT_CHOICE)
+    instance, name = chosen_model["instance"], chosen_model["name"]
+    if chosen_model["tools"] is not True:
+        said = ("doesn't support tool use" if chosen_model["tools"] is False
+                else "doesn't report whether it supports tool use")
+        raise AppError(f"{name} {said}, so Agent mode can't read the workspace with it. "
+                       "Pick a model with tool use in the sidebar.")
     with WORKSPACE_LOCK:
         workspace_for(identifier)
-    chosen_model = answer_model("chat", CHAT_CHOICE)
-    instance, name = chosen_model["instance"], chosen_model["name"]
     tools = {"workspace_id": identifier, "calls": 0, "output_chars": 0,
              "references": [], "file_activity": []}
     messages = [
@@ -2535,7 +2548,8 @@ def answer_question(data):
     # One model, and one loaded copy of it, for every step of this answer: the image's search
     # phrase and every Solve tool round. Nothing is loaded here; a model that isn't loaded stops.
     step = time.monotonic()
-    chosen_model = answer_model("chat", CHAT_CHOICE, need_vision=data.get("image") is not None)
+    role = "code" if data.get("mode") == "code" else "chat"
+    chosen_model = answer_model(role, CHAT_CHOICE, need_vision=data.get("image") is not None)
     instance, name = chosen_model["instance"], chosen_model["name"]
     timing["model_setup"] = since(step)
     # Solve offers the calculator only to a model that reports tool use. Without it, an image question
