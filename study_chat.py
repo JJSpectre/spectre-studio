@@ -1067,11 +1067,6 @@ def choose_chat_model(data):
     previous choice stays and the message says what was already unloaded.
     """
     global CHAT_CHOICE
-    if "unload" not in data:
-        # Temporary: the page before E3c-2 sends no unload list and switches as before.
-        _, name = activate_model(data.get("model"))
-        CHAT_CHOICE = data.get("model")
-        return {**chat_models(), "name": name}
     ensure_lm()
     model_id, unload = checked_model_id(data.get("model")), data.get("unload")
     if not isinstance(unload, list) or len(unload) > 50 or not all(isinstance(item, str) for item in unload):

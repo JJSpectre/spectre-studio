@@ -227,13 +227,13 @@ class SidebarSwitch(SwitchCase):
         self.assertEqual(again["value"]["confirm"]["unload"], [])
         self.assertEqual(fake.changes(), [("eject", "maker/alpha-27b"), ("load", "maker/seeing-9b")])
 
-    def test_the_page_before_e3c2_still_switches(self):
-        """Temporary: the old page sends no unload list. Removed with E3c-2."""
-        self.fake(loaded=["maker/alpha-27b"])
-        with mock.patch.object(study_chat, "activate_model", return_value=("maker/beta-3b", "Beta 3B")) as old:
-            sent = self.post("/api/model", {"model": "maker/beta-3b"})
-        old.assert_called_once_with("maker/beta-3b")
-        self.assertEqual((sent["status"], study_chat.CHAT_CHOICE), (200, "maker/beta-3b"))
+    def test_a_switch_without_an_unload_list_is_refused(self):
+        fake = self.fake(loaded=["maker/alpha-27b"])
+        sent = self.post("/api/model", {"model": "maker/beta-3b"})
+        self.assertEqual(sent["status"], 400)
+        self.assertEqual(sent["value"]["error"], "Choose which models to unload first.")
+        self.assertIsNone(study_chat.CHAT_CHOICE)
+        self.assertEqual(fake.changes(), [])
 
 
 class PickerList(SwitchCase):

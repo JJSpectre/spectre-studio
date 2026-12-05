@@ -36,6 +36,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .model-card,.hardware,.status-card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;font-size:13px;line-height:1.4;color:var(--quiet)}.model-card,.status-card{display:grid;gap:9px}
 .model-card{margin-top:auto}.model-card select{min-width:0;max-width:none;padding:6px 28px 6px 10px;font-size:14px}.model-card strong{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
 .model-state{display:flex;align-items:center;gap:9px;color:var(--ink);white-space:nowrap}.model-state .dot{margin:0 3px 0 4px}
+.caps{display:flex;flex-wrap:wrap;gap:5px}.cap{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;white-space:nowrap}.cap .icon{width:13px;height:13px}.cap.yes{border-color:#2f7a45}.cap.yes .icon{color:var(--good)}.cap.no{color:var(--quiet)}.cap.unknown{border-style:dashed;border-color:var(--control);color:var(--quiet)}
+@media(max-width:720px){.model-card .caps{display:none}}
 .line{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}.line .icon{width:16px;height:16px;stroke-width:2.5}.line.ok{color:var(--ink)}.line.ok .icon{color:var(--good)}
 .line .dot{margin:0 3px 0 4px}.line.head.ok{color:var(--good);font-weight:600}
 .side{scrollbar-width:thin}
@@ -183,6 +185,7 @@ input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px so
 dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--control);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);scrollbar-width:thin}dialog::backdrop{background:#000a}
 dialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 22px}dialog h2{font-size:20px;font-weight:650;line-height:1.25;margin:0;overflow-wrap:anywhere}
 dialog p{margin:0;color:var(--quiet);font-size:14px;overflow-wrap:anywhere}dialog p.error{color:var(--bad)}dialog p.comments-note{padding:9px 12px;border:1px solid var(--warn);border-radius:8px;color:var(--warn)}dialog p.comments-note:focus{outline:2px solid var(--warn)}dialog p:empty{display:none}
+dialog p.plan-changed{padding:9px 12px;border:1px solid var(--warn);border-radius:8px;color:var(--warn)}dialog .unload-list{display:grid;gap:4px;margin:0;padding-left:22px;color:var(--ink);font-size:14px}dialog .unload-list span{color:var(--quiet)}
 dialog .pick label,dialog legend{font-size:13px;color:var(--quiet);margin:0 0 4px 2px;padding:0}dialog .pick select{max-width:none;padding-left:12px}dialog textarea{display:block;width:100%;min-height:62px;resize:vertical;padding:8px 12px;border:1px solid var(--control);border-radius:8px;background:var(--panel);color:var(--ink);caret-color:var(--accent)}dialog textarea::placeholder{color:var(--quiet);opacity:1}#libraryCustom{margin-top:8px}
 dialog fieldset{min-width:0;margin:0;padding:0;border:0}
 .checks{max-height:200px;min-height:60px;margin-top:8px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:auto;scrollbar-width:thin}.checks p{padding:8px 10px}
@@ -331,6 +334,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
     <div class="pick-box" id="modelPick"><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <strong id="modelName" hidden></strong>
+    <div class="caps" id="modelCaps" hidden></div>
     <div class="model-state" id="modelState" hidden><span class="dot"></span><span id="modelStateText"></span></div>
   </section>
   <details class="hardware" id="hardware" open>
@@ -540,11 +544,22 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Remove file</button></div>
   </form>
 </dialog>
+<dialog id="loadDialog" aria-labelledby="loadTitle" aria-describedby="loadText">
+  <form id="loadForm">
+    <h2 id="loadTitle">Load this model?</h2>
+    <p class="plan-changed" id="loadChanged" role="alert" hidden>What's loaded changed since this opened, so nothing was unloaded. Check the list, then confirm again.</p>
+    <p id="loadText"></p>
+    <ul class="unload-list" id="loadList" hidden></ul>
+    <p id="loadKept"></p>
+    <p class="error" id="loadError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary in-dialog">Load</button></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
-let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='';
+let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='', backendName='';
 let agentWorkspace=null;
 // Agent needs the desktop app's folder dialog, so browser mode has no Agent option.
 if('__WORKSPACE_DESKTOP__'!=='1') el.mode.querySelector('option[value=agent]').remove();
@@ -612,6 +627,19 @@ function controls(){
   $('librarySave').disabled=busy||stopped||draft?.stale;
   for(const id of ['homeAsk','homeSolve']) $(id).disabled=busy||stopped||!homeReady();
 }
+// What a model reports: yes, no, or unknown when the backend doesn't say. Unknown is never shown as no.
+const capWords={vision:['vision','no vision','vision unknown'],tools:['tool use','no tool use','tool use unknown']};
+function capIndex(value){return value===true?0:value===false?1:2}
+function capText(model){return [model.name,capWords.vision[capIndex(model.vision)],capWords.tools[capIndex(model.tools)]].join(' · ')}
+function capChips(model){
+  return ['vision','tools'].map(kind=>{
+    const at=capIndex(model[kind]), chip=make('span','cap '+['yes','no','unknown'][at]);
+    if(at<2) chip.append(icon(at?'minus':'check'));
+    chip.append(capWords[kind][at].replace(/^./,first=>first.toUpperCase()));
+    return chip;
+  });
+}
+function modelSize(bytes){return typeof bytes==='number'?(bytes/1e9).toFixed(1)+' GB':''}
 function showModels(models,active){
   modelOptions=models;
   activeModel=active;
@@ -619,7 +647,7 @@ function showModels(models,active){
   for(const model of models){
     const option=document.createElement('option');
     option.value=model.id;
-    option.textContent=model.name;
+    option.textContent=capText(model);
     el.model.append(option);
   }
   if(!models.some(model=>model.id===active)){
@@ -634,6 +662,9 @@ function showModels(models,active){
   $('modelPick').hidden=only;
   $('modelName').hidden=!only;
   $('modelName').textContent=only?models[0].name:'';
+  const chosen=models.find(model=>model.id===active);
+  $('modelCaps').replaceChildren(...(chosen?capChips(chosen):[]));
+  $('modelCaps').hidden=!chosen;
   controls();
 }
 // The scope's ID, "library:" or "course:" and a name, is all the server gets. It builds the search.
@@ -1877,36 +1908,76 @@ window.addEventListener('dragover',e=>{if(hasFiles(e)) e.preventDefault()});
 window.addEventListener('drop',e=>{if(hasFiles(e)) e.preventDefault()});
 el.library.addEventListener('change',()=>{homeId='';changeScope(el.library.value)});
 el.scope.addEventListener('change',()=>changeScope(el.library.value,el.scope.value));
+// The picker's list, read again without waiting for other work.
+let modelsAsking=false;
+async function refreshModels(){
+  if(modelsAsking) return;
+  modelsAsking=true;
+  try{const out=await api('chat-models');backendName=out.backend||backendName;if(!busy) showModels(out.models,out.model)}
+  catch(_){ /* The next poll tries again. */ }
+  finally{modelsAsking=false}
+}
+// The sidebar picker. A loaded model is used at once. Any other model asks first in the Load
+// dialog, and only the models listed there are unloaded.
 el.model.addEventListener('change',async()=>{
   const wanted=el.model.value;
-  if(!wanted||busy||stopped) return;
-  const name=el.model.selectedOptions[0].textContent;
+  if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
+  busy=true;controls();
+  let plan=null;
+  try{plan=await api('model-plan',{model:wanted})}
+  catch(error){notice(error.message,true)}
+  finally{busy=false;controls()}
+  if(!plan) return showModels(modelOptions,activeModel);
+  if(plan.model.state==='loaded') return switchModel(plan,[]);
+  openLoad(plan,false);
+});
+let loadPlan=null;
+function openLoad(plan,changed){
+  loadPlan=plan;
+  showModels(modelOptions,activeModel);   // the picker stays on the model in use until Load
+  const name=plan.model.name, size=modelSize(plan.model.size);
+  const unload=plan.unload.filter(item=>item.checked), kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
+  $('loadTitle').textContent='Load '+name+'?';
+  $('loadChanged').hidden=!changed;
+  $('loadText').textContent=name+(size?' ('+size+')':'')+' will be loaded in '+(backendName||'the model backend')+'. '+
+    (unload.length?'First, this unloads:':'Nothing else needs to be unloaded.');
+  $('loadList').replaceChildren(...unload.map(item=>{
+    const row=make('li','',item.name), facts=[modelSize(item.size),item.roles.length?'used for '+item.roles.join(', '):''].filter(Boolean);
+    if(facts.length) row.append(make('span','',' · '+facts.join(' · ')));
+    return row;
+  }));
+  $('loadList').hidden=!unload.length;
+  const listed=kept.length>1?kept.slice(0,-1).join(', ')+' and '+kept.at(-1):kept[0];
+  $('loadKept').textContent=!kept.length?'':listed+(kept.length>1?' stay loaded, because they’re':' stays loaded, because it’s')+' set to Keep loaded.';
+  $('loadError').textContent='';
+  if(!$('loadDialog').open) $('loadDialog').showModal();
+  $('loadDialog').querySelector('.cancel').focus();
+}
+$('loadForm').onsubmit=e=>{
+  e.preventDefault();
+  const plan=loadPlan;
+  $('loadDialog').close();
+  switchModel(plan,plan.unload.filter(item=>item.checked).map(item=>item.id));
+};
+// Cancel, Esc and Load all put the picker back on the model in use. A confirmed load then updates it.
+$('loadDialog').addEventListener('close',()=>showModels(modelOptions,activeModel));
+async function switchModel(plan,unload){
+  const name=plan.model.name, names=plan.unload.filter(item=>unload.includes(item.id)).map(item=>item.name);
   busy=true;controls();showModelState('');pollModel();
-  notice('Switching to '+name+'… The previous study model is unloaded before the new one loads.');
+  notice(plan.model.state==='loaded'?'Switching to '+name+'…':
+    'Loading '+name+'…'+(names.length?' Unloading '+names.join(', ')+' first.':''));
   try{
-    const out=await api('model',{model:wanted});
+    const out=await apiWhenFree('model',{model:plan.model.id,unload});
+    if(out.confirm){notice(hint);openLoad(out.confirm,true);return}
+    backendName=out.backend||backendName;
     showModels(out.models,out.model);
     online(true);showModelState('loaded');notice(out.name+' is ready.');
   }catch(error){
-    showModels(modelOptions,activeModel);
-    let state=' Could not verify which model is loaded.';
-    try{
-      const status=await api('status');
-      online(status.online);
-      if(status.online){
-        showModels(status.models,status.model);
-        const selected=el.model.selectedOptions[0], now=(await api('model-state',{model:el.model.value})).state;
-        if(status.pending_load||now==='loading'){
-          state=' LM Studio may still be processing the load.';
-        }else if(selected&&selected.value&&now){
-          state=now==='loaded'?' '+selected.textContent+' is loaded.':
-            ' '+selected.textContent+' is selected but unloaded. Ask will try to load it, or pick another model to retry.';
-        }
-      }
-    }catch(_){ /* Keep the original switch error visible. */ }
-    notice(error.message+state,true);
+    notice(error.message,true);
+    busy=false;
+    await refreshModels();   // shows what is really loaded now
   }finally{busy=false;controls();pollModel()}
-});
+}
 // GPU memory. A reading that failed or is over 10 seconds old says unavailable, never 0.
 function gpuName(gpu){return gpu.name.replace(/^(NVIDIA GeForce|AMD Radeon) /,'')}
 function showGpus(out){
@@ -1975,6 +2046,7 @@ async function pollModel(){
   const late=turn!==stateTurn||model!==el.model.value;
   if(!late&&!stopped){
     if(out.online!==null) online(out.online);
+    if(out.online&&!modelOptions.length) refreshModels();
     showModelState(out.state);
   }
   if(modelWanted()) modelTimer=setTimeout(pollModel,late?0:5000);
@@ -2604,7 +2676,7 @@ $('quit').onclick=async()=>{
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
-const statusReady=api('status').then(out=>{online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
+const statusReady=api('status').then(out=>{online(out.online);showCourses(out);backendName=out.backend||'';showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,'LM Studio · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>
 </body>
