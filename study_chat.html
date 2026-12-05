@@ -1379,7 +1379,7 @@ function addSources(turn,sources,timing,searched,citationTurn=null,saved=false){
   return cards;
 }
 // More than one file fits a name in the question. A button asks again with that file.
-function showChoices(turn,reply,choose,question,mode,image,code){
+function showChoices(turn,reply,choose,question,mode,image,code,options={}){
   const many=choose.files.length>1;
   reply.textContent=many?'“'+choose.name+'” could mean more than one file here. Which one do you mean?':
     'I couldn’t find that exact path in what you selected. Did you mean this file?';
@@ -1392,10 +1392,35 @@ function showChoices(turn,reply,choose,question,mode,image,code){
     button.onclick=()=>{
       if(busy||stopped) return;
       turn.remove();
-      ask(question,mode,[...choose.picked,path],image,code);
+      ask(question,mode,[...choose.picked,path],image,code,options);
     };
     list.append(button);
   }
+  reply.append(list);
+}
+// Solve + image, and the model that reads the image doesn't report tool use. Nothing ran yet. Every
+// choice keeps this question and image. "Continue" sends the server's one-time approval for exactly this
+// question, image and model; if anything changed, the server shows the choice again. "Use" switches first
+// (asking before any load), then asks again once.
+function showCapabilityChoice(turn,reply,choice,question,mode,files,image,code){
+  const said=choice.tools===false?'doesn’t report tool use':'doesn’t say whether it supports tool use';
+  reply.textContent=choice.model+' can read the image, but it '+said+', so it can’t check this problem’s arithmetic with the calculator. How do you want to continue?';
+  if(!choice.alternatives.length) reply.append(make('p','','No installed model reports both vision and tool use.'));
+  const list=make('div','choices'), again=options=>{turn.remove();ask(question,mode,files,image,code,options)};
+  const button=(name,title,detail,act)=>{
+    const node=make('button','choice'), text=make('span');
+    node.type='button';
+    text.append(make('strong','',title),make('span','',detail));
+    node.append(icon(name),text);
+    node.onclick=()=>{if(!busy&&!stopped) act()};
+    list.append(node);
+  };
+  for(const model of choice.alternatives){
+    button('model','Use '+model.name,'Reports vision and tool use · '+(model.loaded?'loaded':'not loaded, so it asks before loading'),
+      ()=>chooseModel(model.id,()=>again({})));
+  }
+  button('send','Continue without the calculator check',choice.model+' answers; the answer says its arithmetic wasn’t checked',
+    ()=>again({solve_without_tools:choice.approval}));
   reply.append(list);
 }
 // Format study answers with a small, fixed set of DOM elements. Model and note
@@ -1677,7 +1702,7 @@ function addWorkspaceEvidence(turn,references=[],activity=[]){
   }
   return citations;
 }
-async function ask(question,mode,files=[],image=null,code=null){
+async function ask(question,mode,files=[],image=null,code=null,options={}){
   const {turn,reply,label}=addTurn(question,image?.url);
   if(code) showCodeFilename(turn,code.name);
   if(image) sentImages.add(image.url);
@@ -1691,11 +1716,16 @@ async function ask(question,mode,files=[],image=null,code=null){
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
     const request=api('ask',mode==='agent'?{question,mode,workspace_id:agentWorkspace?.workspace_id}:
-      {question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null});
+      {question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null,...options});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
-      showChoices(turn,reply,result.choose,question,mode,image,code);
+      showChoices(turn,reply,result.choose,question,mode,image,code,options);
       notice('Pick a file to continue.');
+      return;
+    }
+    if(result.capability_choice){
+      showCapabilityChoice(turn,reply,result.capability_choice,question,mode,files,image,code);
+      notice('Choose how to continue.');
       return;
     }
     if(result.scope_missing){
@@ -1919,17 +1949,23 @@ async function refreshModels(){
 }
 // The sidebar picker. A loaded model is used at once. Any other model asks first in the Load
 // dialog, and only the models listed there are unloaded.
-el.model.addEventListener('change',async()=>{
-  const wanted=el.model.value;
-  if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
+// The Solve choice's Use buttons take the same path. Their then runs once after a successful switch.
+let afterSwitch=null, loadConfirmed=false;
+async function chooseModel(wanted,then=null){
+  afterSwitch=then;
   busy=true;controls();
   let plan=null;
   try{plan=await api('model-plan',{model:wanted})}
   catch(error){notice(error.message,true)}
   finally{busy=false;controls()}
-  if(!plan) return showModels(modelOptions,activeModel);
+  if(!plan){afterSwitch=null;return showModels(modelOptions,activeModel)}
   if(plan.model.state==='loaded') return switchModel(plan,[]);
   openLoad(plan,false);
+}
+el.model.addEventListener('change',()=>{
+  const wanted=el.model.value;
+  if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
+  chooseModel(wanted);
 });
 let loadPlan=null;
 function openLoad(plan,changed){
@@ -1956,27 +1992,36 @@ function openLoad(plan,changed){
 $('loadForm').onsubmit=e=>{
   e.preventDefault();
   const plan=loadPlan;
+  loadConfirmed=true;
   $('loadDialog').close();
   switchModel(plan,plan.unload.filter(item=>item.checked).map(item=>item.id));
 };
 // Cancel, Esc and Load all put the picker back on the model in use. A confirmed load then updates it.
-$('loadDialog').addEventListener('close',()=>showModels(modelOptions,activeModel));
+$('loadDialog').addEventListener('close',()=>{
+  if(!loadConfirmed) afterSwitch=null;   // Cancel or Esc: nothing is asked again
+  loadConfirmed=false;
+  showModels(modelOptions,activeModel);
+});
 async function switchModel(plan,unload){
   const name=plan.model.name, names=plan.unload.filter(item=>unload.includes(item.id)).map(item=>item.name);
   busy=true;controls();showModelState('');pollModel();
   notice(plan.model.state==='loaded'?'Switching to '+name+'…':
     'Loading '+name+'…'+(names.length?' Unloading '+names.join(', ')+' first.':''));
+  let next=null;
   try{
     const out=await apiWhenFree('model',{model:plan.model.id,unload});
-    if(out.confirm){notice(hint);openLoad(out.confirm,true);return}
+    if(out.confirm){notice(hint);openLoad(out.confirm,true);return}   // a pending retry waits for this confirmation
     backendName=out.backend||backendName;
     showModels(out.models,out.model);
     online(true);showModelState('loaded');notice(out.name+' is ready.');
+    next=afterSwitch;
   }catch(error){
     notice(error.message,true);
     busy=false;
     await refreshModels();   // shows what is really loaded now
   }finally{busy=false;controls();pollModel()}
+  afterSwitch=null;
+  if(next) next();
 }
 // GPU memory. A reading that failed or is over 10 seconds old says unavailable, never 0.
 function gpuName(gpu){return gpu.name.replace(/^(NVIDIA GeForce|AMD Radeon) /,'')}

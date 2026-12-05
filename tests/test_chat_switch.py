@@ -86,7 +86,7 @@ class AnswerCase(SwitchCase):
         self.prepared = []
         self.phrases = []
 
-        def prepare(data, query=None, chosen=None):
+        def prepare(data, query=None, chosen=None, solve_tools=True):
             self.prepared.append(query)
             scope = SimpleNamespace(label="Made-up course", files=[])
             return scope, [{"source": "made-up.txt", "text": "A passage."}], [
