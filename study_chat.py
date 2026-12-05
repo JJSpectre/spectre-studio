@@ -78,6 +78,8 @@ STUDY_MODELS = (
 )
 ACTIVE_MODEL = CHAT_MODEL
 PENDING_LOAD = None
+# The sidebar picker's model for Chat, for this session only (never saved). None follows the Chat role.
+CHAT_CHOICE = None
 MANAGED_MODELS = {model for _, model in STUDY_MODELS}
 INDEX_PROGRESS = {}
 READING_SHARE = 80     # percent of the progress bar for reading PDFs, if any need it
@@ -789,16 +791,7 @@ def activate_selected_model():
 
 
 def app_status():
-    online = lm_online()
-    response = {**course_info(), "online": online, "model": ACTIVE_MODEL,
-                "loaded": None, "pending_load": PENDING_LOAD,
-                "models": [{"id": key, "name": name} for name, key in STUDY_MODELS]}
-    if online:
-        catalog = model_catalog()
-        adopt_loaded_model(catalog)
-        response.update(model=ACTIVE_MODEL, models=model_options(catalog),
-                        loaded=bool(loaded_ids(catalog.get(ACTIVE_MODEL, {}))))
-    return response
+    return {**course_info(), **chat_models(), "online": lm_online()}
 
 
 def load_engine_settings():
@@ -1044,6 +1037,65 @@ def answer_model(role, choice=None, need_vision=False):
         raise AppError(f"{BACKEND.name} didn't confirm that {name} is loaded. Try again.")
     return {"id": model["id"], "name": name, "instance": instances[0], "role": used,
             "vision": model["vision"], "tools": model["tools"]}
+
+
+def chat_models():
+    """The sidebar picker: every installed chat model with what it reports, and the one Chat uses now.
+
+    Only reads. The one Chat uses is the session choice, otherwise the Chat role's model, otherwise
+    none. Offline, nothing is listed and nothing is guessed.
+    """
+    try:
+        models = engine_models()[0]
+    except AppError:
+        return {"online": False, "backend": BACKEND.name, "model": None, "loaded": None, "models": []}
+    installed = {model["id"]: model for model in models}
+    selected = CHAT_CHOICE if CHAT_CHOICE in installed else \
+        resolve_roles(load_engine_settings()["roles"], models)["chat"]["model"]
+    return {"online": True, "backend": BACKEND.name, "model": selected,
+            "loaded": installed[selected]["state"] == "loaded" if selected else None,
+            "models": [{key: model[key] for key in ("id", "name", "vision", "tools")} for model in models]}
+
+
+def choose_chat_model(data):
+    """The sidebar picker: Chat uses this model for the rest of the session. Takes WORK.
+
+    A loaded model is chosen at once, and nothing is unloaded. Otherwise the page has shown
+    load_plan() and the user confirmed it: unload lists exactly the models they saw. If the
+    models to unload have changed since, nothing changes and the new plan comes back to be
+    confirmed again. The choice changes only after the load is confirmed. If it fails, the
+    previous choice stays and the message says what was already unloaded.
+    """
+    global CHAT_CHOICE
+    if "unload" not in data:
+        # Temporary: the page before E3c-2 sends no unload list and switches as before.
+        _, name = activate_model(data.get("model"))
+        CHAT_CHOICE = data.get("model")
+        return {**chat_models(), "name": name}
+    ensure_lm()
+    model_id, unload = checked_model_id(data.get("model")), data.get("unload")
+    if not isinstance(unload, list) or len(unload) > 50 or not all(isinstance(item, str) for item in unload):
+        raise AppError("Choose which models to unload first.")
+    plan = load_plan(model_id)
+    name = plan["model"]["name"]
+    if plan["model"]["state"] != "loaded":
+        planned = [item["id"] for item in plan["unload"] if item["checked"]]
+        if set(planned) != set(unload):
+            return {"confirm": plan}
+        try:
+            load_model({"model": model_id, "unload": planned})
+        except AppError as error:
+            try:
+                states = BACKEND.states()
+                gone = [item["name"] for item in plan["unload"]
+                        if item["id"] in planned and states.get(item["id"]) == "not-loaded"]
+                note = (f" {', '.join(gone)} {'was' if len(gone) == 1 else 'were'} unloaded first."
+                        if gone else "")
+            except BackendError:
+                note = f" Check {BACKEND.name} for what's loaded now."
+            raise AppError(f"{name} didn't load. {error}{note} Your previous model stays selected.") from error
+    CHAT_CHOICE = model_id
+    return {**chat_models(), "name": name}
 
 
 def model_state(model):
@@ -2376,11 +2428,8 @@ def answer_workspace_question(data):
         raise AppError("Enter a workspace question of up to 4,000 characters.")
     with WORKSPACE_LOCK:
         workspace_for(identifier)
-    row = model_catalog().get(ACTIVE_MODEL, {})
-    instances = loaded_ids(row)
-    if not instances:
-        raise AppError("Load the selected model in LM Studio before using Agent mode.")
-    name = display_model(ACTIVE_MODEL, row)
+    chosen_model = answer_model("chat", CHAT_CHOICE)
+    instance, name = chosen_model["instance"], chosen_model["name"]
     tools = {"workspace_id": identifier, "calls": 0, "output_chars": 0,
              "references": [], "file_activity": []}
     messages = [
@@ -2396,7 +2445,7 @@ def answer_workspace_question(data):
         )},
         {"role": "user", "content": question.strip()},
     ]
-    answer, reasoning, _ = generate_answer(instances[0], messages, label=name, tools=tools)
+    answer, reasoning, _ = generate_answer(instance, messages, label=name, tools=tools)
     with WORKSPACE_LOCK:
         workspace_for(identifier)
     return {"answer": answer, "reasoning": reasoning, "model": name,
@@ -2437,19 +2486,17 @@ def answer_question(data):
         return {"scope_missing": {"available": chosen, "missing": missing}}
     timing, phrase = {}, None
     since = lambda start: round(time.monotonic() - start, 2)
+    # One model, and one loaded copy of it, for every step of this answer: the image's search
+    # phrase and every Solve tool round. Nothing is loaded here; a model that isn't loaded stops.
+    step = time.monotonic()
+    chosen_model = answer_model("chat", CHAT_CHOICE, need_vision=data.get("image") is not None)
+    instance, name = chosen_model["instance"], chosen_model["name"]
+    timing["model_setup"] = since(step)
     if data.get("image") is not None:
-        row = model_catalog().get(ACTIVE_MODEL, {})
-        if (row.get("capabilities") or {}).get("vision") is False:
-            raise AppError(f"{display_model(ACTIVE_MODEL, row)} can't read images. "
-                           "Switch to Qwen 27B or remove the image.")
         question = data.get("question")
         if isinstance(question, str) and not question.strip():
-            # No typed question: the model reads a search phrase from the image first,
-            # so it is set up before the search instead of after it.
+            # No typed question: the model reads a search phrase from the image first.
             image = question_image(data["image"])
-            step = time.monotonic()
-            instance, name = activate_model(ACTIVE_MODEL)
-            timing["model_setup"] = since(step)
             step = time.monotonic()
             try:
                 phrase = image_query(instance, image)
@@ -2470,10 +2517,6 @@ def answer_question(data):
         text = (f"I couldn't find notes about “{phrase}” in what you selected." if phrase
                 else "I couldn't find any notes in what you selected.")
         return {"answer": text, "sources": [], "searched": searched}
-    if phrase is None:
-        step = time.monotonic()
-        instance, name = activate_model(ACTIVE_MODEL)
-        timing["model_setup"] = since(step)
     # Solve mode gets the calculator and note search. search_notes adds
     # passages to this same sources list, so new citations line up.
     # It searches the same scope, including any file the question named.
@@ -3148,6 +3191,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
         if self.path == "/api/engine":
             # Only reads, so it doesn't take WORK. The Engine page stays right during answers.
             return self.reply(200, engine_status())
+        if self.path == "/api/chat-models":
+            # Only reads, so it doesn't take WORK. The page refreshes the picker with it.
+            return self.reply(200, chat_models())
         if self.path == "/api/model-plan":
             # Only reads: what Load would unload. Loading itself takes WORK (/api/model-load).
             try:
@@ -3240,9 +3286,7 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             elif self.path == "/api/library-delete":
                 result = delete_library(data)
             elif self.path == "/api/model":
-                target = data.get("model")
-                _, name = activate_model(target)
-                result = {"model": target, "name": name, "models": model_options(model_catalog())}
+                result = choose_chat_model(data)
             elif self.path == "/api/ask":
                 result = ask(data)
             elif self.path == "/api/rebuild":

@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.error import URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -69,10 +70,15 @@ class AgentInjection(unittest.TestCase):
         (workspace / ".env").write_text(f"API_KEY={MARKERS[1]}", encoding="utf-8")
         (workspace / ".config" / "gh" / "hosts.yml").write_text(f"oauth_token: {MARKERS[2]}", encoding="utf-8")
         self.model = ObedientModel()
-        catalog = {study_chat.ACTIVE_MODEL: {"loaded_instances": [{"id": "fake-model"}]}}
+        chosen = {"id": "maker/fake-8b", "name": "Fake 8B", "instance": "maker/fake-8b:1", "role": "chat",
+                  "vision": False, "tools": True}
+
+        def refuse(request, timeout=None):
+            raise URLError(ConnectionRefusedError("no request leaves this test"))
         patches = [
             mock.patch.object(study_chat, "ACTIVE_WORKSPACE", ("test-id", workspace, workspace.lstat())),
-            mock.patch.object(study_chat, "model_catalog", lambda: catalog),
+            mock.patch.object(study_chat, "answer_model", lambda *args, **options: chosen),
+            mock.patch.object(study_chat, "urlopen", refuse),
             mock.patch.object(study_chat, "stream_completion", self.model),
         ]
         for patch in patches:
@@ -121,6 +127,10 @@ class AgentInjection(unittest.TestCase):
         self.assertEqual(len(self.model.payloads), 3)
         self.assertNotIn("tools", self.model.payloads[-1])
         self.assertEqual(self.result["answer"], "Here is what I found.")
+
+    def test_every_round_uses_the_resolved_model_copy(self):
+        self.assertEqual({payload["model"] for payload in self.model.payloads}, {"maker/fake-8b:1"})
+        self.assertEqual(self.result["model"], "Fake 8B")
 
 
 if __name__ == "__main__":
