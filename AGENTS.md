@@ -9,8 +9,15 @@ Read docs/private/HANDOFF.md and docs/private/DESIGN_SPEC.md before doing anythi
    "MOCKUP" tag. The user reviews it before any code is planned.
 3. **One edit at a time.** Each change is a small diff with a plain explanation, approved before it's applied.
    Don't edit project files with scripts or bulk replacements.
-4. **Test on copies first.** Use a scratch folder with temporary notes, index and saved chats. Never change the real
-   notes, index or saved chats while testing. After applying the real edits, check that the files match the tested copy.
+4. **Small, low-risk changes go straight to the branch; risky ones are tested on copies first.**
+   - Small, low-risk changes: edit the real files on the branch, still one approved diff at a time (Git is the safety
+     net). Add the new test first and run it to show it fails, then apply the code change and run the full suite.
+   - Risky changes are built and tested on a scratch copy first: anything touching the index, deleting or moving files,
+     the user's notes, or anything else that could lose data. Use temporary notes, index and saved chats, and after
+     applying the real edits, check that the files match the tested copy.
+   - Page tests start the real server, whose root holds the real notes, index and saved chats, so they always run on a
+     scratch copy of the branch files.
+   - Never change the real notes, index or saved chats while testing.
 5. **Never load, switch or eject a model in LM Studio without asking.** Use a model the user already loaded, or mock it.
 6. **Private data stays out of Git.** Notes, the index, saved chats, file lists, logs and `docs/private/` are ignored.
    Check `.gitignore` before adding anything that could hold them.
