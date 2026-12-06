@@ -3,8 +3,8 @@
 from sentence_transformers import SentenceTransformer
 
 from study_chat import (
-    AppError, activate_selected_model, courses, default_course, generate_answer,
-    index_collection, load_starters, save_last_course,
+    BACKEND, AppError, answer_model, chat_models, choose_chat_model, courses, default_course,
+    ensure_lm, generate_answer, index_collection, load_plan, load_starters, save_last_course,
 )
 
 
@@ -29,6 +29,58 @@ def ask_model(instance, name, question, passage):
     ]
     answer, _, _ = generate_answer(instance, messages, label=name)
     return answer
+
+
+def size_text(size):
+    return f" ({size / 1e9:.1f} GB)" if isinstance(size, int) else ""
+
+
+def confirm_load(plan, ask=input):
+    """Show what loading the Chat model would do, then ask. True only for y or yes."""
+    model = plan["model"]
+    unload = [item for item in plan["unload"] if item["checked"]]
+    kept = [item["name"] for item in plan["unload"] if not item["checked"]]
+    print(f"\n{model['name']}{size_text(model['size'])} isn't loaded in {BACKEND.name}. "
+          + ("Loading it first unloads:" if unload else "Nothing else needs to be unloaded."))
+    for item in unload:
+        print(f"  {item['name']}{size_text(item['size'])}")
+    if kept:
+        names = kept[0] if len(kept) == 1 else ", ".join(kept[:-1]) + " and " + kept[-1]
+        verb = "stays loaded, because it's" if len(kept) == 1 else "stay loaded, because they're"
+        print(f"{names} {verb} set to Keep loaded.")
+    try:
+        answer = ask("Load it? [y/N] ")
+    except EOFError:
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
+def ready_model(ask=input):
+    """The Chat model's loaded copy, chosen as the app would choose it. Loads only after a yes.
+
+    Loading unloads exactly the models listed at the prompt (Keep loaded ones stay). If what's
+    loaded changed in the meantime, nothing is unloaded and the prompt comes again.
+    """
+    ensure_lm()
+    while True:
+        key = chat_models()["model"]
+        if key is None:
+            raise AppError("No Chat model is chosen, and there isn't exactly one model loaded. "
+                           f"Load one in {BACKEND.name}, or pick one in Spectre Studio's sidebar.")
+        plan = load_plan(key)
+        state, name = plan["model"]["state"], plan["model"]["name"]
+        if state == "loaded":
+            chosen = answer_model("chat", key)
+            return chosen["instance"], chosen["name"]
+        if state == "loading":
+            raise AppError(f"{name} is still loading. Wait for it to finish, then ask again.")
+        if state != "not-loaded":
+            raise AppError(f"{BACKEND.name} didn't say whether {name} is loaded. Try again.")
+        if not confirm_load(plan, ask):
+            raise AppError("Nothing was loaded.")
+        listed = [item["id"] for item in plan["unload"] if item["checked"]]
+        if "confirm" in choose_chat_model({"model": key, "unload": listed}):
+            print("What's loaded changed since that question, so nothing was unloaded.")
 
 
 def choose_course(names):
@@ -111,7 +163,7 @@ def main():
 
         print("Getting the study model ready...")
         try:
-            instance, name = activate_selected_model()
+            instance, name = ready_model()
             answer = ask_model(instance, name, question, passage)
         except AppError as error:
             print(error)
