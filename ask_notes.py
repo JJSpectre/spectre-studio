@@ -4,7 +4,7 @@ from sentence_transformers import SentenceTransformer
 
 from study_chat import (
     BACKEND, AppError, answer_model, chat_models, choose_chat_model, courses, default_course,
-    ensure_lm, generate_answer, index_collection, load_plan, load_starters, save_last_course,
+    engine_models, ensure_lm, generate_answer, index_collection, load_plan, load_starters, save_last_course,
 )
 
 
@@ -55,6 +55,32 @@ def confirm_load(plan, ask=input):
     return answer.strip().lower() in ("y", "yes")
 
 
+def capabilities_text(model):
+    """What the backend reports, with unknown never shown as no."""
+    words = {True: "{}", False: "no {}", None: "{} unknown"}
+    return f"{words[model['vision']].format('vision')} · {words[model['tools']].format('tool use')}"
+
+
+def pick_model(ask=input):
+    """Nothing to use yet: list the installed chat models and let the student pick one. None cancels."""
+    models = engine_models()[0]
+    if not models:
+        raise AppError(f"No chat models are installed in {BACKEND.name}.")
+    print(f"\nNo Chat model is chosen, and none is loaded. Installed in {BACKEND.name}:")
+    for number, model in enumerate(models, 1):
+        print(f"  {number}. {model['name']}{size_text(model['size'])} · {capabilities_text(model)}")
+    while True:
+        try:
+            choice = ask("Pick a model by number [Enter to cancel]: ").strip()
+        except EOFError:
+            return None
+        if not choice or choice.lower() in {"/quit", "quit", "exit"}:
+            return None
+        if choice.isdecimal() and 1 <= int(choice) <= len(models):
+            return models[int(choice) - 1]["id"]
+        print("That isn't one of the numbers listed.")
+
+
 def ready_model(ask=input):
     """The Chat model's loaded copy, chosen as the app would choose it. Loads only after a yes.
 
@@ -63,13 +89,19 @@ def ready_model(ask=input):
     """
     ensure_lm()
     while True:
-        key = chat_models()["model"]
+        key, picked = chat_models()["model"], False
         if key is None:
-            raise AppError("No Chat model is chosen, and there isn't exactly one model loaded. "
-                           f"Load one in {BACKEND.name}, or pick one in Spectre Studio's sidebar.")
+            if any(model["state"] == "loaded" and not model["keep_loaded"] for model in engine_models()[0]):
+                raise AppError("No Chat model is chosen, and more than one model is loaded. Pick one in "
+                               f"Spectre Studio's sidebar, or unload the others in {BACKEND.name}.")
+            key, picked = pick_model(ask), True
+            if key is None:
+                raise AppError("Nothing was loaded.")
         plan = load_plan(key)
         state, name = plan["model"]["state"], plan["model"]["name"]
         if state == "loaded":
+            if picked:
+                choose_chat_model({"model": key, "unload": []})   # remembered for this session; unloads nothing
             chosen = answer_model("chat", key)
             return chosen["instance"], chosen["name"]
         if state == "loading":

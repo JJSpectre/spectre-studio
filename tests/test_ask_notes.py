@@ -139,6 +139,51 @@ class AskBeforeLoading(AskNotesCase):
         self.assertIn("Fake Runtime", error)
         self.assertEqual((answers.prompts, fake.changes()), ([], []))
 
+class PickWhenNothingIsLoaded(AskNotesCase):
+    PICK = "Pick a model by number [Enter to cancel]: "
+
+    def test_the_installed_models_are_listed_and_a_pick_is_confirmed_then_remembered(self):
+        fake = self.fake(loaded=[])
+        answers = Answers("1", "y")
+        result, error, printed = self.ready(answers)
+        self.assertIn("No Chat model is chosen, and none is loaded. Installed in Fake Runtime:", printed)
+        self.assertIn("  1. Big 27B (17.7 GB) · vision · tool use", printed)
+        self.assertIn("  2. Other 12B (7.4 GB) · no vision · no tool use", printed)
+        self.assertIn("  4. Keeper 1B (1.6 GB) · no vision · no tool use", printed)
+        self.assertIn("Big 27B (17.7 GB) isn't loaded in Fake Runtime. Nothing else needs to be unloaded.", printed)
+        self.assertEqual((result, error, answers.prompts), (("maker/big-27b:1", "Big 27B"), None, [self.PICK, PROMPT]))
+        self.assertEqual(fake.changes(), [("load", "maker/big-27b")])
+        again = Answers()
+        self.assertEqual(self.ready(again)[0], ("maker/big-27b:1", "Big 27B"))
+        self.assertEqual(again.prompts, [])
+
+    def test_a_wrong_number_asks_again_and_no_loads_nothing(self):
+        fake = self.fake(loaded=[])
+        answers = Answers("9", "two", "2", "n")
+        result, error, printed = self.ready(answers)
+        self.assertEqual(printed.count("That isn't one of the numbers listed."), 2)
+        self.assertIn("Other 12B (7.4 GB) isn't loaded in Fake Runtime.", printed)
+        self.assertEqual((result, error), (None, "Nothing was loaded."))
+        self.assertEqual((answers.prompts, fake.changes()), ([self.PICK] * 3 + [PROMPT], []))
+
+    def test_enter_or_end_of_input_cancels_without_a_load_prompt(self):
+        for answers in (Answers(""), Answers(), Answers("quit")):
+            with self.subTest(replies=answers.replies[:]):
+                fake = self.fake(loaded=[])
+                result, error, _ = self.ready(answers)
+                self.assertEqual((result, error), (None, "Nothing was loaded."))
+                self.assertEqual((answers.prompts, fake.changes()), ([self.PICK], []))
+
+    def test_only_keep_loaded_models_count_as_nothing_loaded(self):
+        fake = self.fake(loaded=["maker/keeper-1b"])
+        answers = Answers("4")
+        result, error, _ = self.ready(answers)
+        self.assertEqual((result, error), (("maker/keeper-1b:1", "Keeper 1B"), None))
+        self.assertEqual((answers.prompts, fake.changes()), ([self.PICK], []))   # loaded: no y/N
+        self.assertEqual(self.ready(Answers())[0], ("maker/keeper-1b:1", "Keeper 1B"))
+
+
+class ScriptText(unittest.TestCase):
     def test_no_model_names_or_old_load_path_in_the_script(self):
         text = (Path(__file__).resolve().parent.parent / "ask_notes.py").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"qwen|flint|activate_selected_model|LM Studio", text, re.I))
