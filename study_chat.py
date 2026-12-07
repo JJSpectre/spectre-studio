@@ -42,6 +42,7 @@ IMPORT_BACKUPS = ROOT / ".import_backups"
 PICK_FILE = None
 PICK_WORKSPACE = None
 WORKSPACE_LOCK = threading.Lock()
+WORKSPACE_WAIT = 2   # seconds the folder routes wait while the folder dialog holds WORKSPACE_LOCK
 ACTIVE_WORKSPACE = None
 OPEN_PDF_WINDOW = None
 PDF_VIEWS = {}
@@ -2057,6 +2058,31 @@ def workspace_for(identifier):
     raise AppError("The approved folder changed. Choose it again before asking.")
 
 
+def browse_workspace(kind, data):
+    """The Code page's file tree ("list") and file preview ("preview"). Only reads.
+
+    Both go through workspace_for and the same rules as the assistant's reads (workspace_reader.py).
+    Messages never include a path from this PC.
+    """
+    from workspace_reader import list_workspace_directory, preview_workspace_file
+
+    if not WORKSPACE_LOCK.acquire(timeout=WORKSPACE_WAIT):
+        raise AppError("Finish choosing a folder first.")
+    try:
+        folder = workspace_for(data.get("workspace_id"))
+        if kind == "list":
+            return list_workspace_directory(folder, data.get("path", "."))
+        return preview_workspace_file(folder, data.get("path"), data.get("start_line", 1))
+    except FileNotFoundError:
+        raise AppError("This folder is no longer in the workspace.") from None
+    except ValueError as error:
+        raise AppError(str(error)) from None   # the reader's own messages, which never include paths
+    except (OSError, RuntimeError):
+        raise AppError("That part of the workspace couldn't be read.") from None
+    finally:
+        WORKSPACE_LOCK.release()
+
+
 def run_agent_tool(name, args, tools):
     from workspace_reader import list_workspace_directory, read_workspace_excerpt
 
@@ -2636,7 +2662,8 @@ def pick_workspace():
 
     if PICK_WORKSPACE is None:
         raise AppError("Choosing a workspace requires the Spectre Studio desktop app.")
-    if not WORKSPACE_LOCK.acquire(blocking=False):
+    # Waits briefly, like the folder routes: a tree or preview request holds the lock for a moment.
+    if not WORKSPACE_LOCK.acquire(timeout=WORKSPACE_WAIT):
         raise AppError("A workspace picker is already open.")
     try:
         chosen = PICK_WORKSPACE()
@@ -3157,6 +3184,15 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(400, {"error": "Choose a library or course."})
             save_last_scope(scope)
             return self.reply(200, {"message": "Search scope saved."})
+        if self.path in ("/api/workspace-list", "/api/workspace-preview"):
+            # Only reads, so they don't take WORK: the tree and the preview work while an answer runs.
+            try:
+                return self.reply(200, browse_workspace(self.path.rsplit("-", 1)[1], data))
+            except AppError as error:
+                return self.reply(400, {"error": str(error)})
+            except Exception:
+                traceback.print_exc()
+                return self.reply(500, {"error": "That part of the workspace couldn't be read."})
         if self.path == "/api/workspace-pick":
             try:
                 return self.reply(200, pick_workspace())
