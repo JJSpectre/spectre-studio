@@ -1,4 +1,5 @@
-"""Path validation for the read-only workspace agent."""
+"""Path validation for the read-only workspace: one set of rules for the file tree, the file
+preview and the assistant's reads."""
 
 import os
 import stat
@@ -23,6 +24,18 @@ _DATA_SUFFIXES = frozenset({
     ".cfg", ".conf", ".config", ".crt", ".env", ".ini", ".json", ".key", ".p12",
     ".pem", ".pfx", ".properties", ".toml", ".txt", ".xml", ".yaml", ".yml",
 })
+
+
+class WorkspaceRefusal(ValueError):
+    """A file the rules refuse. kind is "blocked" (excluded or a link), "binary", "too_large" or
+    "changed" (replaced or moved while being opened).
+
+    The message is the assistant's own error text; the preview words its own from kind.
+    """
+
+    def __init__(self, kind, message, size=None):
+        super().__init__(message)
+        self.kind, self.size = kind, size
 
 
 def _private_name(name):
@@ -55,7 +68,7 @@ def _relative_path(relative, *, allow_root=False):
     ):
         raise ValueError("Choose a relative file path inside the workspace.")
     if _private_path(path.parts):
-        raise ValueError("This file is excluded from workspace access.")
+        raise WorkspaceRefusal("blocked", "This file is excluded from workspace access.")
     return path
 
 
@@ -71,7 +84,7 @@ def _checked_path(root, path):
         candidate /= part
         metadata = candidate.lstat()
         if _is_link(metadata):
-            raise ValueError("Workspace links and reparse points are excluded.")
+            raise WorkspaceRefusal("blocked", "Workspace links and reparse points are excluded.")
     if not candidate.resolve(strict=True).is_relative_to(root):
         raise ValueError("Choose a path inside the workspace.")
     return candidate, metadata
@@ -140,7 +153,7 @@ def validate_workspace_file(workspace, relative):
     """Return a checked file path. A caller must also validate the opened file."""
     path = _relative_path(relative)
     if path.suffix.casefold() not in _TEXT_SUFFIXES:
-        raise ValueError("Choose a supported text or source file.")
+        raise WorkspaceRefusal("binary", "Choose a supported text or source file.")
     candidate, metadata = _checked_path(Path(workspace).resolve(strict=True), path)
     if not stat.S_ISREG(metadata.st_mode):
         raise ValueError("Choose a regular file inside the workspace.")
@@ -179,6 +192,43 @@ def _windows_handle_path(handle):
     return Path(name)
 
 
+def _read_text(workspace, relative):
+    """The whole checked file as lines, and its size. Shared by the assistant's reads and the preview.
+
+    The opened file is verified to be the checked one. Refusals are WorkspaceRefusal.
+    """
+    candidate = validate_workspace_file(workspace, relative)
+    before = candidate.lstat()
+    with candidate.open("rb") as stream:
+        opened = os.fstat(stream.fileno())
+        # A hard link (or anything but a plain file) is checked first and on its own, so it can
+        # never be reported as "changed".
+        if not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1:
+            raise WorkspaceRefusal("blocked", "Could not verify the opened workspace file.")
+        if (
+            not os.path.samestat(before, opened)
+            or (os.name == "nt" and _opened_path(stream) != candidate)
+            or validate_workspace_file(workspace, relative) != candidate
+            or not os.path.samestat(candidate.lstat(), opened)
+        ):
+            # The file was replaced or moved between the check and the open.
+            raise WorkspaceRefusal("changed", "Could not verify the opened workspace file.")
+        if opened.st_size > _MAX_FILE_BYTES:
+            raise WorkspaceRefusal("too_large", "This file exceeds the 256 KiB workspace read limit.", opened.st_size)
+        raw = stream.read(_MAX_FILE_BYTES + 1)
+    if len(raw) > _MAX_FILE_BYTES:
+        raise WorkspaceRefusal("too_large", "This file exceeds the 256 KiB workspace read limit.", len(raw))
+    if b"\0" in raw:
+        raise WorkspaceRefusal("binary", "Choose a UTF-8 text or source file.")
+    try:
+        lines = raw.decode("utf-8-sig").split("\n")
+    except UnicodeDecodeError as error:
+        raise WorkspaceRefusal("binary", "Choose a UTF-8 text or source file.") from error
+    if lines[-1] == "":
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines], len(raw)
+
+
 def read_workspace_excerpt(workspace, relative, start_line=1, end_line=None):
     """Return a bounded UTF-8 excerpt with its actual inclusive line range."""
     if end_line is None and type(start_line) is int:
@@ -188,40 +238,58 @@ def read_workspace_excerpt(workspace, relative, start_line=1, end_line=None):
         or not 1 <= start_line <= end_line < start_line + _MAX_EXCERPT_LINES
     ):
         raise ValueError("Choose a range of up to 80 lines.")
-
-    candidate = validate_workspace_file(workspace, relative)
-    before = candidate.lstat()
-    with candidate.open("rb") as stream:
-        opened = os.fstat(stream.fileno())
-        if (
-            not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
-            or not os.path.samestat(before, opened)
-            or (os.name == "nt" and _opened_path(stream) != candidate)
-            or validate_workspace_file(workspace, relative) != candidate
-            or not os.path.samestat(candidate.lstat(), opened)
-        ):
-            raise ValueError("Could not verify the opened workspace file.")
-        if opened.st_size > _MAX_FILE_BYTES:
-            raise ValueError("This file exceeds the 256 KiB workspace read limit.")
-        raw = stream.read(_MAX_FILE_BYTES + 1)
-    if len(raw) > _MAX_FILE_BYTES:
-        raise ValueError("This file exceeds the 256 KiB workspace read limit.")
-    if b"\0" in raw:
-        raise ValueError("Choose a UTF-8 text or source file.")
-    try:
-        lines = raw.decode("utf-8-sig").split("\n")
-    except UnicodeDecodeError as error:
-        raise ValueError("Choose a UTF-8 text or source file.") from error
-    if lines[-1] == "":
-        lines.pop()
+    lines, _ = _read_text(workspace, relative)
     selected = lines[start_line - 1:end_line]
     if not selected:
         raise ValueError("The requested lines are outside the file.")
-    excerpt = "\n".join(line.removesuffix("\r") for line in selected)
+    excerpt = "\n".join(selected)
     if len(excerpt) > _MAX_EXCERPT_CHARS:
         raise ValueError("This excerpt exceeds the character limit. Request fewer lines.")
     return {"path": PureWindowsPath(relative).as_posix(), "start_line": start_line,
             "end_line": start_line + len(selected) - 1, "text": excerpt}
+
+
+PREVIEW_LINES = 400
+
+
+def estimate_tokens(text):
+    """A deliberately high token estimate: characters ÷ 3, rounded up. ÷ 4 undercounts code."""
+    return -(-len(text) // 3)
+
+
+def preview_workspace_file(workspace, relative, start_line=1):
+    """One page of a file for the read-only preview, under exactly the assistant's read rules.
+
+    Returns kind "text" with up to PREVIEW_LINES lines and token estimates, or kind "blocked",
+    "binary", "too_large", "changed" or "missing" with the message the page shows and nothing from
+    the file. A path outside the workspace, or a line outside the file, raises ValueError.
+    """
+    if type(start_line) is not int or start_line < 1:
+        raise ValueError("Choose a line inside the file.")
+    try:
+        lines, size = _read_text(workspace, relative)
+    except WorkspaceRefusal as refusal:
+        name = PureWindowsPath(relative).name
+        message = {
+            "blocked": f"This file can't be shown. {name} is excluded from workspace access to protect secrets. "
+                       "It isn't previewed or read by the assistant.",
+            "binary": f"Not a text file. {name} is binary, so there's nothing to preview. "
+                      "The assistant can't read it either.",
+            "too_large": f"Too large to preview. {name} is {(refusal.size or 0) / 1e6:.1f} MB. "
+                         "Files over 256 KiB aren't previewed or read by the assistant.",
+            "changed": "This file changed while it was being read. Try again.",
+        }[refusal.kind]
+        return {"kind": refusal.kind, "path": PureWindowsPath(relative).as_posix(), "message": message}
+    except FileNotFoundError:
+        return {"kind": "missing", "path": PureWindowsPath(relative).as_posix(),
+                "message": "This file is no longer in the folder."}
+    if start_line > max(len(lines), 1):
+        raise ValueError("The requested lines are outside the file.")
+    shown = lines[start_line - 1:start_line - 1 + PREVIEW_LINES]
+    return {"kind": "text", "path": PureWindowsPath(relative).as_posix(), "message": None,
+            "start_line": start_line, "end_line": start_line + len(shown) - 1, "total_lines": len(lines),
+            "size": size, "lines": shown, "file_tokens": estimate_tokens("\n".join(lines)),
+            "shown_tokens": estimate_tokens("\n".join(shown))}
 
 
 _MAX_DIRECTORY_ENTRIES = 100
