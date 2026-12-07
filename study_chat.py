@@ -2255,6 +2255,7 @@ def generate_answer(model_id, messages, *, label="", tools=None):
                 except (ValueError, AttributeError):
                     shown = call["arguments"]
                 key = (call["name"], " ".join(str(shown).split()).lower())
+                before = len(tools.get("sources", []))
                 if key in seen:
                     # The model asked for something it already has. Hand the
                     # result back and nudge it forward instead of re-running.
@@ -2264,9 +2265,13 @@ def generate_answer(model_id, messages, *, label="", tools=None):
                 else:
                     output = run_tool(call, tools)
                     seen[key] = output
-                # Goes to study-chat-desktop.log, so tool use can be reviewed later.
+                # Goes to study-chat-desktop.log, so tool use can be reviewed later. Note
+                # passages aren't copied there: search_notes logs only how many it added.
+                added = len(tools.get("sources", [])) - before
+                logged = (output if call["name"] != "search_notes" or output.startswith("Error:")
+                          else f"{added} new passage{'' if added == 1 else 's'} (text not logged)")
                 print(f"[tool] {label or model_id} | {call['name']}({str(shown)[:160]}) -> "
-                      + output[:500].replace("\n", " | "), flush=True)
+                      + logged[:500].replace("\n", " | "), flush=True)
                 tool_log.append({"tool": call["name"], "input": str(shown)[:300], "output": output[:600]})
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": output})
             # Too many rounds or repeats: stop offering tools and ask for the
