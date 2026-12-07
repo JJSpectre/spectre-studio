@@ -844,6 +844,21 @@ def eject_model(data):
     return engine_status()
 
 
+def role_model_key(role, choice, installed, roles):
+    """(model id or None, whether it's a saved Code role) for a role, before any loaded check.
+
+    Chat: choice, then the saved Chat role, then the one loaded model (resolve_roles). Code: a saved
+    Code assistant role always wins; without one, Code uses the model Chat is using.
+    """
+    saved_code = role == "code" and roles["code"]["source"] == "saved"
+    if not saved_code and choice is not None and choice not in installed:
+        raise AppError(f"The model picked for this session isn't installed in {BACKEND.name} any more. "
+                       "Pick another in the sidebar.")
+    key = (roles["code"]["model"] if saved_code else choice if choice is not None
+           else roles["chat" if role == "code" else role]["model"])
+    return key, saved_code
+
+
 def answer_model(role, choice=None, need_vision=False):
     """The one model, and its loaded copy, that answers one question. Never loads or unloads.
 
@@ -859,12 +874,7 @@ def answer_model(role, choice=None, need_vision=False):
     models = engine_models()[0]
     installed = {model["id"]: model for model in models}
     roles = resolve_roles(load_engine_settings()["roles"], models)
-    saved_code = role == "code" and roles["code"]["source"] == "saved"
-    if not saved_code and choice is not None and choice not in installed:
-        raise AppError(f"The model picked for this session isn't installed in {BACKEND.name} any more. "
-                       "Pick another in the sidebar.")
-    key = (roles["code"]["model"] if saved_code else choice if choice is not None
-           else roles["chat" if role == "code" else role]["model"])
+    key, saved_code = role_model_key(role, choice, installed, roles)
     if key is None:
         raise AppError(f"No model is chosen for {ROLE_NAMES[role]}, and there isn't exactly one model "
                        "loaded to use instead. Pick one in the sidebar.")
@@ -954,16 +964,15 @@ def solve_approval_matches(token, facts):
     return entry is not None and entry["expires"] >= time.monotonic() and entry["facts"] == facts
 
 
-def choose_chat_model(data):
-    """The sidebar picker: Chat uses this model for the rest of the session. Takes WORK.
+def confirmed_load(data, kept):
+    """Make the picked model ready, unloading exactly the models the user confirmed. Callers take WORK.
 
-    A loaded model is chosen at once, and nothing is unloaded. Otherwise the page has shown
-    load_plan() and the user confirmed it: unload lists exactly the models they saw. If the
-    models to unload have changed since, nothing changes and the new plan comes back to be
-    confirmed again. The choice changes only after the load is confirmed. If it fails, the
-    previous choice stays and the message says what was already unloaded.
+    A loaded model needs nothing, and nothing is unloaded. Otherwise the page has shown load_plan()
+    and the user confirmed it: unload lists exactly the models they saw. Returns (model id, name,
+    None) once the model is ready, or (model id, name, new plan) when the models to unload have
+    changed since, and then nothing changes. A failed load raises, saying what was already unloaded,
+    and ends with kept (what the caller leaves as it was). Shared by Chat's and the Code page's pickers.
     """
-    global CHAT_CHOICE
     ensure_lm()
     model_id, unload = checked_model_id(data.get("model")), data.get("unload")
     if not isinstance(unload, list) or len(unload) > 50 or not all(isinstance(item, str) for item in unload):
@@ -973,7 +982,7 @@ def choose_chat_model(data):
     if plan["model"]["state"] != "loaded":
         planned = [item["id"] for item in plan["unload"] if item["checked"]]
         if set(planned) != set(unload):
-            return {"confirm": plan}
+            return model_id, name, plan
         try:
             load_model({"model": model_id, "unload": planned})
         except AppError as error:
@@ -985,9 +994,59 @@ def choose_chat_model(data):
                         if gone else "")
             except BackendError:
                 note = f" Check {BACKEND.name} for what's loaded now."
-            raise AppError(f"{name} didn't load. {error}{note} Your previous model stays selected.") from error
+            raise AppError(f"{name} didn't load. {error}{note} {kept}") from error
+    return model_id, name, None
+
+
+def choose_chat_model(data):
+    """The sidebar picker: Chat uses this model for the rest of the session. Takes WORK.
+
+    Loads through confirmed_load. The choice changes only once the model is ready; if the load
+    fails, the previous choice stays.
+    """
+    global CHAT_CHOICE
+    model_id, name, changed = confirmed_load(data, "Your previous model stays selected.")
+    if changed:
+        return {"confirm": changed}
     CHAT_CHOICE = model_id
     return {**chat_models(), "name": name}
+
+
+def code_model():
+    """The Code page's model picker: the Code assistant's model, as Code answers resolve it. Only reads.
+
+    saved says whether it's a saved Code role or follows Chat's model. context is the loaded context
+    length the backend reports, or None when it doesn't say. Offline, nothing is listed or guessed.
+    """
+    try:
+        models = engine_models()[0]
+    except AppError:
+        return {"online": False, "backend": BACKEND.name, "model": None, "saved": False, "loaded": None,
+                "context": None, "models": []}
+    installed = {model["id"]: model for model in models}
+    try:
+        key, saved = role_model_key("code", CHAT_CHOICE, installed,
+                                    resolve_roles(load_engine_settings()["roles"], models))
+    except AppError:   # Chat's session choice was uninstalled; a Code answer would say so
+        key, saved = None, False
+    chosen = installed.get(key)
+    return {"online": True, "backend": BACKEND.name, "model": key, "saved": saved,
+            "loaded": chosen["state"] == "loaded" if chosen else None,
+            "context": chosen["context"] if chosen else None,
+            "models": [{field: model[field] for field in ("id", "name", "vision", "tools")} for model in models]}
+
+
+def choose_code_model(data):
+    """The Code page's model picker: saves the Code assistant role. Takes WORK.
+
+    Loads through confirmed_load, like Chat's picker. The role is saved only once the model is ready;
+    if the load fails, it stays as it was. Chat's session choice is never touched.
+    """
+    model_id, name, changed = confirmed_load(data, "Your Code assistant stays as it was.")
+    if changed:
+        return {"confirm": changed}
+    set_engine_role({"role": "code", "model": model_id})
+    return {**code_model(), "name": name}
 
 
 def model_state(model):
@@ -3142,6 +3201,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
         if self.path == "/api/chat-models":
             # Only reads, so it doesn't take WORK. The page refreshes the picker with it.
             return self.reply(200, chat_models())
+        if self.path == "/api/code-model":
+            # Only reads, so it doesn't take WORK. Loading and saving go through /api/code-model-pick.
+            return self.reply(200, code_model())
         if self.path == "/api/model-plan":
             # Only reads: what Load would unload. Loading itself takes WORK (/api/model-load).
             try:
@@ -3244,6 +3306,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = delete_library(data)
             elif self.path == "/api/model":
                 result = choose_chat_model(data)
+            elif self.path == "/api/code-model-pick":
+                result = choose_code_model(data)
             elif self.path == "/api/ask":
                 result = ask(data)
             elif self.path == "/api/rebuild":
