@@ -2378,7 +2378,9 @@ def save_chat_turn(data, result):
         # The answer still shows; only saving failed.
         print(f"[chats] couldn't save an answer: {error}", flush=True)
         return {"error": "This answer couldn't be added to Saved chats."}
-    return {"id": saved["id"], "title": saved["title"], "created": saved["created"]}
+    # questions tells the page which turn this answer is (questions - 1), for "Open cited page".
+    return {"id": saved["id"], "title": saved["title"], "created": saved["created"],
+            "questions": saved["questions"]}
 
 
 def answer_question(data):
