@@ -141,10 +141,20 @@ class LMStudioBackend:
 
     def instances(self, model_id):
         """The ids to send as "model" in chat requests, for each loaded copy of one model."""
+        return [instance_id for instance_id, _ in self.loaded_instances(model_id)]
+
+    def loaded_instances(self, model_id):
+        """The id and reported context of each loaded instance, in backend order."""
         for row in self._rows():
             if row["key"] == model_id:
-                return [item["id"] for item in row.get("loaded_instances") or []
-                        if isinstance(item, dict) and _text(item.get("id"))]
+                instances = []
+                for item in row.get("loaded_instances") or []:
+                    if not isinstance(item, dict) or not _text(item.get("id")):
+                        continue
+                    config = item.get("config")
+                    context = _number(config.get("context_length")) if isinstance(config, dict) else None
+                    instances.append((item["id"], context))
+                return instances
         return []
 
     # ---- Changing ---------------------------------------------------------------------------

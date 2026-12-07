@@ -142,6 +142,16 @@ class WhatCantBePreviewed(PreviewCase):
         self.assertEqual(result, {"kind": "changed", "path": "moving.py",
                                   "message": "This file changed while it was being read. Try again."})
 
+    def test_a_blocked_attachment_uses_the_preview_message(self):
+        self.write(".env")
+        preview = preview_workspace_file(self.workspace, ".env")
+
+        with self.assertRaises(workspace_reader.WorkspaceRefusal) as caught:
+            workspace_reader.read_workspace_attachment(self.workspace, ".env", 1, 1)
+
+        self.assertEqual(caught.exception.kind, preview["kind"])
+        self.assertEqual(str(caught.exception), preview["message"])
+
     def test_a_hard_link_is_never_reported_as_changed(self):
         outside = self.root / "outside.txt"
         outside.write_text("outside secret\n", encoding="utf-8")
@@ -165,6 +175,16 @@ class Paging(PreviewCase):
     def page(self, start):
         result = preview_workspace_file(self.workspace, "long.py", start)
         return result["start_line"], result["end_line"], result["total_lines"], len(result["lines"])
+
+    def test_an_attachment_reads_the_requested_range_across_preview_pages(self):
+        result = workspace_reader.read_workspace_attachment(self.workspace, "long.py", 400, 402)
+
+        self.assertEqual(result, {
+            "path": "long.py",
+            "start_line": 400,
+            "end_line": 402,
+            "text": "line 400\nline 401\nline 402",
+        })
 
     def test_pages_of_400_lines(self):
         self.assertEqual(PREVIEW_LINES, 400)

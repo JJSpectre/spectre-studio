@@ -257,17 +257,10 @@ def estimate_tokens(text):
     return -(-len(text) // 3)
 
 
-def preview_workspace_file(workspace, relative, start_line=1):
-    """One page of a file for the read-only preview, under exactly the assistant's read rules.
-
-    Returns kind "text" with up to PREVIEW_LINES lines and token estimates, or kind "blocked",
-    "binary", "too_large", "changed" or "missing" with the message the page shows and nothing from
-    the file. A path outside the workspace, or a line outside the file, raises ValueError.
-    """
-    if type(start_line) is not int or start_line < 1:
-        raise ValueError("Choose a line inside the file.")
+def _read_text_with_preview_messages(workspace, relative):
+    """Use the same file checks and refusal messages for previews and attachments."""
     try:
-        lines, size = _read_text(workspace, relative)
+        return _read_text(workspace, relative)
     except WorkspaceRefusal as refusal:
         name = PureWindowsPath(relative).name
         message = {
@@ -279,10 +272,36 @@ def preview_workspace_file(workspace, relative, start_line=1):
                          "Files over 256 KiB aren't previewed or read by the assistant.",
             "changed": "This file changed while it was being read. Try again.",
         }[refusal.kind]
-        return {"kind": refusal.kind, "path": PureWindowsPath(relative).as_posix(), "message": message}
+        raise WorkspaceRefusal(refusal.kind, message, refusal.size) from None
     except FileNotFoundError:
-        return {"kind": "missing", "path": PureWindowsPath(relative).as_posix(),
-                "message": "This file is no longer in the folder."}
+        raise WorkspaceRefusal("missing", "This file is no longer in the folder.") from None
+
+
+def read_workspace_attachment(workspace, relative, start_line, end_line):
+    """Read the exact range selected by the user before checking model context fit."""
+    if type(start_line) is not int or type(end_line) is not int or not 1 <= start_line <= end_line:
+        raise ValueError("Choose a range inside the file.")
+    lines, _ = _read_text_with_preview_messages(workspace, relative)
+    if end_line > len(lines):
+        raise ValueError("The requested lines are outside the file.")
+    return {"path": PureWindowsPath(relative).as_posix(), "start_line": start_line,
+            "end_line": end_line, "text": "\n".join(lines[start_line - 1:end_line])}
+
+
+def preview_workspace_file(workspace, relative, start_line=1):
+    """One page of a file for the read-only preview, under exactly the assistant's read rules.
+
+    Returns kind "text" with up to PREVIEW_LINES lines and token estimates, or kind "blocked",
+    "binary", "too_large", "changed" or "missing" with the message the page shows and nothing from
+    the file. A path outside the workspace, or a line outside the file, raises ValueError.
+    """
+    if type(start_line) is not int or start_line < 1:
+        raise ValueError("Choose a line inside the file.")
+    try:
+        lines, size = _read_text_with_preview_messages(workspace, relative)
+    except WorkspaceRefusal as refusal:
+        return {"kind": refusal.kind, "path": PureWindowsPath(relative).as_posix(),
+                "message": str(refusal)}
     if start_line > max(len(lines), 1):
         raise ValueError("The requested lines are outside the file.")
     shown = lines[start_line - 1:start_line - 1 + PREVIEW_LINES]
