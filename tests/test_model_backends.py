@@ -247,6 +247,11 @@ class Starting(BackendCase):
         self.assertEqual(command, [r"C:\Tools\lms.exe", "server", "start", "--port", "1234", "--bind", "127.0.0.1"])
         self.assertIs(run.call_args.kwargs["stdin"], model_backends.subprocess.DEVNULL)
 
+    def test_start_help_names_this_backend_and_its_port(self):
+        help_text = LMStudioBackend("127.0.0.1", 4321).start_help
+        self.assertIn("LM Studio", help_text)
+        self.assertIn("4321", help_text)
+
 
 if __name__ == "__main__":
     unittest.main()

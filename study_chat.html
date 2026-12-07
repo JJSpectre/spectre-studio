@@ -238,7 +238,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;padding:9px}.tile .icon{width:22px;height:22px;margin:0}.tile strong{font-size:14px}.tile:last-child:nth-child(odd){grid-column:1/-1}
   .layout{display:flex;flex-direction:column}.shell{flex:1}
   .side{position:relative;z-index:3;flex:none;flex-flow:row wrap;align-items:center;gap:3px 8px;padding:7px 12px;border-right:0;border-bottom:1px solid var(--line);overflow:visible}
-  /* Quit ends the first row. The model, LM Studio and GPU memory are on the second. */
+  /* Quit ends the first row. The model, the model backend and GPU memory are on the second. */
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   nav{display:flex;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
@@ -343,7 +343,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   </details>
   <section class="status-card" aria-label="Local status">
     <div class="line head extra" id="appLine"><span class="dot" id="appDot"></span><span>Starting…</span></div>
-    <div class="line" id="lmLine"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Checking LM Studio…</span></div>
+    <div class="line" id="lmLine"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Checking the model server…</span></div>
     <div class="line extra" id="indexLine"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Checking notes index…</span></div>
   </section>
   <div class="quit"><button type="button" id="quit"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>Quit app</button></div>
@@ -377,7 +377,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
         <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity</h2><ul id="recentList"></ul><div class="empty" id="recentEmpty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>No saved chats yet. Ask something in Chat and it will show here.</p></div><button type="button" class="button recent-all" id="recentAll" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>All saved chats</button></section>
         <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
         <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>System Status</h2>
-          <div class="fact" id="homeLm" title="When the app last asked"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>LM Studio</span><b>Checking…</b></div>
+          <div class="fact" id="homeLm" title="When the app last asked"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span id="homeLmName">Model server</span><b>Checking…</b></div>
           <div class="fact" id="homeIndex"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Notes index</span><b>Checking…</b></div>
           <div class="fact" id="homeOcr" title="Tesseract and its English data. Needed only for PDFs with text in images."><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>OCR (Tesseract)</span><b>Checking…</b></div>
           <div class="fact"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Index last checked</span><b id="homeChecked">Loading…</b></div>
@@ -583,14 +583,16 @@ function statusLine(line,ok,text){
   line.lastElementChild.textContent=text;
 }
 function online(on){
-  statusLine($('lmLine'),on,on?'LM Studio connected':'LM Studio · connects when you ask');
+  const name=backendName||'The model server';
+  $('homeLmName').textContent=backendName||'Model server';
+  statusLine($('lmLine'),on,on?name+' connected':name+' · connects when you ask');
   statusLine($('homeLm'),on,on?'Connected':'Connects when you ask');
 }
-// The selected model's state as last confirmed by LM Studio. Unknown hides the line.
+// The selected model's state as last confirmed by the model backend. Unknown hides the line.
 // stateTurn counts the changes, so an answer to an older question can't replace a newer state.
 let stateTurn=0;
 function showModelState(state){
-  const text={loaded:'Model loaded',loading:'Loading model…',idle:'Model not loaded',pending:'Load not confirmed'}[state]||'';
+  const text={loaded:'Model loaded',loading:'Loading model…',idle:'Model not loaded'}[state]||'';
   stateTurn++;
   $('modelState').hidden=!text;
   $('modelStateText').textContent=text;
@@ -2077,7 +2079,7 @@ async function pollGpus(){
   if(gpuWanted()) gpuTimer=setTimeout(pollGpus,3000);
 }
 document.addEventListener('visibilitychange',pollGpus);
-// The model's state, read the same way. It also says whether LM Studio answers.
+// The model's state, read the same way. It also says whether the model backend answers.
 let modelAsking=false, modelTimer=0;
 function modelWanted(){return gpuReady&&!stopped&&!document.hidden}
 async function pollModel(){
@@ -2721,8 +2723,8 @@ $('quit').onclick=async()=>{
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
-const statusReady=api('status').then(out=>{online(out.online);showCourses(out);backendName=out.backend||'';showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
-.catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,'LM Studio · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
+const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
+.catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>
 </body>
 </html>

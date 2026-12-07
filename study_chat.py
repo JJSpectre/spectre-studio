@@ -69,18 +69,8 @@ EMBED_DEVICE = "cuda:0"   # the configured embedding device; the Engine page sho
 DOC_PREFIX = "search_document: "
 # Saved with the index. If either value changes, Update index re-embeds everything.
 INDEX_LABEL = {"embedding_model": EMBED_MODEL, "document_prefix": DOC_PREFIX}
-CHAT_MODEL = "qwen/qwen3.8-27b"
-# Display names, the picker's choices while LM Studio is offline, and the models
-# this app manages (may unload) from the start.
-STUDY_MODELS = (
-    ("Qwen 27B", CHAT_MODEL),
-    ("Flint", "recursivesi/flint"),
-)
-ACTIVE_MODEL = CHAT_MODEL
-PENDING_LOAD = None
 # The sidebar picker's model for Chat, for this session only (never saved). None follows the Chat role.
 CHAT_CHOICE = None
-MANAGED_MODELS = {model for _, model in STUDY_MODELS}
 INDEX_PROGRESS = {}
 READING_SHARE = 80     # percent of the progress bar for reading PDFs, if any need it
 # The Engine page reaches models only through this backend (list, state, load, eject).
@@ -204,10 +194,6 @@ SOLVE_APPROVAL_SECONDS = 600
 
 
 class AppError(Exception):
-    pass
-
-
-class ModelOperationTimeout(AppError):
     pass
 
 
@@ -654,153 +640,7 @@ def ensure_lm():
     """Start the model server if it isn't answering. The backend knows how."""
     if BACKEND.start():
         return
-    raise AppError(
-        "Couldn't start the model server automatically. Open LM Studio → Local Server "
-        "and start it on port 1234. Then retry here. VS Code isn't needed."
-    )
-
-
-def model_api(path, data=None, timeout=6):
-    try:
-        return lm_json(path, data, timeout)
-    except HTTPError as error:
-        detail = ""
-        try:
-            info = json.loads(error.read(8192)).get("error")
-            detail = info.get("message", "") if isinstance(info, dict) else info
-        except (OSError, ValueError, AttributeError):
-            pass
-        note = " " + detail[:300] if isinstance(detail, str) and detail else ""
-        raise AppError(f"LM Studio couldn't manage the model (HTTP {error.code})." + note) from error
-    except (OSError, ValueError) as error:
-        reason = error.reason if isinstance(error, URLError) else error
-        if isinstance(reason, TimeoutError):
-            raise ModelOperationTimeout(
-                "LM Studio didn't complete the model operation. Check Loaded Models before retrying."
-            ) from error
-        raise AppError("LM Studio didn't complete the model operation. Check Loaded Models before retrying.") from error
-
-
-def model_catalog():
-    response = model_api("/api/v1/models")
-    rows = response.get("models") if isinstance(response, dict) else None
-    if not isinstance(rows, list):
-        raise AppError("LM Studio didn't return its installed models.")
-    return {
-        row["key"]: row for row in rows if isinstance(row, dict)
-        and row.get("type") == "llm" and isinstance(row.get("key"), str)
-        and "qwen2.5-coder-1.5b" not in row["key"].lower()
-    }
-
-
-def loaded_ids(model):
-    return [item["id"] for item in model.get("loaded_instances", [])
-            if isinstance(item, dict) and isinstance(item.get("id"), str)]
-
-
-def display_model(model, row=None):
-    return dict((key, name) for name, key in STUDY_MODELS).get(model) or (
-        (row or {}).get("display_name") or model
-    )
-
-
-def model_options(catalog):
-    return [{"id": key, "name": display_model(key, row)} for key, row in catalog.items()]
-
-
-def pending_load_error():
-    return AppError(
-        "LM Studio hasn't confirmed the model load. If it is still loading, wait and retry. "
-        "If it has stopped without loading the model, restart LM Studio and Spectre Studio, then retry."
-    )
-
-
-def wait_for_load(target, seconds=60):
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        try:
-            instances = loaded_ids(model_catalog().get(target, {}))
-        except AppError:
-            instances = []
-        if instances:
-            return instances[0]
-        time.sleep(2)
-    raise pending_load_error()
-
-
-def check_load_conflicts(target, catalog, conflicts):
-    if loaded_ids(catalog[target]):
-        return
-    for key, row in catalog.items():
-        if key != target and key not in conflicts and loaded_ids(row):
-            raise AppError(
-                f"{display_model(key, row)} is already loaded in LM Studio. "
-                "Eject it in LM Studio, then retry."
-            )
-
-
-def activate_model(target):
-    global ACTIVE_MODEL, PENDING_LOAD
-    ensure_lm()
-    catalog = model_catalog()
-    if not isinstance(target, str) or target not in catalog:
-        raise AppError("That study model isn't available in LM Studio.")
-    if PENDING_LOAD is not None:
-        if not loaded_ids(catalog.get(PENDING_LOAD, {})):
-            raise pending_load_error()
-        MANAGED_MODELS.add(PENDING_LOAD)
-        PENDING_LOAD = None
-    previous = ACTIVE_MODEL
-    # Only eject models that this app manages. Leave Continue's autocomplete
-    # model and unrelated LM Studio sessions alone.
-    conflicts = (MANAGED_MODELS | {previous}) - {target}
-    if target not in catalog:
-        raise AppError("The selected model is no longer available in LM Studio.")
-    check_load_conflicts(target, catalog, conflicts)
-    for key, row in catalog.items():
-        if key not in conflicts:
-            continue
-        for instance in loaded_ids(row):
-            model_api("/api/v1/models/unload", {"instance_id": instance}, timeout=45)
-    catalog = model_catalog()
-    if any(loaded_ids(catalog[key]) for key in conflicts.intersection(catalog)):
-        raise AppError("The previous study model is still loaded. Check LM Studio before loading another.")
-    if target not in catalog:
-        raise AppError("The selected model is no longer available in LM Studio.")
-    instances = loaded_ids(catalog[target])
-    if instances:
-        instance = instances[0]
-    else:
-        check_load_conflicts(target, catalog, conflicts)
-        try:
-            result = model_api("/api/v1/models/load", {"model": target}, timeout=300)
-            instance = result.get("instance_id") if isinstance(result, dict) else None
-        except ModelOperationTimeout:
-            instance = None
-        if not isinstance(instance, str) or not instance:
-            PENDING_LOAD = target
-            instance = wait_for_load(target)
-            PENDING_LOAD = None
-    MANAGED_MODELS.add(target)
-    ACTIVE_MODEL = target
-    return instance, display_model(target, catalog[target])
-
-
-def adopt_loaded_model(catalog):
-    """If the selected model isn't loaded but one other managed model is, select that one."""
-    global ACTIVE_MODEL
-    if ACTIVE_MODEL not in catalog or not loaded_ids(catalog[ACTIVE_MODEL]):
-        active = [key for key in catalog if key in MANAGED_MODELS and loaded_ids(catalog[key])]
-        if len(active) == 1:
-            ACTIVE_MODEL = active[0]
-
-
-def activate_selected_model():
-    """For ask_notes.py, which has no model picker: use the study model LM Studio
-    already has loaded, or load the default."""
-    ensure_lm()
-    adopt_loaded_model(model_catalog())
-    return activate_model(ACTIVE_MODEL)
+    raise AppError(f"Couldn't start {BACKEND.name} automatically. {BACKEND.start_help} Then retry here.")
 
 
 def app_status():
@@ -1164,9 +1004,6 @@ def model_state(model):
         return {"online": False if isinstance(reason, ConnectionRefusedError) else None, "state": ""}
     except (ValueError, KeyError, TypeError):
         return {"online": None, "state": ""}
-    # After an unconfirmed load, the card may be showing the model from before it.
-    if state == "idle" and PENDING_LOAD is not None and states.get(PENDING_LOAD) != "loaded":
-        state = "pending"
     return {"online": True, "state": state}
 
 
@@ -1547,7 +1384,7 @@ def image_query(instance, image):
         raise AppError(f"Reading the image failed. {lm_http_error(error)} "
                        "Try again, or type a few words with the image.") from error
     except (URLError, TimeoutError, ConnectionError) as error:
-        raise AppError("Reading the image failed: LM Studio didn't answer. Check that the model is "
+        raise AppError(f"Reading the image failed: {BACKEND.name} didn't answer. Check that the model is "
                        "loaded, then try again, or type a few words with the image.") from error
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         content = None   # A malformed reply counts as no phrase.
@@ -1724,7 +1561,7 @@ def prepare_question(data, query=None, chosen=None, solve_tools=True):
 
 
 def lm_http_error(error):
-    """Turn an HTTP error from LM Studio into a readable AppError."""
+    """Turn an HTTP error from the model backend into a readable AppError."""
     detail = ""
     try:
         body = json.loads(error.read(8192))
@@ -1732,7 +1569,7 @@ def lm_http_error(error):
         detail = message.get("message", "") if isinstance(message, dict) else message
     except (ValueError, OSError, AttributeError):
         pass
-    message = f"LM Studio returned HTTP {error.code}. Check its Local Server and model loading."
+    message = f"{BACKEND.name} returned HTTP {error.code}. Check that it's running and the model is loaded."
     if isinstance(detail, str) and detail:
         message += " " + detail[:350]
     return AppError(message)
@@ -2359,10 +2196,10 @@ def stream_completion(payload, started, tokens):
         reason = getattr(error, "reason", error)
         if isinstance(error, TimeoutError) or isinstance(reason, TimeoutError):
             raise AppError(
-                f"LM Studio stopped sending text for {IDLE_TIMEOUT} seconds. "
+                f"{BACKEND.name} stopped sending text for {IDLE_TIMEOUT} seconds. "
                 "Check that the model is still loaded, then retry."
             ) from error
-        raise AppError("Couldn't reach LM Studio. Check the Local Server and retry.") from error
+        raise AppError(f"Couldn't reach {BACKEND.name}. Check that it's running, then retry.") from error
     tool_calls = [
         {"id": call["id"] or f"call_{n}", "name": call["name"], "arguments": call["arguments"]}
         for n, call in enumerate(calls.values()) if call["name"]
@@ -2456,10 +2293,10 @@ def generate_answer(model_id, messages, *, label="", tools=None):
     answer = answer.strip()
     if finish_reason == "length":
         if not answer:
-            raise AppError("LM Studio reported a length limit before the model returned a final answer.")
-        answer += "\n\n*LM Studio stopped at a length limit. The answer may be incomplete.*"
+            raise AppError(f"{BACKEND.name} reported a length limit before the model returned a final answer.")
+        answer += f"\n\n*{BACKEND.name} stopped at a length limit. The answer may be incomplete.*"
     if not answer:
-        raise AppError("LM Studio returned no answer text.")
+        raise AppError(f"{BACKEND.name} returned no answer text.")
     return answer, reasoning, tool_log
 
 

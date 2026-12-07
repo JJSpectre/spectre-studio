@@ -49,6 +49,8 @@ class LMStudioBackend:
         self.host, self.port = host, port
         self.base_url = f"http://{host}:{port}"
         self.chat_url = self.base_url + "/v1/chat/completions"
+        # Shown when the server couldn't be started automatically.
+        self.start_help = f"Open LM Studio, go to Local Server, and start it on port {port}."
         # Replaced in tests, so waiting takes no real time.
         self.sleep, self.clock = time.sleep, time.monotonic
 
