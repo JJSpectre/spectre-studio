@@ -473,6 +473,41 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 #librariesPage .library-counts .icon,
 #librariesPage .library-head .page>.icon{color:var(--cyan)}
 
+/* Redesign D6: Documents. */
+#documentsPage,
+#documentsPage .bottom{background:var(--deck)}
+#documentsPage .course-block{
+  border-color:var(--edge);
+  background:var(--instr);
+}
+#documentsPage .course-head{
+  border-color:var(--edge);
+  background:var(--instr-top);
+}
+#documentsPage .docs th,
+#documentsPage .docs td{border-bottom-color:var(--edge)}
+#documentsPage .docs th{
+  color:var(--muted);
+  font-family:var(--mono);
+}
+#documentsPage .docs td.num,
+#documentsPage .course-head span,
+#documentsPage .doc-chip b{
+  font-family:var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+#documentsPage .docs-tools input,
+#documentsPage .docs-tools select,
+#documentsPage .doc-chip{
+  border-color:var(--edge);
+  background:var(--well);
+}
+#documentsPage .doc-chip[aria-pressed=true],
+#documentsPage .doc-chip:hover:not(:disabled){border-color:var(--cyan)}
+#documentsPage .library-head .page>.icon,
+#documentsPage .course-head .icon,
+#documentsPage .fname>.icon{color:var(--cyan)}
+
 /* Redesign D4: the Engine's role cards and model cards, and the Dashboard's strip, gauges and meters. */
 #dashboardPage,#enginePage,#dashboardPage .scroll,#enginePage .scroll{background:var(--deck)}
 #dashboardPage .scroll,#enginePage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
