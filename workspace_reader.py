@@ -197,6 +197,21 @@ def _read_text(workspace, relative):
 
     The opened file is verified to be the checked one. Refusals are WorkspaceRefusal.
     """
+    raw = read_workspace_bytes(workspace, relative)
+    try:
+        lines = raw.decode("utf-8-sig").split("\n")
+    except UnicodeDecodeError as error:
+        raise WorkspaceRefusal("binary", "Choose a UTF-8 text or source file.") from error
+    if lines[-1] == "":
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines], len(raw)
+
+
+def read_workspace_bytes(workspace, relative):
+    """The whole checked file's bytes (up to 256 KiB, no NUL bytes), for reading and for edits.
+
+    The opened file is verified to be the checked one. Refusals are WorkspaceRefusal.
+    """
     candidate = validate_workspace_file(workspace, relative)
     before = candidate.lstat()
     with candidate.open("rb") as stream:
@@ -220,13 +235,7 @@ def _read_text(workspace, relative):
         raise WorkspaceRefusal("too_large", "This file exceeds the 256 KiB workspace read limit.", len(raw))
     if b"\0" in raw:
         raise WorkspaceRefusal("binary", "Choose a UTF-8 text or source file.")
-    try:
-        lines = raw.decode("utf-8-sig").split("\n")
-    except UnicodeDecodeError as error:
-        raise WorkspaceRefusal("binary", "Choose a UTF-8 text or source file.") from error
-    if lines[-1] == "":
-        lines.pop()
-    return [line.removesuffix("\r") for line in lines], len(raw)
+    return raw
 
 
 def read_workspace_excerpt(workspace, relative, start_line=1, end_line=None):

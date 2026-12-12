@@ -24,6 +24,8 @@ last_index_check.*
 /.import_backups/
 # Saved chats (questions, answers and cited excerpts) stay on this PC
 /saved_chats/
+# Originals of files changed by approved Code edits (copies of your project's files)
+/code_backups/
 # What the last Update index did with each file (names of your notes files)
 /index_report.json
 # Engine page choices on this PC (default model per feature, models kept loaded)

@@ -135,6 +135,18 @@ def rename_chat(folder, chat_id, title):
     return summary(chat)
 
 
+def set_proposal_state(folder, chat_id, proposal_id, state):
+    """Record what happened to a proposed Code edit: applied, rejected or undone (C8)."""
+    path = _path(folder, chat_id)
+    chat = _read(path)
+    for turn in chat["turns"]:
+        for proposal in turn.get("proposals") or []:
+            if proposal.get("id") == proposal_id:
+                proposal["state"] = state
+                _write(path, chat)
+                return
+
+
 def delete_chat(folder, chat_id):
     path = _path(folder, chat_id)
     try:

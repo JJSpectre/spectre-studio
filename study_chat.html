@@ -136,6 +136,15 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .recent-code li button:hover:not(:disabled){border-color:var(--accent)}
 .recent-code li button>span{flex:1;min-width:0;overflow-wrap:anywhere}.recent-code small{display:block;color:var(--quiet);font-size:12.5px}
 .recent-code .when{flex:none;color:var(--quiet);font-size:12.5px}
+/* A proposed edit (C8). Removed lines red, added lines green, with - and + so color isn't the only cue. */
+.proposal{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.proposal header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.proposal header .icon{width:18px;height:18px;color:var(--accent)}.proposal header strong{overflow-wrap:anywhere}.proposal header small{color:var(--quiet)}
+.proposal pre{margin:0;padding:10px 0;overflow:auto;font:12.5px/1.6 Consolas,"Cascadia Mono",monospace;border-bottom:1px solid var(--line)}
+.proposal pre span{display:block;padding:0 12px;white-space:pre}
+.proposal .del{background:#ff8f8517;color:#ffb3ac}.proposal .add{background:#4fdd6a17;color:#9df0ad}.proposal .ctx{color:var(--quiet)}
+.proposal footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px}
+.proposal footer p{flex:1 1 220px;margin:0;color:var(--quiet);font-size:12.5px}.proposal footer p.error{color:var(--bad)}
 .composer .fit-warn{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px}
 .fit-warn>.icon{width:18px;height:18px;color:var(--warn);flex:none}.fit-warn p{flex:1 1 260px;margin:0;font-size:13px;color:var(--ink)}
 .composer .fit-warn .button{flex:0 1 auto;width:auto;height:auto;padding:5px 10px;font-size:13px;white-space:normal;text-align:left}
@@ -560,9 +569,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
         <label for="codePermission">Permission</label>
         <div class="pick-box">
           <select id="codePermission">
-            <option>Read-only</option>
-            <option disabled>Ask before editing · not available yet</option>
-            <option disabled>Ask before running · not available yet</option>
+            <option value="read">Read-only</option>
+            <option value="edit" disabled>Ask before editing · needs a folder and a model with tool use</option>
+            <option value="run" disabled>Ask before running · not available yet</option>
           </select>
           <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
         </div>
@@ -606,7 +615,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <aside class="code-activity" id="codeActivity" aria-labelledby="codeActivityTitle" hidden>
       <h2><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span id="codeActivityTitle" tabindex="-1">Activity</span><span class="badge">Latest answer</span></h2>
       <div id="codeActivityBody"><p class="code-tree-note">File reads and references for the latest answer show here.</p></div>
-      <p class="code-activity-perm"><strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Editing and running will each ask first, when they exist.</p>
+      <p class="code-activity-perm" id="codePermissionNote"><strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.</p>
     </aside>
     <aside class="code-preview" id="codePreview" aria-labelledby="codePreviewTitle" hidden>
       <div class="code-preview-tabs" role="tablist" aria-label="Right panel">
@@ -864,10 +873,16 @@ function controls(){
   const codeToolState=$('codeToolState');
   codeToolState.hidden=!codeWorkspace;
   codeToolState.textContent=!codeWorkspace?'':codeToolsEnabled()
-    ?'Workspace tools enabled · Read-only'
+    ?'Workspace tools enabled · '+($('codePermission').value==='edit'?'Ask before editing':'Read-only')
     :selectedCodeModel
       ?'Workspace tools unavailable · Select a model that reports tool support.'
       :'Select a model with tool support to use this folder.';
+  // Ask before editing needs the workspace tools; it falls back to Read-only when they go away.
+  const permission=$('codePermission'), canEdit=codeToolsEnabled();
+  permission.options[1].disabled=!canEdit;
+  permission.options[1].textContent=canEdit?'Ask before editing':'Ask before editing · needs a folder and a model with tool use';
+  if(!canEdit&&permission.value==='edit'){permission.value='read';showCodePermission()}
+  permission.disabled=busy||stopped;
   $('codeModel').disabled=busy||stopped||!codeModels.length;
   codeQuestion.disabled=busy||stopped;
   const useCodeNotes=$('codeUseNotes').checked, codeLibrary=$('codeLibrary');
@@ -1997,6 +2012,9 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
       }else if(step.tool==='list_workspace'){
         text='Listed '+where+' · '+step.entries+(step.entries===1?' entry':' entries')+' · excluded files hidden'+
           (step.incomplete?' · some entries not shown':'');
+      }else if(step.tool==='propose_edit'){
+        const {start_line:start,end_line:end}=step;
+        text='Proposed an edit to '+where+' · '+(start===end?'line '+start:'lines '+start+'–'+end)+' · not applied until you choose';
       }else{
         const {start_line:start,end_line:end}=step;
         text='Read '+where+' · '+(start===end?'line '+start:'lines '+start+'–'+end)+' ['+step.reference+']';
@@ -2104,6 +2122,7 @@ codeForm.addEventListener('submit',async event=>{
     const data={question};
     if(workspace) data.workspace_id=workspace.workspace_id;
     if(useTools) data.use_tools=true;
+    if(useTools&&$('codePermission').value==='edit') data.permission='edit';
     if(attachment?.upload) data.code_file=attachment.upload;
     else if(attachment) data.ask_file=attachment.selection;
     if(notes){
@@ -2143,6 +2162,7 @@ codeForm.addEventListener('submit',async event=>{
       return link;
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
+    addProposals(turn,result.proposals||[]);
     addReasoning(turn,result.reasoning);
   }catch(error){
     reply.textContent=error.message;
@@ -2425,6 +2445,61 @@ function showCodeRecent(){
     list.append(item);
   }
 }
+// Edits the assistant proposed (C8): the diff, then Reject / Apply edit, then Undo once applied.
+// A reopened chat has only where and what happened, never the diff, and no buttons.
+const PROPOSAL_STATES={
+  proposed:'Not applied. Applying saves a backup of the original first, so you can undo it.',
+  applied:'Applied · A backup of the original is in code_backups.',
+  rejected:'Rejected · Nothing was changed.',
+  undone:'Undone · The file is back to how it was.'
+};
+function addProposals(turn,proposals,saved=false){
+  for(const proposal of proposals){
+    const card=make('section','proposal'), head=make('header'), foot=make('footer'), status=make('p');
+    const {start_line:start,end_line:end}=proposal;
+    card.setAttribute('aria-label','Proposed edit to '+proposal.path);
+    head.append(icon('pencil'),make('strong','',proposal.path),make('small','',start===end?'Line '+start:'Lines '+start+'–'+end));
+    card.append(head);
+    if(!saved&&proposal.diff){
+      const pre=make('pre');
+      for(const row of proposal.diff){
+        pre.append(make('span',{context:'ctx',del:'del',add:'add'}[row.kind],
+          ({del:'- ',add:'+ '}[row.kind]||'  ')+row.text));
+      }
+      card.append(pre);
+    }
+    status.setAttribute('role','status');
+    foot.append(status);
+    card.append(foot);
+    const show=state=>{
+      status.className='';
+      status.textContent=saved&&state==='proposed'?'Not applied. Ask again to get an edit you can apply.':PROPOSAL_STATES[state];
+      foot.querySelectorAll('button').forEach(button=>button.remove());
+      if(saved) return;
+      const actions=state==='proposed'?[['reject','Reject',''],['apply','Apply edit','primary']]:state==='applied'?[['undo','Undo','']]:[];
+      for(const [action,label,style] of actions){
+        const button=make('button','button '+style,label);
+        button.type='button';
+        button.onclick=async()=>{
+          if(busy||stopped) return;
+          foot.querySelectorAll('button').forEach(item=>{item.disabled=true});
+          try{
+            show((await apiWhenFree('code-'+action,{proposal_id:proposal.id})).state);
+            // A preview of the changed file would be out of date; close it so the next one is current.
+            if(action!=='reject'&&!$('codePreview').hidden&&$('codePreviewTitle').textContent===proposal.path) closeCodePreview(false);
+          }catch(error){
+            foot.querySelectorAll('button').forEach(item=>{item.disabled=false});
+            status.textContent=error.message;
+            status.className='error';
+          }
+        };
+        foot.append(button);
+      }
+    };
+    show(proposal.state||'proposed');
+    turn.append(card);
+  }
+}
 // A saved Code chat, redrawn on the Code page. No folder is approved yet, so there's no Open in
 // preview; choosing the folder again keeps these answers and the next one joins the same chat.
 function openCodeChat(chat){
@@ -2450,6 +2525,7 @@ function openCodeChat(chat){
     const files=addWorkspaceEvidence(turn,saved.file_references||[],saved.file_activity||[],
       {offset:notes.length,usage:saved.tool_usage||null});
     showAnswer(reply,saved.answer,[...notes,...files]);
+    addProposals(turn,saved.proposals||[],true);
     addReasoning(turn,saved.reasoning);
     thread.append(turn);
   }
@@ -2460,9 +2536,18 @@ $('codeActivityTab').onclick=()=>{
   closeCodePreview(false);
   $('codeActivityTitle').focus();
 };
+function showCodePermission(){
+  const edit=$('codePermission').value==='edit';
+  $('codePermissionNote').innerHTML=edit
+    ?'<strong>Ask before editing.</strong> The assistant can propose changes as diffs. Nothing is written until you apply one, and a backup of the original is kept so you can undo it.'
+    :'<strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.';
+}
+$('codePermission').addEventListener('change',()=>{showCodePermission();controls()});
 function changeCodeWorkspace(workspace){
   closeCodePreview(false);
   setCodeAttachment(null);
+  $('codePermission').value='read';   // every folder starts in Read-only
+  showCodePermission();
   codeWorkspace=workspace;
   codeConversationId=null;
   if(codeReopened&&workspace) $('codeReopenFolder')?.remove();   // keep the reopened chat
