@@ -417,14 +417,50 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 /* Engine (E4) */
 .engine{display:grid;gap:16px;max-width:1270px;margin:0 auto;padding:16px 24px 24px}.engine>.files-banner{width:100%;max-width:none;margin:0}
 .engine .panel>p{margin:0 0 10px;color:var(--quiet);font-size:13.5px}
-.role{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(130px,.9fr) minmax(200px,1.3fr) minmax(150px,1.2fr);gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.role:first-child{border-top:0}.role>div:first-child strong{display:block}.role>div:first-child span{color:var(--quiet);font-size:13px}
-.role .pick-box select{width:100%;max-width:none;padding-left:14px}.role .state{display:flex;align-items:center;gap:7px;font-size:13.5px}.role .state small{display:block;color:var(--quiet)}
+/* Redesign D4: the Engine's role cards and model cards, and the Dashboard's strip, gauges and meters. */
+#dashboardPage,#enginePage,#dashboardPage .scroll,#enginePage .scroll{background:var(--deck)}
+#dashboardPage .scroll,#enginePage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
+#dashboardPage .bottom,#enginePage .bottom{background:var(--deck)}
+.engine-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
+.home-strip .fact{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 7px;min-height:0;padding:7px 14px;border-top:0!important;font-size:13px}
+.home-strip .fact .instr-label{grid-column:1/-1}.home-strip .fact .icon{width:14px;height:14px}
+.home-strip .fact b{min-width:0;padding:0;border:0;border-radius:0;background:none;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 13px var(--mono);color:var(--ink)}
+.home-strip .fact.ok .icon{color:var(--good)}
+.d4-panels{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.25fr);align-items:start}
+.d4-panels .panel{padding:12px 14px 14px;border-color:var(--edge);background:var(--instr);border-radius:4px}
+.d4-panels .panel h2{gap:8px;margin:0 0 10px;padding:0;border:0;color:var(--cyan);font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.d4-panels .panel h2 .icon{width:16px;height:16px;color:var(--cyan)}.d4-panels .panel h2 .aside{margin-left:auto;color:var(--muted);font-weight:400;letter-spacing:.02em;text-transform:none}
+.d4-panels .libs{grid-row:span 2}
+.d4-panels .lib>span{flex:1;min-width:0}.d4-panels .lib .meter{margin-top:5px}
+.d4-panels .empty{min-height:0}
+#dashboardPage .tile{border-color:var(--edge);background:var(--instr)}#dashboardPage .tile .icon{color:var(--cyan)}
+#dashboardPage .tile span{color:var(--muted);font-family:var(--mono);font-size:11.5px}#dashboardPage .tile:hover:not(:disabled){border-color:var(--cyan)}
+.ring{flex:none}
+.ring-card{display:flex;align-items:center;gap:10px;min-width:0;padding:8px;border:1px solid var(--edge);border-radius:8px;background:var(--well)}
+.ring-card>div{display:grid;min-width:0}.ring-card strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring-card .used{font:12px var(--mono);color:var(--ink)}.ring-card small{color:var(--muted);font-size:11px}
+.ring-off{display:grid;place-items:center;width:62px;height:62px;flex:none;border:2px dashed var(--edge);border-radius:50%;color:var(--muted);font:10px/1.1 var(--mono);text-align:center;white-space:pre-line}
+.engine-h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px;font-size:13px;font-weight:400;color:var(--muted)}
+.role-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.role-card .pick-box{margin-bottom:10px}.role-card select{width:100%;max-width:none;padding-left:14px}
+.role-read{display:flex;align-items:center;gap:12px}.role-read .words{display:grid;gap:1px;min-width:0}
+.role-read .val{display:flex;align-items:center;gap:7px;font-weight:600}.role-read .mono{font-size:12px}.role-read small{color:var(--muted);font-size:11.5px}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.model-panel h3 .name{font-size:15px;font-weight:650;color:var(--ink);overflow-wrap:anywhere}.model-panel h3 .aside{flex:none}
+.model-panel .mid{margin:-4px 0 8px;color:var(--muted);font-size:11.5px;overflow-wrap:anywhere}
+.model-panel .caps{margin-bottom:10px}
+.model-panel .readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.model-panel .readout b{font-size:15px;overflow-wrap:anywhere}
+.model-panel .ctx{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 10px;margin-bottom:8px}.model-panel .ctx .meter{grid-column:1/-1}.model-panel .ctx .mono{justify-self:end;font-size:12px}
+.model-panel .used{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 0 10px;font-size:13px}.model-panel .used small{flex-basis:100%;color:var(--muted);font-size:12px}
+.model-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--edge)}
+@media(max-width:1259px){.engine-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.home-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.engine-strip .wide-only,.home-strip .wide-only{display:none}}
+@media(max-width:1119px){.d4-panels{grid-template-columns:repeat(2,minmax(0,1fr))}.d4-panels .libs{grid-row:auto}.role-cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.d4-panels{grid-template-columns:minmax(0,1fr)}.home-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.home-strip .fact:nth-child(3){display:none}}
 .role-warn{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 10px;border:1px solid var(--warn);border-radius:8px;font-size:13px}.role-warn .icon{flex:none;width:16px;height:16px;margin-top:2px;color:var(--warn)}
 .keep{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}.keep input{width:16px;height:16px;accent-color:var(--accent)}
 .engine .docs small{display:block;color:var(--quiet);font-size:12.5px}.engine-extra{margin:10px 0 0;color:var(--quiet);font-size:12.5px}
 .checked-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--quiet);font-size:13px}.fixed-row{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.fixed-row span{color:var(--quiet)}
-@media(max-width:860px){.role{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.role .pick-box{grid-column:1/-1}}
 @media(max-width:720px){.engine{gap:10px;padding:10px 12px 12px}}
 @media(max-width:760px){
   .docs thead{display:none}.docs,.docs tbody{display:block}.docs tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}.docs tr:last-child{border-bottom:0}
@@ -618,6 +654,14 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <svg class="art right" viewBox="0 0 460 150" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g transform="matrix(-1 0 0 1 460 0)"><use href="#art-traces"/></g><use class="motif" href="#art-nodes" x="198" y="10" width="222" height="130"/></svg>
       <div class="home-pick"><div class="pick-box"><svg class="icon" aria-hidden="true"><use id="homeIcon" href="#i-layers"/></svg><select id="homeLibrary" aria-label="Library" disabled></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div><p id="homeLine"></p></div>
     </div>
+    <!-- Redesign D4: the Dashboard's status strip (was the System Status panel). statusLine() fills each value. -->
+    <div class="chat-strip home-strip" id="homeStrip" aria-label="System status">
+      <div class="fact" id="homeLm" title="When the app last asked"><span class="instr-label" id="homeLmName">Model server</span><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><b>Checking…</b></div>
+      <div class="fact" id="homeChatModel"><span class="instr-label">Chat model</span><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><b>Checking…</b></div>
+      <div class="fact" id="homeIndex"><span class="instr-label">Notes index</span><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><b>Checking…</b></div>
+      <div class="fact wide-only" id="homeOcr" title="Tesseract and its English data. Needed only for PDFs with text in images."><span class="instr-label">OCR (Tesseract)</span><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><b>Checking…</b></div>
+      <div class="fact wide-only"><span class="instr-label">Index checked</span><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><b id="homeChecked">Loading…</b></div>
+    </div>
     <div class="home">
       <section class="index-card" aria-label="Updating the index" hidden></section>
       <div class="tiles">
@@ -625,17 +669,12 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
         <button type="button" class="tile" id="homeSolve" disabled><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><strong>Solve a problem</strong><span>Chat in Solve mode</span></button>
         <button type="button" class="tile" id="homeBrowse"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><strong>Browse libraries</strong><span>Courses, search and index</span></button>
       </div>
-      <div class="panels">
-        <section class="panel libs"><h2><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</h2><ul id="homeList"></ul><button type="button" class="button manage" id="homeNew" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New library</button></section>
-        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity</h2><ul id="recentList"></ul><div class="empty" id="recentEmpty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>No saved chats yet. Ask something in Chat and it will show here.</p></div><button type="button" class="button recent-all" id="recentAll" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>All saved chats</button></section>
-        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
-        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>System Status</h2>
-          <div class="fact" id="homeLm" title="When the app last asked"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span id="homeLmName">Model server</span><b>Checking…</b></div>
-          <div class="fact" id="homeIndex"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Notes index</span><b>Checking…</b></div>
-          <div class="fact" id="homeOcr" title="Tesseract and its English data. Needed only for PDFs with text in images."><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>OCR (Tesseract)</span><b>Checking…</b></div>
-          <div class="fact"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Index last checked</span><b id="homeChecked">Loading…</b></div>
-        </section>
-        <section class="panel"><h2><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Hardware Utilization</h2><div class="gpu-cards" id="homeGpus"><div class="gpu-state">Reading GPU memory…</div></div><p class="gpu-role">Whole-card memory, used by all apps.</p></section>
+      <div class="panels d4-panels">
+        <section class="panel instr libs"><h2><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries<span class="aside">passages</span></h2><ul id="homeList"></ul><button type="button" class="button manage" id="homeNew" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New library</button></section>
+        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity<span class="aside">saved chats</span></h2><ul id="recentList"></ul><div class="empty" id="recentEmpty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>No saved chats yet. Ask something in Chat and it will show here.</p></div><button type="button" class="button recent-all" id="recentAll" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>All saved chats</button></section>
+        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>GPU memory<span class="aside">VRAM</span></h2><div class="gpu-cards" id="homeGpus"><div class="gpu-state">Reading GPU memory…</div></div><p class="gpu-role">Whole-card memory, used by all apps.</p></section>
+        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
+        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>This library’s index<span class="aside">top courses</span></h2><ul class="coverage" id="homeCourses"></ul></section>
       </div>
     </div>
   </div>
@@ -871,25 +910,27 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <div class="page"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><div><h1>Engine</h1><strong>Your local AI models, and which one each feature uses</strong></div></div>
       <div class="checked-line"><span id="engineChecked">Asking the model backend…</span><button type="button" class="button" id="engineCheck"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Check again</button></div>
     </header>
+    <!-- Redesign D4: the Engine's status strip. -->
+    <div class="chat-strip engine-strip" id="engineStrip" aria-label="Engine status">
+      <div><span class="instr-label">Backend</span><div class="val" id="engineStripBackend">Checking…</div><div class="sub" id="engineStripBackendSub"></div></div>
+      <div><span class="instr-label">Models</span><div class="val" id="engineStripModels"></div><div class="sub" id="engineStripModelsSub"></div></div>
+      <div class="wide-only"><span class="instr-label">GPU memory</span><div class="val" id="engineStripGpu"></div><div class="sub">all cards, all apps</div></div>
+      <div class="wide-only"><span class="instr-label">Notes search</span><div class="val" id="engineStripEmbed"></div><div class="sub" id="engineStripEmbedSub"></div></div>
+    </div>
     <div class="engine">
       <p class="files-banner" id="engineOffline" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span></span></p>
       <p class="files-banner" id="engineDamaged" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>The Engine settings file couldn’t be read, so no defaults are saved. Choosing one below saves a new file.</span></p>
-      <section class="panel" aria-labelledby="engineRolesTitle">
-        <h2 id="engineRolesTitle">Default model for each feature</h2>
-        <p>Changing a default doesn’t load anything. When a feature needs a model that isn’t loaded, Spectre Studio asks first.</p>
-        <div class="roles" id="engineRoles"></div>
+      <section class="engine-group" aria-labelledby="engineRolesTitle">
+        <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Changing a default doesn’t load anything. When a feature needs a model that isn’t loaded, Spectre Studio asks first.</span></h2>
+        <div class="role-cards" id="engineRoles"></div>
       </section>
-      <section class="panel" aria-labelledby="engineModelsTitle">
-        <h2 id="engineModelsTitle">Installed models</h2>
-        <p id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</p>
-        <table class="docs" id="engineModels">
-          <thead><tr><th>Model</th><th>Capabilities</th><th class="num">Size</th><th>Build</th><th>State</th><th>Used for</th><th>Keep loaded</th><th aria-label="Actions"></th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <section class="engine-group" aria-labelledby="engineModelsTitle">
+        <h2 class="engine-h2"><span class="instr-label" id="engineModelsTitle">Installed models</span><span id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</span></h2>
+        <div class="model-grid" id="engineModels"></div>
         <p class="engine-extra" id="engineExtra" hidden></p>
       </section>
-      <section class="panel" aria-labelledby="engineSearchTitle">
-        <h2 id="engineSearchTitle">Notes search</h2>
+      <section class="instr" aria-labelledby="engineSearchTitle">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="engineSearchTitle">Notes search</span></h3>
         <div class="fixed-row" id="engineEmbedder"></div>
       </section>
     </div>
@@ -1258,6 +1299,9 @@ function showChatDeck(){
     const sub=make('div','sub',[...rest.map(gpu=>gpuName(gpu)+' '+(known(gpu)?gb(gpu.dedicated)+'/'+gb(gpu.total)+' GB':'unavailable')),'all apps'].join(', '));
     $('stripGpus').replaceChildren(row,meter,sub);
   }else if(lastGpus) $('stripGpus').replaceChildren(make('div','sub',lastGpus.error?'GPU readings unavailable':'No GPU readings'));
+  // The Dashboard's strip (D4) shows the same model.
+  statusLine($('homeChatModel'),model?.state==='loaded',!chatInfo?'Checking…':!chatInfo.online?'Unavailable':!model?'No model chosen':
+    model.name+(model.state==='loaded'?typeof model.context==='number'?' · '+number(model.context)+' context':' · loaded':' · not loaded'));
   // The deck
   $('deckLine').textContent=[el.mode.selectedOptions[0]?.textContent,chosenLibrary()?.name,scopeLabel].filter(Boolean).join(' · ');
   $('stageEmbed').textContent=embedder?embedder.model.split('/').pop()+' on '+embedder.device:'turned into a vector';
@@ -1336,11 +1380,19 @@ function showHome(){
     select.append(make('option','',none));
     list.append(make('li',library==='unavailable'?'error':'',library==='loading'?'Reading your libraries…':library==='ready'?'No libraries yet.':'Libraries unavailable. The notes index couldn’t be read.'));
   }
-  for(const group of [...groups,...library==='ready'&&unsorted?.courses.length?[unsorted]:[]]){
-    const row=make('li'), button=make('button','lib'), text=make('span'), [look,tint]=lookOf(group);
+  const shownGroups=[...groups,...library==='ready'&&unsorted?.courses.length?[unsorted]:[]];
+  const most=Math.max(1,...shownGroups.map(groupPassages));
+  for(const group of shownGroups){
+    const row=make('li'), button=make('button','lib'), text=make('span'), [look,tint]=lookOf(group), passages=groupPassages(group);
     button.type='button';
     button.style.setProperty('--tint',tint);
-    text.append(group.name,make('span','',(group.courses.length?amount(group.courses.length,'course'):'No indexed courses yet')+(group===unsorted?' · opens Libraries':'')));
+    text.append(group.name,make('span','',(group.courses.length?amount(group.courses.length,'course'):'No indexed courses yet')+
+      (group.courses.length?' · '+amount(passages,'passage'):'')+(group===unsorted?' · opens Libraries':'')));
+    // Redesign D4: each library's share of the biggest one, by passages.
+    const meter=make('div','meter'), fill=make('i');
+    fill.style.width=Math.round(100*passages/most)+'%';
+    meter.append(fill);
+    text.append(meter);
     button.append(icon(look),text);
     if(group===unsorted){
       button.append(icon('chevron','go'));
@@ -1372,9 +1424,32 @@ function showPick(){
     $(id).classList.toggle('off',empty);
     $(id).lastElementChild.textContent=empty?'Nothing to search yet':text;
   }
+  showHomeCourses();
   controls();
 }
 function pickHome(id){homeId=id;showPick()}
+function groupPassages(group){
+  return typeof group.passages==='number'?group.passages:
+    group.courses.reduce((sum,course)=>sum+(courseCounts(course).passages||0),0);
+}
+// Redesign D4: the picked library's biggest courses, by passages in the index.
+function showHomeCourses(){
+  // With no libraries yet, the courses are under Unsorted (as the banner says), so it shows those.
+  const unsorted=libraries.find(item=>item.id==='unsorted'), group=homeGroup()??(unsorted?.courses.length?unsorted:null), box=$('homeCourses');
+  if(library!=='ready'||!group){
+    box.replaceChildren(make('li','',library==='loading'?'Counting passages…':library==='ready'?'Choose a library to see its courses.':'Passage counts unavailable'));
+    return;
+  }
+  const rows=group.courses.map(course=>[course,courseCounts(course).passages||0]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const most=Math.max(1,...rows.map(([,n])=>n));
+  box.replaceChildren(...(rows.length?rows.map(([course,n])=>{
+    const item=make('li'), meter=make('div','meter'), fill=make('i');
+    fill.style.width=Math.round(100*n/most)+'%';
+    meter.append(fill);
+    item.append(make('span','',course),make('span','',amount(n,'passage')),meter);
+    return item;
+  }):[make('li','','No indexed courses in this library yet.')]));
+}
 // Go to Chat with the picked library. If Chat already has it, its course and conversation stay.
 function askHome(mode){
   if(busy||stopped||!homeReady()) return;
@@ -3352,7 +3427,7 @@ async function switchModel(plan,unload){
 function gpuName(gpu){return gpu.name.replace(/^(NVIDIA GeForce|AMD Radeon) /,'')}
 function showGpus(out){
   if(out.waiting) return;
-  lastGpus=out;showChatDeck();
+  lastGpus=out;showChatDeck();showEngineStrip();
   const say=text=>{for(const id of ['gpus','homeGpus']) $(id).replaceChildren(make('div','gpu-state',text))};
   if(out.error) return say('GPU readings unavailable');
   if(!out.adapters.length) return say('No GPU readings on this PC');
@@ -3367,17 +3442,29 @@ function showGpus(out){
   }));
   // The embedding model uses cuda:0. With one NVIDIA card, that can only be that card.
   const oneNvidia=out.adapters.filter(gpu=>gpu.nvidia).length===1;
+  // Redesign D4: a ring gauge per card, with the numbers beside it.
   $('homeGpus').replaceChildren(...out.adapters.map(gpu=>{
-    const card=make('div','gpu-card gpu'), used=known(gpu.dedicated)&&known(gpu.total), numbers=make('div');
+    const card=make('div','gpu-card ring-card'), used=known(gpu.dedicated)&&known(gpu.total), words=make('div');
     card.title=gpu.name;
-    card.append(make('strong','',gpuName(gpu)),make('span','gpu-role','Shared '+(known(gpu.shared)?gb(gpu.shared)+' GB':'unavailable')));
-    if(used) card.append(gpuBar(gpu));
-    numbers.append(make('strong','',used?Math.round(100*gpu.dedicated/gpu.total)+'% VRAM':'VRAM unavailable'));
-    if(used) numbers.append(make('span','used',gb(gpu.dedicated)+' / '+gb(gpu.total)+' GB'));
-    card.append(numbers);
-    if(gpu.nvidia&&oneNvidia) card.append(make('span','gpu-role','Configured embedding device'));
+    card.append(used?ringGauge(gpu.dedicated/gpu.total,Math.round(100*gpu.dedicated/gpu.total)+'%',64):make('div','ring-off','no\nreading'));
+    words.append(make('strong','',gpuName(gpu)),make('span','used',used?gb(gpu.dedicated)+' / '+gb(gpu.total)+' GB':'VRAM unavailable'),
+      make('small','','Shared '+(known(gpu.shared)?gb(gpu.shared)+' GB':'unavailable')));
+    if(gpu.nvidia&&oneNvidia) words.append(make('small','','Embedding device'));
+    card.append(words);
     return card;
   }));
+}
+// A ring gauge (redesign D4): share is 0–1, label is the text in the middle. Amber above 85%.
+function ringGauge(share,label,size){
+  const space='http://www.w3.org/2000/svg', svg=document.createElementNS(space,'svg'), ring=28*2*Math.PI;
+  const part=Math.max(0,Math.min(1,share));
+  svg.setAttribute('class','ring');svg.setAttribute('viewBox','0 0 70 70');svg.setAttribute('width',size);svg.setAttribute('height',size);
+  svg.setAttribute('aria-hidden','true');
+  svg.innerHTML='<circle cx="35" cy="35" r="28" fill="none" stroke="#1e3048" stroke-width="7"/>'+
+    '<circle cx="35" cy="35" r="28" fill="none" stroke="'+(part>.85?'#f2b84b':'#67e8f9')+'" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+
+    (part*ring).toFixed(1)+' '+ring.toFixed(1)+'" transform="rotate(-90 35 35)"/><text x="35" y="39" text-anchor="middle" fill="#eaf2fb" font-size="13" font-family="Consolas,monospace"></text>';
+  svg.querySelector('text').textContent=label;
+  return svg;
 }
 function gpuBar(gpu){
   const bar=make('progress');
@@ -3998,8 +4085,7 @@ function engineRoleState(role,model,uses){
     role==='code'&&source!=='saved'?'No default · uses Chat’s model':
     source==='loaded'?'No default · the one loaded model':
     role!=='chat'&&model.id===uses.chat?'Same as Chat':
-    model.state==='loaded'&&model.context?'Context '+engineNumber(model.context):
-    model.state==='not-loaded'?'Asks before loading':'';
+    model.state==='not-loaded'?'Asks before loading':'';   // the card's gauge line shows the context (D4)
   return [dot,main,engineSaved===role?'Saved'+(small?' · '+small:''):small];
 }
 function engineWarnings(role,model,uses){
@@ -4027,14 +4113,11 @@ function engineWarnings(role,model,uses){
 function showEngineRoles(){
   const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
   $('engineRoles').replaceChildren(...['chat','image','code'].map(role=>{
-    const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('div','role');
+    const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('section','role instr role-card');
     row.dataset.role=role;
-    const head=make('div');
-    head.append(make('strong','',title),make('span','',detail));
-    const needs=make('div','caps'), chip=make('span',role==='chat'?'cap':'cap yes');
-    if(role!=='chat') chip.append(icon('check'));
-    chip.append(need);
-    needs.append(chip);
+    // Redesign D4: a card per feature. Its heading names the feature and what it needs.
+    const head=make('h3');
+    head.append(icon('model'),make('span','instr-label',title),make('span','aside',need.toLowerCase()));
     const box=make('div','pick-box'), pick=document.createElement('select');
     pick.setAttribute('aria-label',title+' model');
     if(online){
@@ -4056,17 +4139,26 @@ function showEngineRoles(){
       pick.disabled=true;
     }
     box.append(pick,icon('chevron','chevron'));
-    const state=make('div','state');
+    const state=make('div','state role-read');
+    // The gauge: the loaded copy's context window against the model's maximum, as the backend reports them.
+    const loadedContext=online&&model?.state==='loaded'&&typeof model.context==='number'?model.context:null;
+    state.append(loadedContext!==null?ringGauge(typeof model.max_context==='number'&&model.max_context>0?loadedContext/model.max_context:1,
+      Math.round(loadedContext/1024)+'K',62):make('div','ring-off',online&&model?.state==='loaded'?'context\nunknown':'not\nloaded'));
+    const words=make('div','words');
     if(online){
-      const [dot,main,small]=engineRoleState(role,model,uses), words=make('div','',main);
-      if(small) words.append(make('small','',small));
-      state.append(make('span','dot'+dot),words);
+      const [dot,main,small]=engineRoleState(role,model,uses), line=make('div','val');
+      line.append(make('span','dot'+dot),main);
+      words.append(line);
+      if(model) words.append(make('span','mono',(loadedContext!==null?engineNumber(loadedContext)+' loaded · ':'')+
+        (typeof model.max_context==='number'?'max '+engineNumber(model.max_context):'max not reported')));
+      words.append(make('small','',small||detail));
     }else{
-      const words=make('div','','Not checked');
-      words.append(make('small','',id?'Saved':'No default saved'));
-      state.append(make('span','dot'),words);
+      const line=make('div','val');
+      line.append(make('span','dot'),'Not checked');
+      words.append(line,make('small','',id?'Saved':'No default saved'));
     }
-    row.append(head,needs,box,state);
+    state.append(words);
+    row.append(head,box,state);
     if(online) for(const text of engineWarnings(role,model,uses)){
       const warn=make('p','role-warn');
       warn.append(icon('alert'),make('span','',text));
@@ -4082,13 +4174,6 @@ function engineBadge(state){
   badge.append(icon(mark),text);
   return badge;
 }
-function engineContext(model){
-  if(model.state==='loaded'){
-    if(model.keep_loaded) return 'Kept loaded · never unloaded for another model';
-    return model.context?'Context '+engineNumber(model.context)+(model.max_context?' of '+engineNumber(model.max_context):''):'';
-  }
-  return model.state==='not-loaded'&&model.max_context?'Context up to '+engineNumber(model.max_context):'';
-}
 function engineButton(text,action){
   const button=make('button','button',text);
   button.type='button';
@@ -4101,38 +4186,34 @@ function showEngineModels(){
   $('engineModelsNote').textContent=!online?'Installed models can’t be listed until '+engineName()+' answers.':
     !count?'No chat models are installed in '+engineName()+'.':
     'Found automatically. Capabilities are what '+engineName()+' reports for each model.';
-  $('engineModels').querySelector('tbody').replaceChildren(...engine.models.map(model=>{
-    const cell=(label,cls='cell')=>{const td=make('td',cls);if(label) td.dataset.label=label;return td};
-    const first=make('td'), name=make('div','fname'), words=make('span');
-    words.append(make('b','',model.name),make('small','',model.id));
-    name.append(icon('model'),words);
-    first.append(name);
-    const caps=cell('Capabilities'), chips=make('div','caps');
-    chips.append(...capChips(model));
-    caps.append(chips);
-    const size=cell('Size','cell num');
-    size.textContent=modelSize(model.size)||'—';
-    const build=cell('Build');
-    build.textContent=[model.params,model.quantization].filter(Boolean).join(' · ')||'—';
-    const state=cell('State'), context=engineContext(model);
+  // Redesign D4: one instrument card per installed model.
+  $('engineModels').replaceChildren(...engine.models.map(model=>{
+    const card=make('article','instr model-panel'), head=make('h3'), state=make('span','aside');
     state.append(engineBadge(model.state));
-    if(context) state.append(make('small','',context));
-    const used=cell('Used for'), roles=engineUsedBy(model.id,uses);
-    used.textContent=roles.join(', ')||'—';
-    if(!roles.length&&model.keep_loaded) used.append(make('small','','Another app, such as your editor’s autocomplete'));
-    const keep=cell(''), label=make('label','keep'), box=document.createElement('input');
+    head.append(icon('model'),make('span','name',model.name),state);
+    const chips=make('div','caps');
+    chips.append(...capChips(model));
+    const readouts=make('div','readouts'), readout=(value,label)=>{const tile=make('div','readout');tile.append(make('b','',value||'—'),make('span','',label));readouts.append(tile)};
+    readout(modelSize(model.size),'on disk');readout(model.params,'parameters');readout(model.quantization,'quantization');
+    const ctx=make('div','ctx'), meter=make('div','meter'), fill=make('i'), loaded=model.state==='loaded'&&typeof model.context==='number';
+    const max=typeof model.max_context==='number'?model.max_context:null;
+    fill.style.width=loaded&&max?Math.round(100*Math.min(1,model.context/max))+'%':'0%';
+    meter.append(fill);
+    ctx.append(make('span','instr-label','Context'),make('span','mono',loaded?engineNumber(model.context)+(max?' / '+engineNumber(max):''):
+      max?'up to '+engineNumber(max):'not reported'),meter);
+    const used=make('p','used'), roles=engineUsedBy(model.id,uses);
+    used.append(make('span','instr-label','Used for'),roles.join(', ')||(model.keep_loaded?'Another app, such as your editor’s autocomplete':'—'));
+    if(model.state==='loaded'&&model.keep_loaded) used.append(make('small','','Kept loaded · never unloaded for another model'));
+    const acts=make('div','model-actions'), label=make('label','keep'), box=document.createElement('input');
     box.type='checkbox';
     box.checked=model.keep_loaded;
     box.addEventListener('change',()=>saveEngineKeep(model,box));
     label.append(box,' Keep loaded');
-    keep.append(label);
-    const acts=make('td','cell-acts'), group=make('div','doc-acts');
-    if(model.state==='loaded'||model.state==='loading') group.append(engineButton('Eject…',()=>askEject(model)));
-    else if(model.state==='not-loaded') group.append(engineButton('Load…',()=>engineLoad(model)));
-    acts.append(group);
-    const row=make('tr');
-    row.append(first,caps,size,build,state,used,keep,acts);
-    return row;
+    acts.append(label);
+    if(model.state==='loaded'||model.state==='loading') acts.append(engineButton('Eject…',()=>askEject(model)));
+    else if(model.state==='not-loaded') acts.append(engineButton('Load…',()=>engineLoad(model)));
+    card.append(head,make('p','mid mono',model.id),chips,readouts,ctx,used,acts);
+    return card;
   }));
   const others=engine.extra?.embedding_models||0;
   $('engineExtra').hidden=!online||!others;
@@ -4159,7 +4240,24 @@ function showEngine(out){
   const embedder=$('engineEmbedder');
   embedder.replaceChildren(make('strong','',out.embedder.model.split('/').at(-1)),make('span','','Runs inside Spectre Studio, not '+name),
     make('span','','Configured embedding device: '+out.embedder.device),make('span','','Fixed: changing it would re-embed the whole index'));
+  showEngineStrip();
   showEngineChecked();
+}
+// Redesign D4: the Engine's status strip.
+function showEngineStrip(){
+  if(engine){
+    const lamp=make('span','lamp'+(engine.backend.online?'':' off')), loaded=engine.models.filter(model=>model.state==='loaded').length;
+    $('engineStripBackend').replaceChildren(lamp,engineName());
+    $('engineStripBackendSub').textContent=engine.backend.online?'online':'didn’t answer';
+    $('engineStripModels').textContent=engine.backend.online?loaded+' loaded of '+engine.models.length:'Unknown';
+    $('engineStripModelsSub').textContent=engine.backend.online?'installed in '+engineName():'until '+engineName()+' answers';
+    $('engineStripEmbed').textContent=engine.embedder.model.split('/').at(-1);
+    $('engineStripEmbedSub').textContent=engine.embedder.device+' · runs in Spectre Studio';
+  }
+  const known=gpu=>typeof gpu.dedicated==='number'&&typeof gpu.total==='number'&&lastGpus.age<=10;
+  const cards=lastGpus?.adapters?.filter(known)||[], gb=n=>(n/2**30).toFixed(1);
+  $('engineStripGpu').textContent=cards.length?gb(cards.reduce((a,gpu)=>a+gpu.dedicated,0))+' / '+gb(cards.reduce((a,gpu)=>a+gpu.total,0))+' GB':
+    lastGpus?'Unavailable':'Reading…';
 }
 async function refreshEngine(clear=false){
   if(engineAsking) return;

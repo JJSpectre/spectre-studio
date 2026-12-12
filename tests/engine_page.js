@@ -29,7 +29,8 @@
   const post = async (path, body = {}) => (await originalFetch(path, {method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Study-Token': token}, body: JSON.stringify(body)})).json();
   const changes = async () => JSON.stringify((await post('/test-calls')).changes);
-  const row = name => [...document.querySelectorAll('#engineModels tbody tr')].find(item => item.textContent.includes(name));
+  // One card per installed model since redesign D4 (it was a table row).
+  const row = name => [...document.querySelectorAll('#engineModels .model-panel')].find(item => item.textContent.includes(name));
   const role = name => document.querySelector(`#engineRoles [data-role="${name}"]`);
   const press = (scope, label) => [...scope.querySelectorAll('button')].find(item => item.textContent.trim() === label).click();
 
@@ -52,10 +53,10 @@
     const image = [...role('image').querySelectorAll('option')];
     check(image.find(option => option.textContent.startsWith('Coder 14B')).disabled, 'Image questions offer a model without vision');
 
-    // 3. The models table.
+    // 3. The model cards (a table before redesign D4).
     const big = row('Big 27B');
-    check(big.textContent.includes('17.7 GB') && big.textContent.includes('27B · Q4_K_M') &&
-          big.textContent.includes('Context 32,768 of 262,144'), 'Big 27B row facts: ' + big.textContent);
+    check(big.textContent.includes('17.7 GB') && big.textContent.includes('27B') && big.textContent.includes('Q4_K_M') &&
+          big.textContent.includes('32,768 / 262,144'), 'Big 27B card facts: ' + big.textContent);
     check(big.textContent.includes('Chat, Image questions, Code assistant'), 'Big 27B "used for" is wrong: ' + big.textContent);
     check(row('Tiny 1.5B').querySelector('input[type=checkbox]').checked, 'Tiny 1.5B is not marked Keep loaded');
     check(row('Coder 14B').textContent.includes('Not loaded'), 'Coder 14B is not shown as not loaded');
