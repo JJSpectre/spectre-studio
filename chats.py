@@ -76,14 +76,15 @@ def summary(chat):
     return {"id": chat["id"], "title": chat["title"], "library": chat.get("library", {}),
             "scope": chat.get("scope", {}), "mode": turns[-1]["mode"] if turns else chat.get("mode", ""),
             "questions": len(turns), "images": sum(1 for turn in turns if turn.get("had_image")),
-            "created": chat["created"], "updated": chat["updated"]}
+            "created": chat["created"], "updated": chat["updated"],
+            **({"page": chat["page"]} if "page" in chat else {})}
 
 
 def save_turn(folder, chat_id, meta, turn):
     """Add one answered question. A missing or unknown chat_id starts a new chat. Returns its summary.
 
-    meta is {"library": {"id","name"}, "scope": {"id","label"}}; turn holds the question and answer
-    fields (never image bytes).
+    meta is {"library": {"id","name"}, "scope": {"id","label"}}, plus "page": "code" for a chat from the
+    Code page (kept from its first answer); turn holds the question and answer fields (never image bytes).
     """
     path = None
     if chat_id:
@@ -95,6 +96,8 @@ def save_turn(folder, chat_id, meta, turn):
         path = _path(folder, chat_id)
         chat = {"id": chat_id, "title": title_for(turn.get("question"), (turn.get("searched") or {}).get("query")),
                 "created": _now(), "turns": []}
+        if meta.get("page") == "code":
+            chat["page"] = "code"
     chat["library"], chat["scope"] = meta.get("library", {}), meta.get("scope", {})
     chat["updated"] = _now()
     chat["turns"].append({**turn, "asked": chat["updated"]})

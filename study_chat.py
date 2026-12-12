@@ -2649,13 +2649,49 @@ def answer_code_question(data):
                   "file_references": references, "file_activity": []}
         used_workspace_results = False
     result["sources"] = sources
+    asked = question
     if code_file is not None:   # follow-ups get the question and answer, never the file's text
         question += (f"\n\n(An attached code file, {code_file[0]}, isn't available now. "
                      "Ask to reattach it if needed.)")
-    return finish_code_exchange(
+    reply = finish_code_exchange(
         result, question, conversation_id, identifier, scope_key, previous,
         file_backed=attachment is not None or used_workspace_results,
     )
+    folder_name = None
+    if identifier is not None:
+        with WORKSPACE_LOCK:
+            folder_name = workspace_for(identifier).name
+    library = {}
+    if scope is not None:
+        library_id = data["library_id"]
+        library = {"id": library_id, "name": next((group["name"] for group in LIBRARIES
+                                                   if group.get("id") == library_id), "")}
+    reply["chat"] = save_code_turn(data.get("chat"), asked, reply, library=library, folder=folder_name,
+                                   code_filename=code_file[0] if code_file is not None else None)
+    return reply
+
+
+def save_code_turn(chat_id, question, result, *, library, folder, code_filename):
+    """Add a Code page answer to its saved chat (C7e). Keeps file names, references and activity,
+    never file text, the folder's full path or the workspace id."""
+    from chats import ChatProblem, save_turn
+
+    turn = {"question": question, "mode": "code",
+            **{key: result[key] for key in ("answer", "reasoning", "model", "sources", "file_references",
+                                            "file_activity", "tool_usage") if result.get(key) is not None}}
+    if folder is not None:
+        turn["folder"] = folder
+    if code_filename is not None:
+        turn["code_filename"] = code_filename
+    try:
+        saved = save_turn(CHATS, chat_id if isinstance(chat_id, str) else None,
+                          {"library": library, "scope": {}, "page": "code"}, turn)
+    except (ChatProblem, OSError) as error:
+        # The answer still shows; only saving failed.
+        print(f"[chats] couldn't save a Code answer: {error}", flush=True)
+        return {"error": "This answer couldn't be added to Saved chats."}
+    return {"id": saved["id"], "title": saved["title"], "created": saved["created"],
+            "questions": saved["questions"]}
 
 
 def answer_workspace_question(data):

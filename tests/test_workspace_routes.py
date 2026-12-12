@@ -55,7 +55,9 @@ class RouteCase(unittest.TestCase):
 
         chosen = {"id": "maker/fake-8b", "name": "Fake 8B", "instance": "maker/fake-8b:1", "role": "code",
                   "vision": False, "tools": True}
+        self.chats = self.root / "saved_chats"   # Code answers are saved (C7e): never in the real folder
         for patch in (mock.patch.object(study_chat, "ACTIVE_WORKSPACE", None),
+                      mock.patch.object(study_chat, "CHATS", self.chats),
                       mock.patch.object(study_chat, "urlopen", refuse),
                       mock.patch.object(study_chat, "answer_model", lambda *args, **options: chosen),
                       mock.patch.object(study_chat, "stream_completion", stream)):

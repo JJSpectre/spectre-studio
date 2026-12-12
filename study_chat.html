@@ -608,6 +608,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <form class="composer" id="codeForm">
       <div class="fit-warn" id="codeFitWarn" role="alert" hidden></div>
       <div class="attachments" id="codeAttachments" aria-live="polite" hidden></div>
+      <button type="button" class="button" id="codeNewChat" title="New chat">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span>
+      </button>
       <button type="button" class="clip" id="codeClip" title="Attach a code file" aria-label="Attach a code file">
         <svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg>
       </button>
@@ -768,6 +771,9 @@ const $=id=>document.getElementById(id), token=document.querySelector('meta[name
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
 const codeForm=$('codeForm'), codeQuestion=$('codeQuestion'), codeSend=codeForm.querySelector('[type=submit]');
 let codeConversationId=null;
+// The saved chat Code answers go to (C7e). codeReopened: a saved chat was reopened and has no new
+// answer yet, so choosing a folder keeps it on screen instead of starting over.
+let codeChat=null, codeReopened=false;
 let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
@@ -821,6 +827,7 @@ function controls(){
   $('codeAskFile').disabled=busy||stopped;
   $('codeAskLines').disabled=busy||stopped;
   $('codeClip').disabled=busy||stopped;
+  $('codeNewChat').disabled=busy||stopped;
   const removeCodeAttachment=$('codeAttachments').querySelector('.remove');
   if(removeCodeAttachment) removeCodeAttachment.disabled=busy||stopped;
   $('codeWorkspacePick').disabled=busy||stopped;
@@ -2097,8 +2104,14 @@ codeForm.addEventListener('submit',async event=>{
       data.library_id=notes.value;
     }
     if(codeConversationId) data.conversation_id=codeConversationId;
+    if(codeChat) data.chat=codeChat;
     const result=await apiWhenFree('code-ask',data);
     codeConversationId=result.conversation_id;
+    if(result.chat?.id){
+      codeChat=result.chat.id;
+      codeReopened=false;
+      loadChats();
+    }else if(result.chat?.error) turn.append(make('p','foot error',result.chat.error));
     codeQuestion.value='';
     setCodeAttachment(null);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
@@ -2359,6 +2372,48 @@ function showCodeActivity(turn,references=[],activity=[],options={}){
   body.querySelector('.agent-activity')?.setAttribute('open','');
   return citations;
 }
+$('codeNewChat').onclick=()=>{
+  if(busy||stopped) return;
+  closeCodePreview(false);
+  setCodeAttachment(null);
+  codeChat=null;
+  codeReopened=false;
+  codeConversationId=null;
+  $('codeThread').replaceChildren();
+  showCodeActivity(null);
+  codeQuestion.focus();
+};
+// A saved Code chat, redrawn on the Code page. No folder is approved yet, so there's no Open in
+// preview; choosing the folder again keeps these answers and the next one joins the same chat.
+function openCodeChat(chat){
+  changeCodeWorkspace(null);
+  $('codeWorkspaceMessage').textContent='';
+  codeChat=chat.id;
+  codeReopened=true;
+  const thread=$('codeThread'), banner=make('div','code-reopen');
+  const folder=chat.turns.findLast(saved=>saved.folder)?.folder;
+  if(folder){
+    const line=make('p','code-tree-note','This chat used the folder “'+folder+'”. Choose it again to let the assistant read files.');
+    line.id='codeReopenFolder';
+    banner.append(line);
+  }
+  banner.append(make('p','code-tree-note','Earlier answers are shown here but aren’t sent to the model.'));
+  thread.append(banner);
+  for(const [index,saved] of chat.turns.entries()){
+    const {turn,reply,label}=makeTurn(saved.question,null,'');
+    if(saved.code_filename) showCodeFilename(turn,saved.code_filename,true);
+    if(saved.model) label.textContent='Spectre Studio · '+saved.model;
+    const notes=saved.sources?.length?addSources(turn,saved.sources,null,
+      {files:[],label:(chat.library?.name||'Notes')+' library (all courses)'},{chat:chat.id,turn:index},true):[];
+    const files=addWorkspaceEvidence(turn,saved.file_references||[],saved.file_activity||[],
+      {offset:notes.length,usage:saved.tool_usage||null});
+    showAnswer(reply,saved.answer,[...notes,...files]);
+    addReasoning(turn,saved.reasoning);
+    thread.append(turn);
+  }
+  showPage('codePage');
+  controls();
+}
 $('codeActivityTab').onclick=()=>{
   closeCodePreview(false);
   $('codeActivityTitle').focus();
@@ -2368,7 +2423,12 @@ function changeCodeWorkspace(workspace){
   setCodeAttachment(null);
   codeWorkspace=workspace;
   codeConversationId=null;
-  $('codeThread').replaceChildren();
+  if(codeReopened&&workspace) $('codeReopenFolder')?.remove();   // keep the reopened chat
+  else{
+    codeChat=null;
+    codeReopened=false;
+    $('codeThread').replaceChildren();
+  }
   $('codeActivity').hidden=!workspace;
   showCodeActivity(null);
   const tree=$('codeTree'), root=$('codeTreeRoot');
@@ -3115,6 +3175,7 @@ async function openChat(id){
   if(busy||stopped){notice('Wait for the current answer to finish.',true);return}
   let chat;
   try{chat=await apiWhenFree('chat',{id})}catch(error){notice(error.message,true);return}
+  if(chat.page==='code'){openCodeChat(chat);return}
   const group=libraries.find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
