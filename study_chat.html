@@ -34,7 +34,67 @@
 .data-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--edge);border-radius:999px;background:var(--well);color:var(--muted);font:11.5px var(--mono)}
 .data-chip b{color:var(--ink);font-weight:500}.data-chip .icon{width:13px;height:13px;color:var(--cyan)}
 .lamp{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 6px var(--good)}
-.lamp.off{background:none;border:1.5px solid var(--muted);box-shadow:none}.lamp.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}*{box-sizing:border-box}
+.lamp.off{background:none;border:1.5px solid var(--muted);box-shadow:none}.lamp.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+/* Chat in the new design (D2): status strip, new-chat deck, run inspector. Other pages follow in D3–D6. */
+#chatPage{grid-template-rows:auto minmax(0,1fr) auto;background:var(--deck)}
+.shell[data-page=chatPage] .bar{background:#0a121d;border-bottom-color:var(--edge)}
+#chatPage .bottom{background:var(--deck)}
+.chat-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--edge);background:#0c1622}
+.chat-strip>div{min-width:0;padding:7px 14px;border-left:1px solid var(--edge)}.chat-strip>div:first-child{border-left:0}
+.chat-strip .val{display:flex;align-items:center;gap:7px;margin-top:2px;font:500 13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-strip .sub{color:var(--muted);font:11px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-strip .meter{margin:4px 0 2px}
+.chat-body{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
+.chat-body.has-run{grid-template-columns:minmax(0,1fr) 330px}
+#chatPage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
+.run-inspector{display:none;min-height:0;overflow:auto;border-left:1px solid var(--edge);background:#0a131f;padding:14px;gap:12px;align-content:start}
+.chat-body.has-run .run-inspector{display:grid}
+.deck{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:14px;align-items:start}
+.deck-head{grid-column:1/-1}.deck-head .instr-label{display:block;margin-bottom:4px}.deck-head h2{font-size:24px}.deck-head p{margin:2px 0 0;color:var(--muted)}
+.deck-pipe{grid-column:1/-1}
+.pipe{display:flex;align-items:stretch}
+.stage{flex:1 1 0;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well)}
+.stage b{display:block;font-size:13px}.stage span{display:block;color:var(--muted);font:11px/1.35 var(--mono);overflow-wrap:anywhere}
+.stage.lit{border-color:#2c6f7d}.stage.lit b{color:var(--cyan)}
+.pipe .link{flex:0 0 18px;align-self:center;height:1.5px;background:linear-gradient(90deg,var(--edge),var(--cyan));position:relative}
+.pipe .link::after{content:"";position:absolute;right:-1px;top:-3px;border:3.5px solid transparent;border-left:5px solid var(--cyan)}
+#chatPage .starters{gap:8px}
+#chatPage .starter{padding:10px 12px;border-color:var(--edge);background:var(--well);font-size:13.5px}
+#chatPage .starter strong{color:var(--cyan);font:600 11px var(--mono);letter-spacing:.04em}#chatPage .starter span{color:var(--ink);font-size:13.5px}
+#chatPage .starter:hover{border-color:var(--cyan)}
+.deck-note{margin:8px 0 0!important;color:var(--muted)!important;font-size:12px}
+.deck-stack{display:grid;gap:14px}
+.coverage,.recent-list,.run-passages{list-style:none;margin:0;padding:0}
+.coverage{display:grid;gap:7px}.coverage li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;font-size:13px}
+.coverage li>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.coverage li>span+span{color:var(--muted);font:11.5px var(--mono)}
+.coverage .meter{grid-column:1/-1}
+.recent-list li{border-top:1px solid var(--edge)}.recent-list li:first-child{border-top:0}
+.recent-list button{display:flex;gap:10px;align-items:baseline;width:100%;padding:6px 0;border:0;background:none;color:var(--ink);text-align:left;font-size:13px}
+.recent-list button:hover span{color:var(--cyan)}.recent-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-list small,.recent-list .empty-line{color:var(--muted);font:11px var(--mono)}
+.turn .bubble{background:#0d3554;border:1px solid #1d5a80}
+#chatPage .reply-label{font:500 11.5px var(--mono);letter-spacing:.04em;color:var(--muted)}
+#chatPage .answer{border-color:var(--edge);background:var(--instr)}
+#chatPage .answer .citation{font-family:var(--mono);color:var(--cyan);border-color:#2c6f7d;background:#0d2230}
+.run-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.run-inline{display:none;margin-top:10px}.run-inline>summary{cursor:pointer}.run-inline[open]>summary{margin-bottom:10px}
+.run-inline .instr+.instr{margin-top:10px}
+.run-passages{display:grid;gap:6px}
+.run-passages li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 8px;padding:7px 8px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:12.5px}
+.run-passages li>b{grid-row:span 2;color:var(--cyan);font:600 12px var(--mono)}
+.run-passages li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run-passages small{color:var(--muted);font:10.5px var(--mono)}
+.run-passages small i{font-style:normal;padding:0 5px;margin-right:5px;border:1px solid var(--edge);border-radius:4px;color:var(--ink)}
+.run-timing{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.run-context{display:flex;align-items:center;gap:12px}.run-context svg{flex:none;width:60px;height:60px}
+.run-context p{margin:0;color:var(--muted);font-size:12.5px}.run-context p b{display:block;color:var(--ink);font:500 14px var(--mono)}
+.instr .deck-note,.instr>p.run-note{margin:8px 0 0;color:var(--muted);font-size:11.5px}
+@media(max-width:1259px){.chat-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.chat-strip .wide-only{display:none}}
+@media(max-width:1119px){.chat-body.has-run{grid-template-columns:minmax(0,1fr)}.chat-body.has-run .run-inspector{display:none}
+  .run-inline{display:block}.deck{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.pipe{flex-wrap:wrap;gap:6px}.pipe .link{display:none}.stage{flex:1 1 30%}}
+@media(max-width:720px){.chat-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.chat-strip>div:nth-child(3){display:none}
+  .chat-strip>div{padding:5px 12px}}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 button,textarea,select,input{font:inherit}button{cursor:pointer}button:disabled,select:disabled{opacity:.55;cursor:default}
 button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -571,16 +631,51 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 </section>
 <section class="main away" id="chatPage" aria-label="Chat">
   <h1 class="sr">Chat</h1>
+  <!-- Redesign D2: what Chat runs on, as measured. Empty values stay blank instead of guessed. -->
+  <div class="chat-strip" id="chatStrip" aria-label="Chat status">
+    <div><span class="instr-label">Model</span><div class="val" id="stripModel">Checking…</div><div class="sub" id="stripModelSub"></div></div>
+    <div><span class="instr-label">Context</span><div class="val" id="stripContext"></div><div class="sub" id="stripContextSub"></div></div>
+    <div><span class="instr-label">Retrieval</span><div class="val" id="stripScope"></div><div class="sub" id="stripScopeSub"></div></div>
+    <div class="wide-only"><span class="instr-label">Embedder</span><div class="val" id="stripEmbed"></div><div class="sub" id="stripEmbedSub"></div></div>
+    <div class="wide-only"><span class="instr-label">GPU memory</span><div id="stripGpus"><div class="sub">Reading…</div></div></div>
+  </div>
+  <div class="chat-body" id="chatBody">
   <div class="scroll" id="scroll"><div class="thread" id="thread">
     <div class="chat-title" id="chatTitle" hidden></div>
     <div class="files-banner" id="filesBanner" role="alert" hidden></div>
     <div class="files-line" id="filesLine" hidden></div>
-    <section class="welcome" id="welcome">
-      <h2>Ask your notes</h2>
-      <p>Each answer shows the passages from your own notes that it used.</p>
-      <div class="starters" id="starters" hidden></div>
+    <section class="welcome deck" id="welcome">
+      <div class="deck-head"><span class="instr-label" id="deckLine"></span><h2>Ask your notes</h2><p>Every answer cites the passages it used. If your notes don’t cover it, it says so.</p></div>
+      <section class="instr deck-pipe" aria-label="How a question is answered">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="instr-label">Retrieval pipeline</span><span class="aside">what happens when you ask</span></h3>
+        <div class="pipe">
+          <div class="stage lit"><b>Question</b><span>typed, or read from an image</span></div><i class="link" aria-hidden="true"></i>
+          <div class="stage"><b>Embed</b><span id="stageEmbed">turned into a vector</span></div><i class="link" aria-hidden="true"></i>
+          <div class="stage"><b>Hybrid search</b><span>meaning + keywords (BM25), merged by rank</span></div><i class="link" aria-hidden="true"></i>
+          <div class="stage"><b>Top passages</b><span id="stagePassages">from the notes you chose</span></div><i class="link" aria-hidden="true"></i>
+          <div class="stage"><b>Model</b><span id="stageModel">the model you chose</span></div><i class="link" aria-hidden="true"></i>
+          <div class="stage"><b>Cited answer</b><span>[1] [2] … each opens its source</span></div>
+        </div>
+      </section>
+      <section class="instr" id="chatStarterPanel" aria-label="Starter questions">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label">Starter questions</span><span class="aside">fills the box, sends nothing</span></h3>
+        <div class="starters" id="starters" hidden></div>
+        <p class="deck-note" id="starterNote"></p>
+      </section>
+      <div class="deck-stack">
+        <section class="instr" aria-label="What this search covers">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><span class="instr-label">Coverage</span><span class="aside" id="coverageChecked"></span></h3>
+          <ul class="coverage" id="chatCoverage"></ul>
+        </section>
+        <section class="instr" aria-label="Recent chats in this library">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label">Recent chats</span><span class="aside">this library</span></h3>
+          <ul class="recent-list" id="chatRecent"></ul>
+        </section>
+      </div>
     </section>
   </div></div>
+  <aside class="run-inspector" id="runInspector" aria-label="Run inspector: the latest answer"></aside>
+  </div>
   <div class="bottom">
     <form class="composer" id="form">
       <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
@@ -949,6 +1044,7 @@ function showChatInfo(out){
   backendName=out.backend||backendName;
   if(!busy) showModels(out.models,out.model);
   showModelCard();
+  showChatDeck();
 }
 function codeToolsEnabled(){
   return Boolean(codeWorkspace)&&
@@ -1105,6 +1201,76 @@ function showStarters(){
     el.starters.append(button);
   }
   el.starters.hidden=!cards.length;
+  $('starterNote').textContent=cards.length?'Your own cards, from each course’s starters.toml. A starter only fills the question.':
+    'No starter cards for these courses. Add a starters.toml file to a course folder to show your own here.';
+  showChatDeck();
+}
+// Redesign D2: Chat's status strip and new-chat deck. Every value is read, never guessed; a missing one stays blank.
+let lastGpus=null;
+function chatModelEntry(){return chatInfo?.models?.find(item=>item.id===chatInfo.model)||null}
+function showChatDeck(){
+  const model=chatModelEntry(), number=n=>typeof n==='number'?n.toLocaleString():'';
+  const courses=scopeCourses(), counts=courses.map(course=>[course,courseCounts(course).passages]);
+  const passages=counts.reduce((sum,[,n])=>typeof n==='number'?sum+n:sum,0);
+  const scopeLabel=el.scope.value?el.scope.selectedOptions[0]?.textContent||'':'Nothing chosen';
+  // Model
+  const stripModel=$('stripModel');
+  if(!chatInfo) stripModel.textContent='Checking…';
+  else if(!chatInfo.online) stripModel.textContent=backendName+' offline';
+  else if(!model) stripModel.textContent='No model chosen';
+  else{
+    const lamp=make('span','lamp'+(model.state==='loaded'?'':model.state==='loading'?' warn':' off'));
+    lamp.title=model.state==='loaded'?'Loaded':model.state==='loading'?'Loading':'Not loaded';
+    stripModel.replaceChildren(lamp,model.name);
+  }
+  const caps=model?[model.vision===true?'vision':'',model.tools===true?'tools':''].filter(Boolean).join(', '):'';
+  $('stripModelSub').textContent=model?[model.state==='loaded'?'loaded':model.state==='loading'?'loading':'not loaded',
+    [model.params,model.quantization].filter(Boolean).join(' '),caps].filter(Boolean).join(' · '):'';
+  // Context, as the backend reports it for the loaded copy
+  $('stripContext').textContent=model&&typeof model.context==='number'?number(model.context)+' tokens':model?'Not loaded':'';
+  $('stripContextSub').textContent=model&&typeof model.max_context==='number'?'max '+number(model.max_context):'';
+  // Retrieval
+  $('stripScope').textContent=scopeLabel;
+  $('stripScopeSub').textContent=library==='ready'&&courses.length?amount(courses.length,'course')+' · '+amount(passages,'passage'):'';
+  // Embedder
+  const embedder=chatInfo?.embedder;
+  $('stripEmbed').textContent=embedder?embedder.model.split('/').pop():'';
+  $('stripEmbedSub').textContent=embedder?embedder.device:'';
+  // GPU memory, adapter-wide, all apps
+  if(lastGpus?.adapters?.length){
+    const gb=n=>(n/2**30).toFixed(1), known=gpu=>typeof gpu.dedicated==='number'&&typeof gpu.total==='number'&&lastGpus.age<=10;
+    const [first,...rest]=lastGpus.adapters, row=make('div','val'), meter=make('div','meter'+(known(first)&&first.dedicated/first.total>.85?' hot':'')), fill=make('i');
+    row.textContent=gpuName(first)+' '+(known(first)?gb(first.dedicated)+'/'+gb(first.total):'unavailable');
+    fill.style.width=known(first)?Math.round(100*first.dedicated/first.total)+'%':'0%';
+    meter.append(fill);
+    const sub=make('div','sub',[...rest.map(gpu=>gpuName(gpu)+' '+(known(gpu)?gb(gpu.dedicated)+'/'+gb(gpu.total)+' GB':'unavailable')),'all apps'].join(', '));
+    $('stripGpus').replaceChildren(row,meter,sub);
+  }else if(lastGpus) $('stripGpus').replaceChildren(make('div','sub',lastGpus.error?'GPU readings unavailable':'No GPU readings'));
+  // The deck
+  $('deckLine').textContent=[el.mode.selectedOptions[0]?.textContent,chosenLibrary()?.name,scopeLabel].filter(Boolean).join(' · ');
+  $('stageEmbed').textContent=embedder?embedder.model.split('/').pop()+' on '+embedder.device:'turned into a vector';
+  $('stagePassages').textContent=library==='ready'&&courses.length?'from '+amount(passages,'passage')+' in this scope':'from the notes you chose';
+  $('stageModel').textContent=model?model.name+(typeof model.context==='number'?', '+Math.round(model.context/1024)+'K context':''):'the model you chose';
+  const most=Math.max(1,...counts.map(([,n])=>typeof n==='number'?n:0));
+  $('chatCoverage').replaceChildren(...(library!=='ready'?[make('li','',library==='loading'?'Counting passages…':'Passage counts unavailable')]:
+    !courses.length?[make('li','','Choose a library or course to search.')]:counts.map(([course,n])=>{
+      const item=make('li'), meter=make('div','meter'), fill=make('i');
+      fill.style.width=typeof n==='number'?Math.round(100*n/most)+'%':'0%';
+      meter.append(fill);
+      item.append(make('span','',course),make('span','',amount(n,'passage')),meter);
+      return item;
+    })));
+  const checked=$('indexChecked')?.textContent||'';
+  $('coverageChecked').textContent=/^\d|^[A-Z][a-z]{2} \d/.test(checked)?'index checked '+checked:checked;
+  const libraryId=el.library.value, recent=chatList.filter(chat=>chat.page!=='code'&&chat.library?.id===libraryId).slice(0,3);
+  $('chatRecent').replaceChildren(...(recent.length?recent.map(chat=>{
+    const item=make('li'), open=make('button');
+    open.type='button';
+    open.onclick=()=>openChat(chat.id);
+    open.append(make('span','',chat.title),make('small','',new Date(chat.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+chat.questions+' Q'));
+    item.append(open);
+    return item;
+  }):[make('li','empty-line',chatList.length?'No saved chats in this library yet.':'No saved chats yet.')]));
 }
 // library says whether stats was read from the index: loading, ready or unavailable.
 let library='loading', stats={};
@@ -1118,6 +1284,7 @@ function showStats(){
     library==='ready'&&!indexed.length?'No indexed files yet':
     library==='ready'&&!scope?'Nothing is searched until you choose a library':
     amount(files,'indexed file')+' · '+amount(passages,'passage');
+  showChatDeck();
 }
 // The Knowledge Libraries page. Everything on it comes from the index or libraries.toml.
 let libraryProblem='';
@@ -1537,6 +1704,7 @@ function showChecked(out){
   const time=out.index_checked;
   $('indexChecked').textContent=$('homeChecked').textContent=!out.index_exists?'No index yet':time===''?'No update recorded yet':
     time?new Date(time).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Unavailable';
+  showChatDeck();
 }
 // Read the index again after something failed, since part of it may have changed.
 async function refreshLibrary(){
@@ -1608,6 +1776,7 @@ function reset(){
   sentImages.clear();
   currentChat=null;showChatTitle();
   el.welcome.hidden=false;
+  $('runInspector').replaceChildren();$('chatBody').classList.remove('has-run');
   el.question.value='';
   notice(hint);
   controls();
@@ -1771,8 +1940,85 @@ function addSources(turn,sources,timing,searched,citationTurn=null,saved=false){
     fact('clock','Answer: '+timing.answer+' s');
   }
   panel.append(facts);
-  turn.append(panel);
+  if(!turn.closest('#thread')){turn.append(panel);return cards}   // the Code page's notes keep their own layout
+  // Redesign D2: facts under the answer, the run details inside it (narrow windows), and the inspector
+  // beside the thread (wide windows), which always shows the latest answer.
+  const model=(turn.querySelector('.reply-label')?.textContent||'').replace(/^Spectre Studio · /,'');
+  const chips=runChips(sources,timing,searched), inline=make('details','run-inline');
+  inline.append(make('summary','instr-label','Run details'),...runDetails(sources,timing,model));
+  turn.append(chips,inline,panel);
+  $('runInspector').replaceChildren(...runDetails(sources,timing,model));
+  $('chatBody').classList.add('has-run');
   return cards;
+}
+function runTotal(timing){
+  if(!timing) return null;
+  const parts=['image_query','model_setup','retrieval','answer'].map(key=>timing[key]).filter(n=>typeof n==='number');
+  return parts.length?Math.round(parts.reduce((a,b)=>a+b,0)*10)/10:null;
+}
+function runChips(sources,timing,searched){
+  const row=make('div','run-chips'), chip=(name,strong,rest)=>{
+    const item=make('span','data-chip');
+    if(name) item.append(icon(name));
+    item.append(make('b','',strong),rest);
+    row.append(item);
+  };
+  chip('files',String(sources.length),' source'+(sources.length===1?'':'s'));
+  if(searched?.label) chip('search','',searched.files?.length?'searched '+searched.files.length+' file'+(searched.files.length===1?'':'s'):'searched '+searched.label);
+  const total=runTotal(timing);
+  if(total!==null) chip('clock',total+' s',' total');
+  if(typeof timing?.tokens_per_second==='number') chip('',String(timing.tokens_per_second),' tok/s');
+  return row;
+}
+// Three instrument panels: the passages used (with how each was found), timing, and context use.
+function runDetails(sources,timing,modelName){
+  const panel=(iconName,label)=>{
+    const box=make('section','instr'), head=make('h3');
+    head.append(icon(iconName),make('span','instr-label',label));
+    box.append(head);
+    return box;
+  };
+  const used=panel('files','Passages used'), list=make('ol','run-passages');
+  used.querySelector('h3').append(make('span','aside','rank · match'));
+  sources.forEach((source,i)=>{
+    const {path,pages}=sourceParts(source.name), item=make('li'), small=make('small');
+    if(source.match) small.append(make('i','',source.match));
+    small.append(pages||'text file');
+    item.title=source.name;
+    item.append(make('b','','['+(i+1)+']'),make('span','',path),small);
+    list.append(item);
+  });
+  used.append(list);
+  if(sources.some(source=>source.match==='both')) used.append(make('p','run-note','“both” means it ranked high by meaning and by exact words.'));
+  if(!sources.some(source=>source.match)) used.append(make('p','run-note','How each passage was found wasn’t recorded for this answer.'));
+  const time=panel('clock','Timing'), grid=make('div','run-timing');
+  const readout=(value,label)=>{const tile=make('div','readout');tile.append(make('b','',value),make('span','',label));grid.append(tile)};
+  if(typeof timing?.retrieval==='number') readout(timing.retrieval+' s','search');
+  if(typeof timing?.first_word==='number') readout(timing.first_word.toFixed(1)+' s','first word');
+  if(typeof timing?.tokens_per_second==='number') readout(timing.tokens_per_second+' tok/s','writing speed');
+  const total=runTotal(timing);
+  if(total!==null) readout(total+' s','total');
+  time.append(grid.childElementCount?grid:make('p','run-note','No timing was recorded for this answer.'));
+  const context=panel('cpu','Context'), body=make('div','run-context'), usage=timing?.usage;
+  const size=chatInfo?.models?.find(item=>item.name===modelName)?.context;
+  if(usage&&typeof usage.total==='number'){
+    const words=make('p');
+    if(typeof size==='number'&&size>0){
+      const share=Math.min(1,usage.total/size), ring=26*2*Math.PI;
+      const space='http://www.w3.org/2000/svg', svg=document.createElementNS(space,'svg');
+      svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
+      svg.innerHTML='<circle cx="32" cy="32" r="26" fill="none" stroke="#1e3048" stroke-width="7"/>'+
+        '<circle cx="32" cy="32" r="26" fill="none" stroke="#67e8f9" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+
+        (share*ring).toFixed(1)+' '+ring.toFixed(1)+'" transform="rotate(-90 32 32)"/>'+
+        '<text x="32" y="36" text-anchor="middle" fill="#eaf2fb" font-size="12" font-family="Consolas,monospace">'+Math.round(share*100)+'%</text>';
+      body.append(svg);
+      words.append(make('b','',usage.total.toLocaleString()+' of '+size.toLocaleString()));
+    }else words.append(make('b','',usage.total.toLocaleString()+' tokens'));
+    words.append('tokens used, as '+backendName+' reports them: question, passages and answer.');
+    body.append(words);
+  }else body.append(make('p','run-note',backendName+' didn’t report token use for this answer.'));
+  context.append(body);
+  return [used,time,context];
 }
 // More than one file fits a name in the question. A button asks again with that file.
 function showChoices(turn,reply,choose,question,mode,image,options={}){
@@ -2177,8 +2423,8 @@ async function ask(question,mode,files=[],image=null,options={}){
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
+    if(result.model) label.textContent='Spectre Studio · '+result.model;   // before addSources, which reads it
     const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
-    if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
@@ -3094,6 +3340,7 @@ async function switchModel(plan,unload){
 function gpuName(gpu){return gpu.name.replace(/^(NVIDIA GeForce|AMD Radeon) /,'')}
 function showGpus(out){
   if(out.waiting) return;
+  lastGpus=out;showChatDeck();
   const say=text=>{for(const id of ['gpus','homeGpus']) $(id).replaceChildren(make('div','gpu-state',text))};
   if(out.error) return say('GPU readings unavailable');
   if(!out.adapters.length) return say('No GPU readings on this PC');
@@ -3397,7 +3644,7 @@ async function loadChats(){
   // An earlier failure of this list is cleared once it loads, but never a newer message.
   if(chatsProblem&&el.message.textContent===chatsProblem) notice(hint);
   chatsProblem='';
-  showChats();showRecent();showCodeRecent();
+  showChats();showRecent();showCodeRecent();showChatDeck();
 }
 function showChats(){
   const box=$('chatList'), typed=$('chatSearch').value.trim(), term=typed.toLocaleLowerCase();
@@ -3481,8 +3728,8 @@ async function openChat(id){
     if(saved.code_filename) showCodeFilename(turn,saved.code_filename,true);
     addReasoning(turn,saved.reasoning);
     addToolLog(turn,saved.tools);
+    if(saved.model) label.textContent='Spectre Studio · '+saved.model;   // before addSources, which reads it
     const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
-    if(saved.model) label.textContent='Spectre Studio · '+saved.model;
     showAnswer(reply,saved.answer,citations);
   }
   history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
@@ -3528,6 +3775,7 @@ $('chatDeleteForm').onsubmit=async e=>{
 $('navChats').onclick=$('recentAll').onclick=()=>{showPage('chatsPage');loadChats()};
 $('chatSearch').addEventListener('input',showChats);
 el.mode.addEventListener('change',showChatTitle);
+el.mode.addEventListener('change',()=>showChatDeck());
 // Documents: every file in notes with how the last Update index treated it.
 let docData=null, docFilter='all', removing=null, importPrefer='';
 const onDocuments=()=>!$('documentsPage').classList.contains('away');

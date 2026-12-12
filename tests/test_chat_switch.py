@@ -35,7 +35,7 @@ class FakeModel:
     def __init__(self, replies=None):
         self.payloads, self.replies = [], list(replies or [])
 
-    def __call__(self, payload, started, tokens):
+    def __call__(self, payload, started, tokens, stats=None):   # stats: run details (redesign D2)
         self.payloads.append(json.loads(json.dumps(payload)))
         if self.replies:
             return self.replies.pop(0)
@@ -310,6 +310,14 @@ class PickerList(SwitchCase):
         self.assertEqual({key: by_id["maker/tiny-coder-1.5b"][key] for key in ("state", "keep_loaded", "size", "params")},
                          {"state": "loaded", "keep_loaded": True, "size": 1_000_000_000, "params": None})
         self.assertEqual(by_id["maker/seeing-9b"]["state"], "not-loaded")
+
+    def test_the_list_has_what_chats_status_strip_shows(self):
+        # Redesign D2: the strip shows the build and context as the backend reports them (None when it doesn't).
+        self.fake(loaded=["maker/alpha-27b"], roles={"chat": "maker/alpha-27b"})
+        model = self.post("/api/chat-models")["value"]["models"][0]
+        self.assertTrue({"quantization", "context", "max_context"} <= set(model))
+        self.assertEqual(self.post("/api/chat-models")["value"]["embedder"],
+                         {"model": study_chat.EMBED_MODEL, "device": study_chat.EMBED_DEVICE})
 
     def test_without_a_session_pick_or_code_default_code_follows_chat(self):
         self.fake(loaded=["maker/alpha-27b"], roles={"chat": "maker/alpha-27b"})

@@ -938,11 +938,12 @@ def chat_models():
     Only reads. The one Chat uses is the session choice, otherwise the Chat role's model, otherwise
     none. Offline, nothing is listed and nothing is guessed.
     """
+    embedder = {"model": EMBED_MODEL, "device": EMBED_DEVICE}   # for Chat's status strip (redesign D2)
     try:
         models = engine_models()[0]
     except AppError:
         return {"online": False, "backend": BACKEND.name, "model": None, "loaded": None, "models": [],
-                "default": None, "session": False, "code": {"model": None, "saved": False}}
+                "default": None, "session": False, "code": {"model": None, "saved": False}, "embedder": embedder}
     installed = {model["id"]: model for model in models}
     roles = resolve_roles(load_engine_settings()["roles"], models)
     selected = CHAT_CHOICE if CHAT_CHOICE in installed else roles["chat"]["model"]
@@ -954,8 +955,10 @@ def chat_models():
             "loaded": installed[selected]["state"] == "loaded" if selected else None,
             "default": roles["chat"]["model"], "session": session,
             "code": {"model": roles["code"]["model"] if code_saved else selected, "saved": code_saved},
-            "models": [{key: model[key] for key in ("id", "name", "vision", "tools", "size", "params", "state",
-                                                    "keep_loaded")} for model in models]}
+            "embedder": embedder,
+            "models": [{key: model.get(key) for key in ("id", "name", "vision", "tools", "size", "params", "state",
+                                                        "keep_loaded", "quantization", "context", "max_context")}
+                       for model in models]}
 
 
 def tool_alternatives(current_id):
@@ -1313,12 +1316,16 @@ def search_passages(query, scope, limit, *, ask=None, skip=()):
     # Only these passages can be returned, so only their text is read.
     rows = collection.get(ids=order, include=["documents"]) if order else {"ids": [], "documents": []}
     texts = dict(zip(rows["ids"], rows["documents"]))
+    # How each passage was found, for the run inspector: by exact words, by meaning, or both.
+    by_words = set(ranked[0][1][:SEARCH_DEPTH])
+    by_meaning = {entry for _, ranking in ranked[1:] for entry in ranking[:SEARCH_DEPTH]}
     seen, found = set(skip), []
     for entry in order:
         metadata, text = passages[entry], texts[entry]
         if text not in seen and len(found) < limit:
             seen.add(text)
-            found.append((metadata, text))
+            match = "both" if entry in by_words and entry in by_meaning else "keywords" if entry in by_words else "meaning"
+            found.append(({**metadata, "match": match}, text))   # a copy: the index rows stay as they are
     return found
 
 
@@ -1520,7 +1527,7 @@ def scope_files(data):
 
 def citation_source(metadata, text):
     source = {"name": metadata["source"], "text": text}
-    for key in ("page_start", "page_end"):
+    for key in ("page_start", "page_end", "match"):
         if key in metadata:
             source[key] = metadata[key]
     return source
@@ -2359,8 +2366,13 @@ def run_tool(call, tools, *, parsed=None):
     return f"Error: there is no tool named {call['name']}."
 
 
-def stream_completion(payload, started, tokens):
-    """Stream one response. Returns (content, reasoning, tool_calls, finish_reason, tokens)."""
+def stream_completion(payload, started, tokens, *, stats=None):
+    """Stream one response. Returns (content, reasoning, tool_calls, finish_reason, tokens).
+
+    stats, when given, gets first_word (seconds from started to the first answer text) and usage
+    (prompt, answer and total tokens) only if the backend reports it. Nothing is estimated.
+    """
+    payload = {**payload, "stream_options": {"include_usage": True}}
     request = Request(
         BACKEND.chat_url,
         data=json.dumps(payload).encode("utf-8"),
@@ -2382,8 +2394,17 @@ def stream_completion(payload, started, tokens):
                 if data == "[DONE]":
                     break
                 try:
-                    choice = json.loads(data)["choices"][0]
-                except (ValueError, KeyError, IndexError, TypeError):
+                    chunk = json.loads(data)
+                except ValueError:
+                    continue
+                usage = chunk.get("usage") if isinstance(chunk, dict) else None
+                if stats is not None and isinstance(usage, dict) and all(
+                        type(usage.get(key)) is int for key in ("prompt_tokens", "completion_tokens", "total_tokens")):
+                    stats["usage"] = {"prompt": usage["prompt_tokens"], "answer": usage["completion_tokens"],
+                                      "total": usage["total_tokens"]}
+                try:
+                    choice = chunk["choices"][0]
+                except (KeyError, IndexError, TypeError):
                     continue
                 delta = choice.get("delta") or {}
                 thought = delta.get("reasoning_content") or delta.get("reasoning")
@@ -2394,6 +2415,8 @@ def stream_completion(payload, started, tokens):
                 if isinstance(text, str) and text:
                     content_parts.append(text)
                     tokens += 1
+                    if stats is not None and "first_word" not in stats:
+                        stats["first_word"] = round(time.monotonic() - started, 2)
                 # Tool calls arrive in pieces too: the name first, then the
                 # JSON arguments a few characters at a time.
                 for item in delta.get("tool_calls") or []:
@@ -2465,7 +2488,7 @@ def require_agent_tool_fit(messages, pending_calls, input_budget, *, retire_tool
         raise AppError(CONTEXT_FIT_ERROR)
 
 
-def generate_answer(model_id, messages, *, label="", tools=None, context=None):
+def generate_answer(model_id, messages, *, label="", tools=None, context=None, stats=None):
     """Stream an answer, running any tools the model asks for.
 
     tools is None (no tools) or a dict with scope, sources, and searches.
@@ -2493,7 +2516,9 @@ def generate_answer(model_id, messages, *, label="", tools=None, context=None):
                 if estimated_model_input_tokens(payload) > input_budget:
                     raise AppError(CONTEXT_FIT_ERROR)
                 payload["max_tokens"] = answer_reserve
-            content, thought, calls, finish_reason, tokens = stream_completion(payload, started, tokens)
+            # With tool rounds, usage ends as the last round's: the context the final answer was written in.
+            extra = {"stats": stats} if stats is not None else {}
+            content, thought, calls, finish_reason, tokens = stream_completion(payload, started, tokens, **extra)
             thought_in_text, answer = split_reasoning(content)
             reasoning_rounds.append((thought + thought_in_text).strip())
             if not calls or not offer_tools:
@@ -3082,9 +3107,17 @@ def answer_question(data):
     # It searches the same scope, including any file the question named.
     tools = ({"scope": scope, "sources": sources, "searches": 0}
              if data.get("mode") == "solve" and solve_tools else None)
-    step = time.monotonic()
-    answer, reasoning, tool_log = generate_answer(instance, messages, label=name, tools=tools)
+    step, stats = time.monotonic(), {}
+    answer, reasoning, tool_log = generate_answer(instance, messages, label=name, tools=tools, stats=stats)
     timing["answer"] = since(step)
+    # For the run inspector. Writing speed needs the backend's own count of answer tokens.
+    if "first_word" in stats:
+        timing["first_word"] = stats["first_word"]
+        writing = timing["answer"] - stats["first_word"]
+        if "usage" in stats and writing > 0:
+            timing["tokens_per_second"] = round(stats["usage"]["answer"] / writing, 1)
+    if "usage" in stats:
+        timing["usage"] = stats["usage"]
     if not solve_tools:
         answer = NO_TOOLS_NOTE + "\n\n" + answer
     return {"answer": answer, "reasoning": reasoning, "tools": tool_log, "sources": sources,
