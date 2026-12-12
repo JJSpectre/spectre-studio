@@ -21,7 +21,9 @@ Read docs/private/HANDOFF.md and docs/private/DESIGN_SPEC.md before doing anythi
 5. **Never load, switch or eject a model in LM Studio without asking.** Use a model the user already loaded, or mock it.
 6. **Private data stays out of Git.** Notes, the index, saved chats, file lists, logs and `docs/private/` are ignored.
    Check `.gitignore` before adding anything that could hold them.
-7. **The user commits.** Don't commit or push.
+7. **The assistant commits and pushes** finished, approved and tested steps on the working branch, with a message that
+   says what was tested (rule 9). Show `git status` first and stage files by name. Never force-push, rewrite history, or
+   merge into `main` without asking. (Changed by the user on 2026-12-12; the user used to commit.)
 8. **Report honestly.** Say what was tested and what wasn't, show failures as failures, and keep mistakes in a test
    separate from bugs in the app.
 9. **Record what was tested.** Every commit message and every "Changes since handoff" line in HANDOFF.md says what was
