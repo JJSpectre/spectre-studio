@@ -483,6 +483,16 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .home-strip .fact b{min-width:0;padding:0;border:0;border-radius:0;background:none;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 13px var(--mono);color:var(--ink)}
 .home-strip .fact.ok .icon{color:var(--good)}
 .d4-panels{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.25fr);align-items:start}
+.dashboard-metrics{display:contents}
+@media(min-width:1120px){
+  .dashboard-metrics{
+    display:grid;
+    grid-column:3;
+    grid-row:1 / span 2;
+    gap:14px;
+    min-width:0;
+  }
+}
 .d4-panels .panel{padding:12px 14px 14px;border-color:var(--edge);background:var(--instr);border-radius:4px}
 .d4-panels .panel h2{gap:8px;margin:0 0 10px;padding:0;border:0;color:var(--cyan);font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .d4-panels .panel h2 .icon{width:16px;height:16px;color:var(--cyan)}.d4-panels .panel h2 .aside{margin-left:auto;color:var(--muted);font-weight:400;letter-spacing:.02em;text-transform:none}
@@ -728,9 +738,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <div class="panels d4-panels">
         <section class="panel instr libs"><h2><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries<span class="aside">passages</span></h2><ul id="homeList"></ul><button type="button" class="button manage" id="homeNew" disabled><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New library</button></section>
         <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Recent Activity<span class="aside">saved chats</span></h2><ul id="recentList"></ul><div class="empty" id="recentEmpty"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><p>No saved chats yet. Ask something in Chat and it will show here.</p></div><button type="button" class="button recent-all" id="recentAll" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>All saved chats</button></section>
-        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>GPU memory<span class="aside">VRAM</span></h2><div class="gpu-cards" id="homeGpus"><div class="gpu-state">Reading GPU memory…</div></div><p class="gpu-role">Whole-card memory, used by all apps.</p></section>
+        <div class="dashboard-metrics">
+          <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>GPU memory<span class="aside">VRAM</span></h2><div class="gpu-cards" id="homeGpus"><div class="gpu-state">Reading GPU memory…</div></div><p class="gpu-role">Whole-card memory, used by all apps.</p></section>
+          <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>This library’s index<span class="aside">top courses</span></h2><ul class="coverage" id="homeCourses"></ul></section>
+        </div>
         <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
-        <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>This library’s index<span class="aside">top courses</span></h2><ul class="coverage" id="homeCourses"></ul></section>
       </div>
     </div>
   </div>
