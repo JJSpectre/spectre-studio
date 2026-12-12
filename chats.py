@@ -7,12 +7,14 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 ID = re.compile(r"[0-9a-f]{16}")   # always used with fullmatch
 TITLE_LENGTH = 80
+_GENERAL_LOCK = threading.Lock()
 
 
 class ChatProblem(Exception):
@@ -63,6 +65,56 @@ def _read(path):
     if not isinstance(chat, dict) or not isinstance(chat.get("turns"), list):
         raise ChatProblem("That saved chat couldn't be read.")
     return chat
+
+
+def load_general(folder):
+    """Read the ordered General transcript, including context boundaries."""
+    path = Path(folder) / "transcript.json"
+    try:
+        transcript = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, UnicodeError):
+        raise ChatProblem("The General conversation couldn't be read.") from None
+    if not isinstance(transcript, list):
+        raise ChatProblem("The General conversation couldn't be read.")
+    for entry in transcript:
+        if not isinstance(entry, dict) or entry.get("kind") not in ("turn", "fresh"):
+            raise ChatProblem("The General conversation couldn't be read.")
+        if not isinstance(entry.get("id"), str) or not ID.fullmatch(entry["id"]):
+            raise ChatProblem("The General conversation couldn't be read.")
+        if entry["kind"] == "turn" and not all(
+            isinstance(entry.get(key), str) for key in ("question", "answer")
+        ):
+            raise ChatProblem("The General conversation couldn't be read.")
+    return transcript
+
+
+def _append_general(folder, entry):
+    with _GENERAL_LOCK:
+        transcript = load_general(folder)
+        record = {"id": new_id(), "created": _now(), **entry}
+        transcript.append(record)
+        _write(Path(folder) / "transcript.json", transcript)
+        return record
+
+
+def save_general_turn(folder, question, answer):
+    """Save one completed exchange in the General conversation."""
+    return _append_general(folder, {"kind": "turn", "question": question, "answer": answer})
+
+
+def start_general_fresh(folder):
+    """Persist a context boundary in the same conversation."""
+    return _append_general(folder, {"kind": "fresh"})
+
+
+def general_context(transcript):
+    """Return the turns after the most recent Start fresh marker."""
+    for index in range(len(transcript) - 1, -1, -1):
+        if transcript[index]["kind"] == "fresh":
+            return transcript[index + 1:]
+    return transcript[:]
 
 
 def title_for(question, phrase=None):
