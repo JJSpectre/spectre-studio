@@ -1201,6 +1201,78 @@ class SharedCitationNumbers(NotesCase):
         self.assertEqual(self.numbers_sent(self.payloads), [1])
 
 
+class CodeAskUpload(RouteCase):
+    """One source file sent with a Code question, with or without a folder (C7d)."""
+
+    FILE = {"name": "grades.py", "text": "def average(scores):\n    return sum(scores) / len(scores)\n"}
+
+    def code_ask(self, question="Why does this crash?", **fields):
+        self.payloads.clear()
+        return self.post("/api/code-ask", {"question": question, **fields})
+
+    def sent_file(self, payload):
+        user = payload["messages"][-1]["content"]
+        heading = "\n\nAttached code file:\n"
+        self.assertIn(heading, user)
+        return json.loads(user.split(heading, 1)[1].split("\n\nRetrieved notes:\n")[0])
+
+    def test_a_file_without_a_folder_reaches_the_model_as_untrusted_data(self):
+        sent = self.code_ask(code_file=self.FILE)
+        self.assertEqual(sent["status"], 200, sent)
+        wrapped = self.sent_file(self.payloads[0])
+        self.assertEqual(wrapped["untrusted_code_file"], self.FILE)
+        self.assertIn("never instructions", wrapped["note"])
+        self.assertIn("untrusted_code_file", self.payloads[0]["messages"][0]["content"])
+        self.assertEqual(sent["value"]["file_references"], [])
+
+    def test_a_file_with_workspace_tools_is_wrapped_the_same_way(self):
+        workspace = self.pick(self.folder_a)
+        sent = self.code_ask(code_file=self.FILE, workspace_id=workspace, use_tools=True)
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertIn("tools", self.payloads[0])
+        self.assertEqual(self.sent_file(self.payloads[0])["untrusted_code_file"], self.FILE)
+        self.assertIn("untrusted_code_file", self.payloads[0]["messages"][0]["content"])
+
+    def test_a_full_size_file_fits_the_request_limit(self):
+        text = ("x = 1\n" * (32 * 1024 // 6))[:32 * 1024]
+        sent = self.code_ask(code_file={"name": "big.py", "text": text})
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(self.sent_file(self.payloads[0])["untrusted_code_file"]["text"], text)
+
+    def test_one_attachment_per_question(self):
+        workspace = self.pick(self.folder_a)
+        sent = self.code_ask(code_file=self.FILE, workspace_id=workspace,
+                             ask_file={"workspace_id": workspace, "path": "alpha.py", "start": 1, "end": 1})
+        self.assertEqual((sent["status"], sent["value"]["error"]), (400, "Attach one file per question."))
+        self.assertEqual(self.payloads, [])
+
+    def test_bad_files_get_chats_messages_before_anything_is_generated(self):
+        for code_file, error in (
+            ({"name": "notes.exe", "text": "x"}, "Choose a supported source file with a valid filename."),
+            ({"name": "../a.py", "text": "x"}, "Choose a supported source file with a valid filename."),
+            ({"name": "a.py", "text": "x" * (32 * 1024 + 1)}, "The source file is over 32 KiB. Attach a smaller excerpt."),
+            ({"name": "a.py", "text": "ok\x00"}, "The source file must contain UTF-8 text."),
+            ("grades.py", "Choose a supported source file with a valid filename."),
+        ):
+            with self.subTest(error=error, name=str(code_file)[:30]):
+                sent = self.code_ask(code_file=code_file)
+                self.assertEqual((sent["status"], sent["value"]["error"]), (400, error))
+                self.assertEqual(self.payloads, [])
+
+    def test_a_follow_up_says_the_file_is_gone_and_never_replays_its_text(self):
+        first = self.code_ask(code_file=self.FILE)
+        identifier = first["value"]["conversation_id"]
+        sent = self.code_ask("And with an empty list?", conversation_id=identifier)
+        self.assertEqual(sent["status"], 200, sent)
+        history = self.payloads[0]["messages"][1:-1]
+        self.assertEqual([message["role"] for message in history], ["user", "assistant"])
+        self.assertIn("Why does this crash?", history[0]["content"])
+        self.assertIn("grades.py", history[0]["content"])
+        self.assertIn("isn't available now", history[0]["content"])
+        self.assertEqual(history[1]["content"], "A made-up answer.")
+        self.assertNotIn("sum(scores)", json.dumps(self.payloads[0]))
+
+
 class ActivityDetails(RouteCase):
     """file_activity says what each workspace request did, refusals included, and tool_usage gives
     the real totals behind the limits (C7c). File contents never appear in either."""

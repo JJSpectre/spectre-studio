@@ -608,12 +608,17 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <form class="composer" id="codeForm">
       <div class="fit-warn" id="codeFitWarn" role="alert" hidden></div>
       <div class="attachments" id="codeAttachments" aria-live="polite" hidden></div>
+      <button type="button" class="clip" id="codeClip" title="Attach a code file" aria-label="Attach a code file">
+        <svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg>
+      </button>
+      <input type="file" id="codeUpload" hidden>
       <textarea id="codeQuestion" rows="1" maxlength="4000" aria-label="Your coding question"
                 placeholder="Ask a coding question…"></textarea>
       <button type="submit" class="send primary" aria-label="Ask" title="Ask" disabled>
         <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
       </button>
     </form>
+    <p class="foot error" id="codeAttachNote" role="status" hidden></p>
   </div>
 </section>
 <section class="main away" id="librariesPage" aria-label="Knowledge Libraries">
@@ -815,6 +820,7 @@ function codeToolsEnabled(){
 function controls(){
   $('codeAskFile').disabled=busy||stopped;
   $('codeAskLines').disabled=busy||stopped;
+  $('codeClip').disabled=busy||stopped;
   const removeCodeAttachment=$('codeAttachments').querySelector('.remove');
   if(removeCodeAttachment) removeCodeAttachment.disabled=busy||stopped;
   $('codeWorkspacePick').disabled=busy||stopped;
@@ -2073,17 +2079,19 @@ codeForm.addEventListener('submit',async event=>{
   if(codeSend.disabled||!question) return;
   const attachment=codeWorkspaceAttachment;
   const useTools=codeToolsEnabled();
-  const workspace=useTools||attachment?codeWorkspace:null;
+  const workspace=useTools||attachment?.selection?codeWorkspace:null;
   busy=true;
   controls();
   const {turn,reply,label}=makeTurn(question,null,'Asking the Code assistant…');
+  if(attachment?.upload) showCodeFilename(turn,attachment.upload.name);
   $('codeThread').append(turn);
   turn.scrollIntoView({block:'nearest'});
   try{
     const data={question};
     if(workspace) data.workspace_id=workspace.workspace_id;
     if(useTools) data.use_tools=true;
-    if(attachment) data.ask_file=attachment.selection;
+    if(attachment?.upload) data.code_file=attachment.upload;
+    else if(attachment) data.ask_file=attachment.selection;
     if(notes){
       data.search_notes=true;
       data.library_id=notes.value;
@@ -2145,11 +2153,13 @@ function setCodeAttachment(attachment){
   container.replaceChildren();
   container.hidden=!attachment;
   if(!attachment) return;
-  const {path,start,end}=attachment.selection;
+  // attachment.upload is a file sent from this PC; attachment.selection is lines of a folder file.
+  const {path,start,end}=attachment.selection||{path:attachment.upload.name};
   const chip=make('div','chip'), label=make('span','label');
   const name=make('b','',path.split('/').at(-1));
   name.title=path;
-  const range=start===end?'Line '+start:'Lines '+start+'–'+end;
+  const range=attachment.upload?attachment.lines+(attachment.lines===1?' line':' lines')
+    :start===end?'Line '+start:'Lines '+start+'–'+end;
   const unknown=make('small','fit-unknown','Context size unknown. This may be too large.');
   unknown.hidden=true;
   label.append(name,make('small','',range+' · ≈'+attachment.tokens.toLocaleString()+' tokens'),unknown);
@@ -2185,9 +2195,9 @@ function showCodeFit(){
     delete warn.dataset.text;
     return;
   }
-  const {path,start,end}=attachment.selection, shown=attachment.shown;
+  const {path,start,end}=attachment.selection||{path:attachment.upload.name}, shown=attachment.shown;
   const model=codeModels.find(item=>item.id===selectedCodeModel)?.name||'the Code model';
-  const message=(start===end?'Line '+start+' is':'Lines '+start+'–'+end+' are')+' about '+
+  const message=(attachment.upload?'This file is':start===end?'Line '+start+' is':'Lines '+start+'–'+end+' are')+' about '+
     attachment.tokens.toLocaleString()+' tokens. With the question, instructions and room for the answer, '+
     'that’s more than '+model+'’s loaded context of '+codeContext.toLocaleString()+' tokens. Nothing has been sent.';
   const useShown=shown&&(shown.start!==start||shown.end!==end);
@@ -2434,26 +2444,58 @@ function showCodeFilename(turn,name,saved=false){
   chip.append(icon('code'),name+(saved?' · Reattach to use again':''));
   turn.querySelector('.bubble').prepend(chip);
 }
-async function attachCodeFile(file){
-  if(!file||busy||stopped||el.mode.value!=='code') return;
-  const choice=++codePickTurn;
+// One source file, read the way Chat and the Code page both accept it: {name,text}, or an Error
+// whose message says what's wrong. The server checks the same things again.
+async function readCodeFile(file){
   const extension=file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
   if(!$('codeFile').accept.split(',').includes(extension)||file.name.length>180||/[\\/:]/.test(file.name)){
-    notice('Choose a supported source file, such as .py, .js, or .java.',true);return;
+    throw new Error('Choose a supported source file, such as .py, .js, or .java.');
   }
-  if(file.size>CODE_UPLOAD_LIMIT){notice('The source file is over 32 KiB. Attach a smaller excerpt.',true);return}
+  if(file.size>CODE_UPLOAD_LIMIT) throw new Error('The source file is over 32 KiB. Attach a smaller excerpt.');
   let text;
   try{
     text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
-    if(!text.trim()||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new Error('Not source text');
-  }catch(_){
-    if(choice===codePickTurn) notice('The source file must contain UTF-8 text.',true);
+  }catch(_){text=''}
+  if(!text.trim()||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new Error('The source file must contain UTF-8 text.');
+  return {name:file.name,text};
+}
+async function attachCodeFile(file){
+  if(!file||busy||stopped||el.mode.value!=='code') return;
+  const choice=++codePickTurn;
+  let picked;
+  try{picked=await readCodeFile(file)}
+  catch(error){
+    if(choice===codePickTurn) notice(error.message,true);
     return;
   }
   if(choice!==codePickTurn||busy||stopped||el.mode.value!=='code') return;
-  codeAttachment={name:file.name,text};
+  codeAttachment=picked;
   showAttachment();notice(hint);controls();el.question.focus();
 }
+// The Code page's paperclip: one source file for the next question, with or without a folder.
+$('codeUpload').accept=$('codeFile').accept;
+$('codeClip').onclick=()=>{if(!busy&&!stopped) $('codeUpload').click()};
+let codeUploadTurn=0;
+$('codeUpload').onchange=async event=>{
+  const file=event.target.files[0], note=$('codeAttachNote');
+  event.target.value='';
+  if(!file||busy||stopped) return;
+  const choice=++codeUploadTurn;
+  try{
+    const picked=await readCodeFile(file);
+    if(choice!==codeUploadTurn||busy||stopped) return;
+    note.hidden=true;
+    note.textContent='';
+    setCodeAttachment({upload:picked,tokens:Math.ceil(picked.text.length/3),
+      lines:picked.text.replace(/\n$/,'').split('\n').length});
+    controls();
+    codeQuestion.focus();
+  }catch(error){
+    if(choice!==codeUploadTurn) return;
+    note.textContent=error.message;
+    note.hidden=false;
+  }
+};
 async function attachImage(file,name=file.name){
   if(el.mode.value==='agent') return;
   if(!file||!file.type.startsWith('image/')){notice('Only images can be attached. Try a PNG or JPEG.',true);return}
