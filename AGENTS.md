@@ -5,8 +5,9 @@ Read docs/private/HANDOFF.md and docs/private/DESIGN_SPEC.md before doing anythi
 
 ## Working rules
 1. **Plan first.** Explore the code, write a plan, and get the user's approval before editing anything.
-2. **Mockup first for any UI change.** Make a static HTML mockup from the app's own CSS, with example data and a
-   "MOCKUP" tag. The user reviews it before any code is planned.
+2. **Mockup first for new screens and big layout changes.** Make a static HTML mockup from the app's own CSS, with
+   example data and a "MOCKUP" tag. The user reviews it before any code is planned. Small UI changes need no mockup:
+   show screenshots of the built result instead. (Changed by the user on 2026-12-12.)
 3. **One edit at a time.** Each change is a small diff with a plain explanation, approved before it's applied.
    Don't edit project files with scripts or bulk replacements.
 4. **Small, low-risk changes go straight to the branch; risky ones are tested on copies first.**
