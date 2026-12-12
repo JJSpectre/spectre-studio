@@ -19,7 +19,9 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 - **Formatted math.** LaTeX formulas in answers are drawn with [KaTeX](https://katex.org) 0.19.1 (MIT license), which is included in `vendor/katex`, so nothing loads from the internet.
 - **Bundled icons.** The interface uses [Lucide](https://lucide.dev) 1.79.0 icons (ISC license, see `vendor/lucide`), built into the page.
 - **Dashboard.** The app opens on a dashboard where you pick a library and go straight to asking or solving. It shows whether LM Studio, the notes index and OCR are ready, when the index was last checked, and how much memory each GPU is using.
-- **Model picker with live status.** Choose which local model writes the answers. Qwen 27B (`qwen/qwen3.8-27b`) is the default. The sidebar shows whether the model is loaded, loading or not loaded, as LM Studio reports it, including when you load or unload it there.
+- **Engine page.** Every chat model installed in LM Studio is found automatically, with its size, build and what it reports it can do (vision, tool use). Pick a default model for Chat, Image questions and the Code assistant; picking never loads anything. Load and Eject always ask first and say what will be unloaded. Mark a model **Keep loaded** (for example your editor's autocomplete model) and loading another model never unloads it. Features check capabilities, never model names.
+- **Model controls that ask first.** Chat's **Model** field picks a model for this session, and **Make default** saves it as Chat's default. The Load dialog lists every other loaded model with a checkbox, so you choose exactly what gets unloaded. If Chat's model was unloaded, your question is kept and **Load…** sends it once the model is ready. The sidebar shows which model Chat and Code use and whether each is loaded, as LM Studio reports it, including changes you make there.
+- **Code page.** A coding assistant for any programming work. Without a folder it's a coding chat with code attachments, highlighting and Copy. Choose a folder and, with a model that reports tool use, it reads files with path and line references. The permission level is visible: **Read-only**, **Ask before editing** (a diff you Apply, with a backup and Undo) or **Ask before running** (one program at a time, never a shell, only when you click Run once).
 - **Indexing progress.** While the index updates, one percentage covers both reading pages and embedding passages. You also see which file and page it's on, or how many passages are done.
 - **100% offline.** No API keys, no accounts, no cloud services.
 
@@ -54,7 +56,7 @@ With Qwen split across both GPUs, generation ran at about 42 tokens/s (about 35 
 
 ## Setup
 
-**You'll need:** Windows, Python 3.12, an NVIDIA GPU (recommended for speed), [LM Studio](https://lmstudio.ai/) with at least one chat model downloaded (the default is Qwen 27B, `qwen/qwen3.8-27b`), and optionally [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) for reading text in PDF images.
+**You'll need:** Windows, Python 3.12, an NVIDIA GPU (recommended for speed), [LM Studio](https://lmstudio.ai/) with at least one chat model downloaded (any model works; one that reports tool use is needed for Solve's calculator checks and for Code page folders), and optionally [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) for reading text in PDF images.
 
 1. Clone the repo and open a terminal in its folder:
    ```
@@ -79,7 +81,8 @@ With Qwen split across both GPUs, generation ran at about 42 tokens/s (about 35 
    ```
 4. In LM Studio, load a chat model and turn on the **Local Server** (port 1234).
 5. Double-click **Setup Spectre Studio.cmd** once. It builds **SpectreStudio.exe** (a small launcher with the app's icon) and creates **Spectre Studio** shortcuts on your desktop and in the Start Menu. To pin the app, right-click its taskbar button while it's open and choose **Pin to taskbar**. If you move the rag-study folder, run Setup again.
-6. Open Spectre Studio from the shortcut, go to the **Knowledge Libraries** page and click **Update index** to build the search database.
+6. Open Spectre Studio from the shortcut, go to the **Knowledge Libraries** page and click **Update index** to build the search database. If some PDF images were skipped, **Documents** offers **Retry skipped pages**, which renders those pages and reads them with OCR. Update index doesn't do this by itself, so it stays fast.
+7. Optionally open **Engine** to choose a default model for each feature. With one model loaded, Spectre Studio uses it.
 
 ## Libraries
 

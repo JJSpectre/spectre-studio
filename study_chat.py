@@ -211,6 +211,14 @@ class AppError(Exception):
     pass
 
 
+class ModelNotLoaded(AppError):
+    """The model an answer needs isn't loaded. The page keeps the question and offers to load it."""
+
+    def __init__(self, message, model_id):
+        super().__init__(message)
+        self.model = model_id
+
+
 def index_collection():
     global CLIENT, COLLECTION
     if not (DB / "chroma.sqlite3").is_file():
@@ -636,16 +644,6 @@ def course_info():
             "starters": starters, "starter_problems": problems}
 
 
-def lm_json(path, data=None, timeout=5):
-    request = Request(
-        BACKEND.base_url + path,
-        data=json.dumps(data).encode("utf-8") if data is not None else None,
-        headers={"Content-Type": "application/json"},
-    )
-    with urlopen(request, timeout=timeout) as response:
-        return json.load(response)
-
-
 def lm_online():
     return BACKEND.available()
 
@@ -872,7 +870,7 @@ def role_model_key(role, choice, installed, roles):
     saved_code = role == "code" and roles["code"]["source"] == "saved"
     if not saved_code and choice is not None and choice not in installed:
         raise AppError(f"The model picked for this session isn't installed in {BACKEND.name} any more. "
-                       "Pick another in the sidebar.")
+                       "Pick another in Chat's Model field.")
     key = (roles["code"]["model"] if saved_code else choice if choice is not None
            else roles["chat" if role == "code" else role]["model"])
     return key, saved_code
@@ -917,7 +915,8 @@ def answer_model(role, choice=None, need_vision=False):
         if saved_code and used == "code":
             raise AppError(f"Code assistant uses {name}, which isn't loaded. "
                            "Pick it on the Code page to load it, or choose another Code assistant on the Engine page.")
-        raise AppError(f"{name} isn't loaded. Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
+        raise ModelNotLoaded(f"{name} isn't loaded. Your question is kept. Load it to ask, or pick a loaded model.",
+                             model["id"])
     try:
         loaded_instances = getattr(BACKEND, "loaded_instances", None)
         if loaded_instances is None:
@@ -942,13 +941,21 @@ def chat_models():
     try:
         models = engine_models()[0]
     except AppError:
-        return {"online": False, "backend": BACKEND.name, "model": None, "loaded": None, "models": []}
+        return {"online": False, "backend": BACKEND.name, "model": None, "loaded": None, "models": [],
+                "default": None, "session": False, "code": {"model": None, "saved": False}}
     installed = {model["id"]: model for model in models}
-    selected = CHAT_CHOICE if CHAT_CHOICE in installed else \
-        resolve_roles(load_engine_settings()["roles"], models)["chat"]["model"]
+    roles = resolve_roles(load_engine_settings()["roles"], models)
+    selected = CHAT_CHOICE if CHAT_CHOICE in installed else roles["chat"]["model"]
+    session = selected != roles["chat"]["model"]   # picked for this session, and not the default
+    # E5: Chat's Model field and the sidebar's per-feature card. Code without a default of its own
+    # uses Chat's model, the same way answers pick it.
+    code_saved = roles["code"]["source"] == "saved"
     return {"online": True, "backend": BACKEND.name, "model": selected,
             "loaded": installed[selected]["state"] == "loaded" if selected else None,
-            "models": [{key: model[key] for key in ("id", "name", "vision", "tools")} for model in models]}
+            "default": roles["chat"]["model"], "session": session,
+            "code": {"model": roles["code"]["model"] if code_saved else selected, "saved": code_saved},
+            "models": [{key: model[key] for key in ("id", "name", "vision", "tools", "size", "params", "state",
+                                                    "keep_loaded")} for model in models]}
 
 
 def tool_alternatives(current_id):
@@ -1001,11 +1008,22 @@ def confirmed_load(data, kept):
     model_id, unload = checked_model_id(data.get("model")), data.get("unload")
     if not isinstance(unload, list) or len(unload) > 50 or not all(isinstance(item, str) for item in unload):
         raise AppError("Choose which models to unload first.")
+    # E5: the Load dialog's checkboxes. shown is every loaded model the dialog listed; unload is the
+    # checked ones, any of them. Without shown, unload must be exactly the suggested (checked) list.
+    shown = data.get("shown")
+    if shown is not None and (not isinstance(shown, list) or len(shown) > 50 or
+                              not all(isinstance(item, str) for item in shown) or not set(unload) <= set(shown)):
+        raise AppError("Choose which models to unload first.")
     plan = load_plan(model_id)
     name = plan["model"]["name"]
     if plan["model"]["state"] != "loaded":
         planned = [item["id"] for item in plan["unload"] if item["checked"]]
-        if data.get("allow_load") is False or set(planned) != set(unload):
+        if shown is not None:
+            out_of_date = set(shown) != {item["id"] for item in plan["unload"]}
+            planned = [item["id"] for item in plan["unload"] if item["id"] in unload]
+        else:
+            out_of_date = set(planned) != set(unload)
+        if data.get("allow_load") is False or out_of_date:
             return model_id, name, plan
         try:
             load_model({"model": model_id, "unload": planned})
@@ -1072,24 +1090,6 @@ def choose_code_model(data):
         return {"confirm": changed}
     set_engine_role({"role": "code", "model": model_id})
     return {**code_model(), "name": name}
-
-
-def model_state(model):
-    """What LM Studio says about one model right now. This only reads, and changes no selection.
-
-    /api/v1/models already lists a model as loaded while it's loading. This older list doesn't.
-    online is None if LM Studio was too slow or its answer can't be used.
-    """
-    try:
-        rows = lm_json("/api/v0/models", timeout=3)["data"]
-        states = {row["id"]: row["state"] for row in rows}
-        state = {"loaded": "loaded", "loading": "loading", "not-loaded": "idle"}.get(states.get(model), "")
-    except OSError as error:
-        reason = error.reason if isinstance(error, URLError) else error
-        return {"online": False if isinstance(reason, ConnectionRefusedError) else None, "state": ""}
-    except (ValueError, KeyError, TypeError):
-        return {"online": None, "state": ""}
-    return {"online": True, "state": state}
 
 
 def embedding_model():
@@ -3565,6 +3565,11 @@ def open_original(data):
     return {"message": f"Opened {target.name}."}
 
 
+def view_expired(view, now):
+    """A cited page view ends when its window closes; one with no open window ends after PDF_VIEW_TTL."""
+    return not view.get("open") and view["expires"] <= now
+
+
 def open_cited_page(data):
     """Open a citation from a server-saved answer, never a client-provided path."""
     if OPEN_PDF_WINDOW is None:
@@ -3586,13 +3591,15 @@ def open_cited_page(data):
     identifier = secrets.token_urlsafe(24)
     with PDF_VIEWS_LOCK:
         now = time.monotonic()
-        for expired in [key for key, view in PDF_VIEWS.items() if view["expires"] <= now]:
+        for expired in [key for key, view in PDF_VIEWS.items() if view_expired(view, now)]:
             PDF_VIEWS.pop(expired)
         if len(PDF_VIEWS) >= 32:
             raise AppError("Close a cited page window before opening another.")
+        # The window calls release() when it closes; until then its page keeps working (zoom,
+        # reload), however long it stays open. At most 32 are open at once.
         PDF_VIEWS[identifier] = {
             "path": relative, "name": target.name, "start": start, "end": end,
-            "printed": printed, "citation": number, "expires": now + PDF_VIEW_TTL,
+            "printed": printed, "citation": number, "expires": now + PDF_VIEW_TTL, "open": True,
             "fingerprint": (stat.st_size, stat.st_mtime_ns),
         }
 
@@ -3654,7 +3661,7 @@ class Handler(BaseHTTPRequestHandler):
     def serve_cited_pdf(self, kind, identifier):
         with PDF_VIEWS_LOCK:
             view = PDF_VIEWS.get(identifier)
-            if view is not None and view["expires"] <= time.monotonic():
+            if view is not None and view_expired(view, time.monotonic()):
                 PDF_VIEWS.pop(identifier)
                 view = None
         if view is None:
@@ -3777,12 +3784,6 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except OSError:
                 traceback.print_exc()
                 return self.reply(500, {"error": "Spectre Studio couldn't save the Engine settings."})
-        if self.path == "/api/model-state":
-            # Doesn't take WORK, so the model card stays right during answers and indexing.
-            model = data.get("model")
-            if not isinstance(model, str) or len(model) > 300:
-                return self.reply(400, {"error": "Choose a model."})
-            return self.reply(200, model_state(model))
         if self.path == "/api/ocr":
             # Doesn't take WORK either. It only looks for Tesseract and its English data.
             from ingest import ocr_state
@@ -3911,6 +3912,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             else:
                 return self.reply(404, {"error": "Not found."})
             return self.reply(200, result)
+        except ModelNotLoaded as error:
+            return self.reply(400, {"error": str(error), "load": error.model})
         except (AppError, SystemExit) as error:
             return self.reply(400, {"error": str(error)})
         except Exception:

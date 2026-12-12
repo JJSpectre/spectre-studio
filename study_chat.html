@@ -37,7 +37,14 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .model-card{margin-top:auto}.model-card select{min-width:0;max-width:none;padding:6px 28px 6px 10px;font-size:14px}.model-card strong{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
 .model-state{display:flex;align-items:center;gap:9px;color:var(--ink);white-space:nowrap}.model-state .dot{margin:0 3px 0 4px}
 .caps{display:flex;flex-wrap:wrap;gap:5px}.cap{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;white-space:nowrap}.cap .icon{width:13px;height:13px}.cap.yes{border-color:#2f7a45}.cap.yes .icon{color:var(--good)}.cap.no{color:var(--quiet)}.cap.unknown{border-style:dashed;border-color:var(--control);color:var(--quiet)}
-@media(max-width:720px){.model-card .caps{display:none}}
+/* E5: the per-feature card. Chat's Model field is in Chat's top bar. */
+.role-line{display:flex;align-items:center;gap:8px}.role-line>span:first-child{width:38px;flex:none;color:var(--quiet)}.role-line strong{flex:1;min-width:0;font-size:13px}
+.role-note{display:block;color:var(--quiet);font-size:11.5px;font-weight:400}.role-wait{margin:0}#roleLines{display:grid;gap:6px}
+.link-button{justify-self:center;padding:0;border:0;background:none;color:var(--accent);font-size:13px;text-decoration:underline;cursor:pointer}
+.bar .make-default{flex:none;padding:7px 12px;white-space:nowrap}
+dialog .unload-list.checks{padding-left:0;list-style:none}.unload-list label{display:flex;gap:8px;align-items:flex-start}.unload-list input{flex:none;width:16px;height:16px;margin-top:3px;accent-color:var(--accent)}
+@media(max-width:720px){.shell[data-page=chatPage] .bar{flex-wrap:wrap}.shell[data-page=chatPage] .bar .field{flex:1 1 calc(50% - 10px);max-width:none}
+  .model-card>.line,.link-button{display:none}.role-line strong{font-size:12px}#roleLines{display:flex;gap:4px 14px;flex-wrap:wrap}.role-note{display:inline;margin-left:5px}}
 .line{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}.line .icon{width:16px;height:16px;stroke-width:2.5}.line.ok{color:var(--ink)}.line.ok .icon{color:var(--good)}
 .line .dot{margin:0 3px 0 4px}.line.head.ok{color:var(--good);font-weight:600}
 .side{scrollbar-width:thin}
@@ -482,12 +489,10 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
     <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
   </nav>
-  <section class="model-card" aria-label="Model">
-    <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
-    <div class="pick-box" id="modelPick"><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
-    <strong id="modelName" hidden></strong>
-    <div class="caps" id="modelCaps" hidden></div>
-    <div class="model-state" id="modelState" hidden><span class="dot"></span><span id="modelStateText"></span></div>
+  <section class="model-card" id="modelCard" aria-label="Models">
+    <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><span>Models</span></div>
+    <div id="roleLines"><p class="role-wait">Checking models…</p></div>
+    <button type="button" class="link-button" id="toEngine">Change in Engine</button>
   </section>
   <details class="hardware" id="hardware" open>
     <summary>GPU memory<svg class="icon turns" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
@@ -507,6 +512,8 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
    <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <div class="field wide" id="modelField"><label for="model">Model</label><div class="pick-box" id="modelPick"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <button type="button" class="button make-default" id="makeDefault" hidden>Make default</button>
 </header>
 <main class="pages">
 <section class="main" id="dashboardPage" aria-label="Dashboard">
@@ -879,7 +886,7 @@ const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screen
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
   const out=await r.json();
-  if(!r.ok){const error=new Error(out.error||'Request failed.');error.status=r.status;throw error}
+  if(!r.ok){const error=new Error(out.error||'Request failed.');error.status=r.status;error.load=out.load;throw error}
   return out;
 }
 function notice(text,error=false){
@@ -898,15 +905,28 @@ function online(on){
   statusLine($('lmLine'),on,on?name+' connected':name+' · connects when you ask');
   statusLine($('homeLm'),on,on?'Connected':'Connects when you ask');
 }
-// The selected model's state as last confirmed by the model backend. Unknown hides the line.
-// stateTurn counts the changes, so an answer to an older question can't replace a newer state.
-let stateTurn=0;
-function showModelState(state){
-  const text={loaded:'Model loaded',loading:'Loading model…',idle:'Model not loaded'}[state]||'';
-  stateTurn++;
-  $('modelState').hidden=!text;
-  $('modelStateText').textContent=text;
-  $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
+// E5: the sidebar's per-feature card, from the last /api/chat-models answer (chatInfo): which model
+// Chat and Code use now and whether each is loaded, as the model backend reports it.
+let chatInfo=null;
+function showModelCard(){
+  const lines=$('roleLines');
+  if(!chatInfo) return;
+  if(!chatInfo.online) return lines.replaceChildren(make('p','role-wait',(backendName||'The model server')+' isn’t answering'));
+  const byId=new Map(chatInfo.models.map(model=>[model.id,model]));
+  lines.replaceChildren(...[['Chat',chatInfo.model,chatInfo.session],['Code',chatInfo.code.model,false]].map(([role,id,session])=>{
+    const model=byId.get(id), line=make('div','role-line'), name=make('strong','',model?model.name:'Not chosen');
+    if(session) name.append(make('small','role-note','This session'));
+    const state=model?.state, dot=make('span','dot'+(state==='loaded'?' on':state==='loading'?' load':''));
+    dot.title=!model?'Choose one on the Engine page':state==='loaded'?'Loaded':state==='loading'?'Loading':state==='not-loaded'?'Not loaded':'State unknown';
+    line.append(make('span','',role),name,dot);
+    return line;
+  }));
+}
+function showChatInfo(out){
+  chatInfo=out;
+  backendName=out.backend||backendName;
+  if(!busy) showModels(out.models,out.model);
+  showModelCard();
 }
 function codeToolsEnabled(){
   return Boolean(codeWorkspace)&&
@@ -985,10 +1005,13 @@ function showModels(models,active){
   modelOptions=models;
   activeModel=active;
   el.model.replaceChildren();
+  // E5 labels: size, Chat default, not loaded, kept loaded for another app. Never names.
   for(const model of models){
     const option=document.createElement('option');
     option.value=model.id;
-    option.textContent=capText(model);
+    option.textContent=[model.name,model.params,model.id===chatInfo?.default?'Chat default':'',
+      model.state==='not-loaded'?'not loaded':'',model.keep_loaded?'kept loaded for another app':''].filter(Boolean).join(' · ');
+    option.title=capText(model);
     el.model.append(option);
   }
   if(!models.some(model=>model.id===active)){
@@ -998,14 +1021,8 @@ function showModels(models,active){
     el.model.append(option);
     el.model.value='';
   }else el.model.value=active;
-  // With only one model there's nothing to pick, so show its name.
-  const only=models.length===1&&models[0].id===active;
-  $('modelPick').hidden=only;
-  $('modelName').hidden=!only;
-  $('modelName').textContent=only?models[0].name:'';
-  const chosen=models.find(model=>model.id===active);
-  $('modelCaps').replaceChildren(...(chosen?capChips(chosen):[]));
-  $('modelCaps').hidden=!chosen;
+  // Make default: the model in use was picked for this session and isn't Chat's default.
+  $('makeDefault').hidden=!(chatInfo?.session&&active&&chatInfo.model===active);
   controls();
 }
 // The scope's ID, "library:" or "course:" and a name, is all the server gets. It builds the search.
@@ -2143,7 +2160,6 @@ async function ask(question,mode,files=[],image=null,options={}){
     showAnswer(reply,result.answer,citations);
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
-    if(result.model) showModelState('loaded');
     online(true);
     notice(hint);
     if(result.chat?.id){
@@ -2152,11 +2168,17 @@ async function ask(question,mode,files=[],image=null,options={}){
     }else if(result.chat?.error) notice(result.chat.error,true);
   }catch(error){
     clearInterval(poll);
-    showModelState('');
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
     putBack(image);
-    notice('You can retry the same question.',true);
+    if(error.load){
+      // E5: Chat's model isn't loaded. The question stays in the box; Load… asks first, then sends it.
+      const offer=make('button','button primary load-offer','Load…');
+      offer.type='button';
+      offer.onclick=()=>{if(!busy&&!stopped) chooseModel(error.load,()=>el.form.requestSubmit())};
+      reply.append(' ',offer);
+      notice(hint);
+    }else notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
 codeQuestion.addEventListener('input',controls);
@@ -2882,7 +2904,7 @@ let modelsAsking=false;
 async function refreshModels(){
   if(modelsAsking) return;
   modelsAsking=true;
-  try{const out=await api('chat-models');backendName=out.backend||backendName;if(!busy) showModels(out.models,out.model)}
+  try{showChatInfo(await api('chat-models'))}
   catch(_){ /* The next poll tries again. */ }
   finally{modelsAsking=false}
 }
@@ -2901,6 +2923,20 @@ async function chooseModel(wanted,then=null){
   if(plan.model.state==='loaded') return switchModel(plan,[]);
   openLoad(plan,false);
 }
+// Make default saves the session pick as Chat's default (the Engine page's Chat role). The server
+// then ends the session pick, so the field shows it as the default.
+$('makeDefault').onclick=async()=>{
+  const model=chatInfo?.model;
+  if(!model||busy||stopped) return;
+  $('makeDefault').disabled=true;
+  try{
+    await api('engine-role',{role:'chat',model});
+    notice((modelOptions.find(item=>item.id===model)?.name||'This model')+' is now Chat’s default.');
+  }catch(error){notice(error.message,true)}
+  finally{$('makeDefault').disabled=false}
+  await refreshModels();
+};
+$('toEngine').onclick=()=>$('navEngine').click();
 el.model.addEventListener('change',()=>{
   const wanted=el.model.value;
   if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
@@ -2953,7 +2989,7 @@ async function switchCodeModel(plan,unload,allowLoad=true){
   let out;
   try{
     out=await apiWhenFree('code-model-pick',{
-      model:plan.model.id,unload,allow_load:allowLoad
+      model:plan.model.id,unload,shown:plan.shown||plan.unload.map(item=>item.id),allow_load:allowLoad
     });
   }catch(error){codeModelNote(error.message,true)}
   finally{busy=false;controls()}
@@ -2970,19 +3006,28 @@ function openLoad(plan,changed,confirm=switchModel){
   loadRequest={plan,confirm};
   showModels(modelOptions,activeModel);   // the picker stays on the model in use until Load
   const name=plan.model.name, size=modelSize(plan.model.size);
-  const unload=plan.unload.filter(item=>item.checked), kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
+  // E5: every other loaded model gets a checkbox, checked to unload except Keep loaded ones.
+  // Only the checked ones are unloaded.
+  const kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
   $('loadTitle').textContent='Load '+name+'?';
   $('loadChanged').hidden=!changed;
   $('loadText').textContent=name+(size?' ('+size+')':'')+' will be loaded in '+(backendName||'the model backend')+'. '+
-    (unload.length?'First, this unloads:':'Nothing else needs to be unloaded.');
-  $('loadList').replaceChildren(...unload.map(item=>{
-    const row=make('li','',item.name), facts=[modelSize(item.size),item.roles.length?'used for '+item.roles.join(', '):''].filter(Boolean);
-    if(facts.length) row.append(make('span','',' · '+facts.join(' · ')));
+    (plan.unload.length?'To keep one large model at a time, first unload the checked models:':'Nothing else needs to be unloaded.');
+  $('loadList').classList.add('checks');
+  $('loadList').replaceChildren(...plan.unload.map(item=>{
+    const row=make('li'), label=make('label'), box=document.createElement('input'), words=make('span','',item.name);
+    box.type='checkbox';
+    box.value=item.id;
+    box.checked=item.checked;
+    const facts=[modelSize(item.size),item.roles.length?'used for '+item.roles.join(', '):'',item.checked?'':'Keep loaded, for another app'].filter(Boolean);
+    if(facts.length) words.append(make('span','',' · '+facts.join(' · ')));
+    label.append(box,words);
+    row.append(label);
     return row;
   }));
-  $('loadList').hidden=!unload.length;
+  $('loadList').hidden=!plan.unload.length;
   const listed=kept.length>1?kept.slice(0,-1).join(', ')+' and '+kept.at(-1):kept[0];
-  $('loadKept').textContent=!kept.length?'':listed+(kept.length>1?' stay loaded, because they’re':' stays loaded, because it’s')+' set to Keep loaded.';
+  $('loadKept').textContent=!kept.length?'':listed+(kept.length>1?' stay loaded unless you check them, because they’re':' stays loaded unless you check it, because it’s')+' set to Keep loaded.';
   $('loadError').textContent='';
   if(!$('loadDialog').open) $('loadDialog').showModal();
   $('loadDialog').querySelector('.cancel').focus();
@@ -2990,9 +3035,11 @@ function openLoad(plan,changed,confirm=switchModel){
 $('loadForm').onsubmit=e=>{
   e.preventDefault();
   const {plan,confirm}=loadRequest;
+  const unload=[...$('loadList').querySelectorAll('input:checked')].map(box=>box.value);
+  plan.shown=plan.unload.map(item=>item.id);   // the server asks again if this list is out of date
   loadConfirmed=true;
   $('loadDialog').close();
-  confirm(plan,plan.unload.filter(item=>item.checked).map(item=>item.id));
+  confirm(plan,unload);
 };
 // Cancel, Esc and Load all put the picker back on the model in use. A confirmed load then updates it.
 $('loadDialog').addEventListener('close',()=>{
@@ -3002,16 +3049,16 @@ $('loadDialog').addEventListener('close',()=>{
 });
 async function switchModel(plan,unload){
   const name=plan.model.name, names=plan.unload.filter(item=>unload.includes(item.id)).map(item=>item.name);
-  busy=true;controls();showModelState('');pollModel();
+  busy=true;controls();
   notice(plan.model.state==='loaded'?'Switching to '+name+'…':
     'Loading '+name+'…'+(names.length?' Unloading '+names.join(', ')+' first.':''));
   let next=null;
   try{
-    const out=await apiWhenFree('model',{model:plan.model.id,unload});
+    const out=await apiWhenFree('model',{model:plan.model.id,unload,shown:plan.shown||plan.unload.map(item=>item.id)});
     if(out.confirm){notice(hint);openLoad(out.confirm,true);return}   // a pending retry waits for this confirmation
-    backendName=out.backend||backendName;
-    showModels(out.models,out.model);
-    online(true);showModelState('loaded');notice(out.name+' is ready.');
+    busy=false;
+    showChatInfo(out);
+    online(true);notice(out.name+' is ready.');
     next=afterSwitch;
   }catch(error){
     notice(error.message,true);
@@ -3082,17 +3129,16 @@ async function pollModel(){
   clearTimeout(modelTimer);
   if(modelAsking||!modelWanted()) return;
   modelAsking=true;
-  const turn=stateTurn, model=el.model.value;
-  let out={online:null,state:''};
-  try{out=await api('model-state',{model},AbortSignal.timeout(5000))}catch(_){}
+  // E5: the same list as Chat's Model field, read through the model backend. It also keeps the
+  // sidebar card right for changes made outside the app. The selection never changes by itself.
+  let out=null;
+  try{out=await api('chat-models',{},AbortSignal.timeout(5000))}catch(_){}
   modelAsking=false;
-  const late=turn!==stateTurn||model!==el.model.value;
-  if(!late&&!stopped){
-    if(out.online!==null) online(out.online);
-    if(out.online&&!modelOptions.length) refreshModels();
-    showModelState(out.state);
+  if(out&&!stopped){
+    online(out.online);
+    showChatInfo(out);
   }
-  if(modelWanted()) modelTimer=setTimeout(pollModel,late?0:5000);
+  if(modelWanted()) modelTimer=setTimeout(pollModel,5000);
 }
 document.addEventListener('visibilitychange',pollModel);
 window.addEventListener('focus',pollModel);
@@ -4015,11 +4061,11 @@ function searchInChat(file){
   showPage('chatPage');el.question.focus();
 }
 $('quit').onclick=async()=>{
-  try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');showModelState('');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
+  try{await api('quit');stopped=true;controls();statusLine($('lmLine'),false,'Spectre Studio closed');statusLine($('homeLm'),false,'App closed');for(const id of ['appLine','indexLine']) $(id).hidden=true;notice('You can close this tab. Open Spectre Studio again to continue.')}
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
-const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showModels(out.models,out.model);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
+const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>
 </body>

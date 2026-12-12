@@ -48,10 +48,6 @@ class ChatRequestsUseTheBackend(unittest.TestCase):
             study_chat.image_query("made-up", IMAGE)
         self.assertEqual(self.urls, [f"http://127.0.0.1:{PORT}/v1/chat/completions"])
 
-    def test_model_state_reads_the_backends_server(self):
-        study_chat.model_state("made-up")
-        self.assertEqual(self.urls, [f"http://127.0.0.1:{PORT}/api/v0/models"])
-
 
 class StartingTheServerUsesTheBackend(unittest.TestCase):
     def setUp(self):

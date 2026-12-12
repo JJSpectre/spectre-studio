@@ -393,7 +393,8 @@ def load_chunks(notes_dir=NOTES_DIR, *, progress=None, track=None, on_skip=None,
                 try:
                     pages, image_texts, skipped, recovery = read_pdf(
                         path, cache=cache, progress=progress, track=on_page, prepared=saved.pop(path, None),
-                        recover=retry_path is None or source == retry_path, force=source == retry_path)
+                        # Recovery runs only on Documents' Retry for this file, never on Update index.
+                        recover=source == retry_path, force=source == retry_path)
                 except UnreadablePDF as exc:
                     if on_skip is not None:
                         on_skip(source, 0, 0, str(exc))

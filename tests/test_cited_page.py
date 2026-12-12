@@ -80,5 +80,37 @@ class FreshAnswerCitations(unittest.TestCase):
         self.assertEqual(self.opened_view()["path"], "Made Up/b.pdf")
 
 
+class ViewerStaysOpen(FreshAnswerCitations):
+    """Pre-merge fix (batch C, 2026-12-04): a cited page window keeps working while it's open."""
+
+    def setUp(self):
+        super().setUp()
+        self.releases = []
+        patch = mock.patch.object(study_chat, "OPEN_PDF_WINDOW",
+                                  lambda url, release: (self.opened.append(url), self.releases.append(release)))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def serve(self, url):
+        handler = study_chat.Handler.__new__(study_chat.Handler)
+        sent = {}
+        handler.reply = lambda status, value, as_html=False: sent.update(status=status)
+        handler.send = lambda status, body, content_type, csp=None: sent.update(status=status)
+        kind, identifier = url.rsplit("/", 2)[-2:]
+        handler.serve_cited_pdf(kind.removeprefix("pdf-"), identifier)
+        return sent["status"]
+
+    def test_an_open_window_keeps_its_page_past_the_time_limit(self):
+        result = self.ask("Made Up/a.pdf (PDF page 3)")
+        study_chat.open_cited_page(self.page_request(result))
+        later = study_chat.time.monotonic() + study_chat.PDF_VIEW_TTL + 60
+        with mock.patch.object(study_chat.time, "monotonic", lambda: later):
+            self.assertEqual(self.serve(self.opened[0]), 200)
+            study_chat.open_cited_page(self.page_request(result))   # clearing old views keeps open ones
+            self.assertEqual(len(study_chat.PDF_VIEWS), 2)
+        self.releases[0]()   # the window closed
+        self.assertEqual(self.serve(self.opened[0]), 404)
+
+
 if __name__ == "__main__":
     unittest.main()

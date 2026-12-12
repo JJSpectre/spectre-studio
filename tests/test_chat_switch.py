@@ -128,6 +128,23 @@ class AnswersUseOneResolvedModel(AnswerCase):
         self.assertIn("Beta 3B isn't loaded", str(caught.exception))
         self.assertEqual((self.prepared, self.model.payloads, fake.changes()), ([], [], []))
 
+    def test_the_page_is_told_which_model_to_offer_to_load(self):
+        # E5: Chat keeps the question and offers Load... for the model named in the reply.
+        fake = self.fake(loaded=["maker/alpha-27b"], roles={"chat": "maker/beta-3b"})
+        with mock.patch.object(study_chat, "save_chat_turn", lambda *args, **kwargs: None):
+            sent = self.post("/api/ask", {"mode": "explain", "question": "What is it?"})
+        self.assertEqual(sent["status"], 400)
+        self.assertEqual(sent["value"]["load"], "maker/beta-3b")
+        self.assertIn("Beta 3B isn't loaded. Your question is kept.", sent["value"]["error"])
+        self.assertNotIn("sidebar", sent["value"]["error"])
+        self.assertEqual((self.model.payloads, fake.changes()), ([], []))
+
+    def test_other_stops_name_no_model_to_load(self):
+        self.fake(loaded=["maker/alpha-27b", "maker/beta-3b"])   # several loaded, no default
+        sent = self.post("/api/ask", {"mode": "explain", "question": "What is it?"})
+        self.assertEqual(sent["status"], 400)
+        self.assertNotIn("load", sent["value"])
+
     def test_image_phrase_and_answer_use_the_same_copy(self):
         self.fake(loaded=["maker/alpha-27b"])
         result = self.ask(question="", image=IMAGE)
@@ -207,6 +224,39 @@ class SidebarSwitch(SwitchCase):
         self.assertIn("confirm", sent["value"])
         self.assertEqual(fake.changes(), [])
 
+    # E5: the Load dialog has checkboxes. The page sends the models it showed ("shown") and the
+    # checked ones ("unload"). Any checked subset is allowed; a list that's out of date asks again.
+    def test_the_user_can_keep_a_checked_model_loaded(self):
+        fake = self.fake(loaded=["maker/alpha-27b", "maker/tiny-coder-1.5b"], keep=["maker/tiny-coder-1.5b"])
+        sent = self.post("/api/model", {"model": "maker/seeing-9b", "unload": [],
+                                        "shown": ["maker/alpha-27b", "maker/tiny-coder-1.5b"]})
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(fake.changes(), [("load", "maker/seeing-9b")])
+        self.assertEqual(study_chat.CHAT_CHOICE, "maker/seeing-9b")
+
+    def test_the_user_can_unload_a_keep_loaded_model(self):
+        fake = self.fake(loaded=["maker/alpha-27b", "maker/tiny-coder-1.5b"], keep=["maker/tiny-coder-1.5b"])
+        sent = self.post("/api/model", {"model": "maker/seeing-9b", "unload": ["maker/tiny-coder-1.5b"],
+                                        "shown": ["maker/tiny-coder-1.5b", "maker/alpha-27b"]})
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(fake.changes(), [("eject", "maker/tiny-coder-1.5b"), ("load", "maker/seeing-9b")])
+
+    def test_an_out_of_date_list_asks_again_with_checkboxes_too(self):
+        fake = self.fake(loaded=["maker/alpha-27b", "maker/beta-3b"])   # Beta loaded after the dialog opened
+        sent = self.post("/api/model", {"model": "maker/seeing-9b", "unload": [], "shown": ["maker/alpha-27b"]})
+        self.assertEqual([item["id"] for item in sent["value"]["confirm"]["unload"]], ["maker/alpha-27b", "maker/beta-3b"])
+        self.assertEqual((fake.changes(), study_chat.CHAT_CHOICE), ([], None))
+
+    def test_only_shown_models_can_be_unloaded(self):
+        fake = self.fake(loaded=["maker/alpha-27b"])
+        for body in ({"unload": ["maker/beta-3b"], "shown": ["maker/alpha-27b"]},
+                     {"unload": [], "shown": "maker/alpha-27b"}):
+            with self.subTest(body=body):
+                sent = self.post("/api/model", {"model": "maker/seeing-9b", **body})
+                self.assertEqual(sent["status"], 400)
+                self.assertEqual(sent["value"]["error"], "Choose which models to unload first.")
+        self.assertEqual(fake.changes(), [])
+
     def test_a_failed_load_after_an_eject_keeps_the_previous_choice(self):
         fake = self.fake(loaded=["maker/alpha-27b"])
         self.post("/api/model", {"model": "maker/alpha-27b", "unload": []})
@@ -247,6 +297,35 @@ class PickerList(SwitchCase):
                                        "maker/tiny-coder-1.5b"])   # no name filter
         self.assertEqual((by_id["maker/beta-3b"]["vision"], by_id["maker/beta-3b"]["tools"]), (False, False))
         self.assertEqual((by_id["maker/seeing-9b"]["vision"], by_id["maker/seeing-9b"]["tools"]), (True, None))
+
+    def test_the_list_has_what_the_model_field_and_sidebar_card_show(self):
+        # E5: Chat's Model field labels and the sidebar's per-feature card come from this one list.
+        self.fake(loaded=["maker/alpha-27b", "maker/beta-3b", "maker/tiny-coder-1.5b"], keep=["maker/tiny-coder-1.5b"],
+                  roles={"chat": "maker/alpha-27b", "code": "maker/seeing-9b"})
+        with mock.patch.object(study_chat, "CHAT_CHOICE", "maker/beta-3b"):
+            listed = self.post("/api/chat-models")["value"]
+        self.assertEqual((listed["model"], listed["default"], listed["session"]), ("maker/beta-3b", "maker/alpha-27b", True))
+        self.assertEqual(listed["code"], {"model": "maker/seeing-9b", "saved": True})
+        by_id = {item["id"]: item for item in listed["models"]}
+        self.assertEqual({key: by_id["maker/tiny-coder-1.5b"][key] for key in ("state", "keep_loaded", "size", "params")},
+                         {"state": "loaded", "keep_loaded": True, "size": 1_000_000_000, "params": None})
+        self.assertEqual(by_id["maker/seeing-9b"]["state"], "not-loaded")
+
+    def test_without_a_session_pick_or_code_default_code_follows_chat(self):
+        self.fake(loaded=["maker/alpha-27b"], roles={"chat": "maker/alpha-27b"})
+        listed = self.post("/api/chat-models")["value"]
+        self.assertEqual((listed["model"], listed["default"], listed["session"]), ("maker/alpha-27b", "maker/alpha-27b", False))
+        self.assertEqual(listed["code"], {"model": "maker/alpha-27b", "saved": False})
+        with mock.patch.object(study_chat, "CHAT_CHOICE", "maker/alpha-27b"):   # picking the default itself
+            listed = self.post("/api/chat-models")["value"]
+        self.assertEqual((listed["model"], listed["session"]), ("maker/alpha-27b", False))
+
+    def test_nothing_reads_lm_studio_directly_any_more(self):
+        # E5 closes the HANDOFF item: the sidebar's live state comes from the backend layer.
+        self.assertFalse(hasattr(study_chat, "model_state"))
+        self.assertFalse(hasattr(study_chat, "lm_json"))
+        self.fake(loaded=["maker/alpha-27b"])
+        self.assertEqual(self.post("/api/model-state", {"model": "maker/alpha-27b"})["status"], 404)
 
     def test_the_list_is_read_while_other_work_runs(self):
         self.fake(loaded=["maker/alpha-27b"])
