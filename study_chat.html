@@ -508,6 +508,32 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 #documentsPage .course-head .icon,
 #documentsPage .fname>.icon{color:var(--cyan)}
 
+/* Redesign D6: Saved chats. */
+#chatsPage,
+#chatsPage .bottom{background:var(--deck)}
+#chatsPage .chat-row{
+  border-color:var(--edge);
+  background:var(--instr);
+}
+#chatsPage .chat-row:hover,
+#chatsPage .chat-row:focus-within{border-color:var(--cyan)}
+#chatsPage #chatSearch,
+#chatsPage .mode-chip{
+  border-color:var(--edge);
+  background:var(--well);
+}
+#chatsPage .mode-chip,
+#chatsPage .chat-open .when{
+  color:var(--muted);
+  font-family:var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+#chatsPage .library-head .page>.icon,
+#chatsPage .chat-open>.icon{color:var(--cyan)}
+@media(max-width:720px){
+  #chatsPage .chat-list{grid-template-columns:minmax(0,1fr)}
+}
+
 /* Redesign D4: the Engine's role cards and model cards, and the Dashboard's strip, gauges and meters. */
 #dashboardPage,#enginePage,#dashboardPage .scroll,#enginePage .scroll{background:var(--deck)}
 #dashboardPage .scroll,#enginePage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
