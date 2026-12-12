@@ -79,6 +79,21 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .code-preview-numbers{color:var(--quiet);text-align:right;user-select:none}
 .code-preview-controls input{width:7ch}
 .code-tree-file{max-width:100%;text-align:left;overflow-wrap:anywhere}
+.code-activity{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:auto;padding:12px 14px;background:var(--side);border-left:1px solid var(--line)}
+.code-activity h2{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:600}.code-activity h2 .icon{width:18px;height:18px}.code-activity h2 .badge{margin-left:auto}
+.code-activity .sources-panel{margin-top:0;padding:10px 12px 0}.code-activity .code-tree-note{margin:0}
+.code-activity-perm{margin:auto 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--quiet);font-size:12.5px}.code-activity-perm strong{color:var(--ink)}
+.code-preview-tabs{display:flex;gap:2px;margin:-12px -12px 0;padding:8px 10px 0;border-bottom:1px solid var(--line)}
+.code-preview-tabs button{padding:6px 12px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--quiet);font-size:13px}
+.code-preview-tabs button[aria-selected=true]{border-color:var(--line);background:var(--raised);color:var(--ink);font-weight:600}
+.code-preview-tabs button:hover:not([aria-selected=true]){color:var(--ink);text-decoration:underline}
+@media(min-width:1120px){
+  .code-body:has(.code-tree:not([hidden])):has(.code-activity:not([hidden])):not(:has(.code-preview:not([hidden]))){grid-template-columns:240px minmax(0,1fr) 310px}
+  .code-body:has(.code-preview:not([hidden])) .code-activity{display:none}
+  /* The latest answer's details are in the Activity column, so they aren't shown twice. */
+  .code-body:has(.code-activity:not([hidden])):not(:has(.code-preview:not([hidden]))) .turn.code-latest :is(.agent-references,.agent-activity){display:none}
+}
+@media(max-width:1119px){.code-activity,.code-preview-tabs{display:none}}
 @media(max-width:1119px){
   .code-body:has(.code-preview:not([hidden])){grid-template-columns:240px minmax(0,1fr)}
   .code-preview{position:absolute;inset:0 0 0 auto;width:min(560px,100%);z-index:2}
@@ -557,7 +572,16 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="scroll">
       <div class="thread" id="codeThread"></div>
     </div>
+    <aside class="code-activity" id="codeActivity" aria-labelledby="codeActivityTitle" hidden>
+      <h2><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span id="codeActivityTitle" tabindex="-1">Activity</span><span class="badge">Latest answer</span></h2>
+      <div id="codeActivityBody"><p class="code-tree-note">File reads and references for the latest answer show here.</p></div>
+      <p class="code-activity-perm"><strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Editing and running will each ask first, when they exist.</p>
+    </aside>
     <aside class="code-preview" id="codePreview" aria-labelledby="codePreviewTitle" hidden>
+      <div class="code-preview-tabs" role="tablist" aria-label="Right panel">
+        <button type="button" role="tab" aria-selected="true" id="codePreviewTab">Preview</button>
+        <button type="button" role="tab" aria-selected="false" id="codeActivityTab">Activity</button>
+      </div>
       <div class="code-preview-head">
         <h2 id="codePreviewTitle">File preview</h2>
         <button type="button" class="button" id="codePreviewClose">Close</button>
@@ -2051,11 +2075,20 @@ codeForm.addEventListener('submit',async event=>{
       files:[],label:notes.textContent+' library (all courses)'
     }):[];
     // File references are numbered after the notes, as the server numbered them for the model.
-    const fileCitations=addWorkspaceEvidence(turn,result.file_references||[],result.file_activity||[],{
+    const evidence=[result.file_references||[],result.file_activity||[],{
       offset:noteCitations.length,
       open:workspace&&((reference,button)=>{
         if(codeWorkspace===workspace) showCodePreview(workspace,reference.path,button,reference.start_line);
       })
+    }];
+    const inlineCitations=addWorkspaceEvidence(turn,...evidence);
+    const columnCitations=workspace&&codeWorkspace===workspace?showCodeActivity(turn,...evidence):[];
+    // [n] goes to the Activity column while it shows this answer, and to the answer's own card otherwise.
+    const fileCitations=inlineCitations.map((inline,index)=>{
+      const link=()=>(codeActivityTurn===turn&&$('codeActivity').getClientRects().length
+        ?columnCitations[index]:inline)();
+      link.fileReference=true;
+      return link;
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
     addReasoning(turn,result.reasoning);
@@ -2270,12 +2303,40 @@ async function loadCodeDirectory(workspace,path,container){
     return false;
   }
 }
+// The Activity column (1120 px and wider, with a folder) shows the latest answer's file activity and
+// references. turn is that answer, or null for the empty state. Returns the column's citations.
+let codeActivityTurn=null;
+function showCodeActivity(turn,references=[],activity=[],options={}){
+  const body=$('codeActivityBody');
+  body.replaceChildren();
+  $('codeThread').querySelectorAll('.turn.code-latest').forEach(node=>node.classList.remove('code-latest'));
+  codeActivityTurn=turn;
+  $('codeActivityTab').textContent=turn?'Activity ('+activity.length+')':'Activity';
+  if(!turn){
+    body.append(make('p','code-tree-note','File reads and references for the latest answer show here.'));
+    return [];
+  }
+  turn.classList.add('code-latest');
+  if(!references.length&&!activity.length){
+    body.append(make('p','code-tree-note','No files were read for the latest answer.'));
+    return [];
+  }
+  const citations=addWorkspaceEvidence(body,references,activity,options);
+  body.querySelector('.agent-activity')?.setAttribute('open','');
+  return citations;
+}
+$('codeActivityTab').onclick=()=>{
+  closeCodePreview(false);
+  $('codeActivityTitle').focus();
+};
 function changeCodeWorkspace(workspace){
   closeCodePreview(false);
   setCodeAttachment(null);
   codeWorkspace=workspace;
   codeConversationId=null;
   $('codeThread').replaceChildren();
+  $('codeActivity').hidden=!workspace;
+  showCodeActivity(null);
   const tree=$('codeTree'), root=$('codeTreeRoot');
   tree.hidden=!workspace;
   tree.open=Boolean(workspace)&&!codeTreeCompact.matches;

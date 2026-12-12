@@ -37,8 +37,11 @@
     const turn = () => page.querySelector('#codeThread .turn:last-child');
     await waitFor(() => turn()?.querySelectorAll('.answer .citation').length === 2, 'The answer has no [1] [2] links');
 
-    // References: one card per excerpt, in order, with its lines.
-    const cards = [...turn().querySelectorAll('.agent-reference')];
+    // References: one card per excerpt, in order, with its lines. At 1120 px and wider the latest
+    // answer's cards are in the Activity column (C7b); below that they're in the answer.
+    const visible = node => node.getClientRects().length > 0;
+    const cards = [...turn().querySelectorAll('.agent-reference'),
+                   ...document.querySelectorAll('#codeActivity .agent-reference')].filter(visible);
     check(cards.length === 2, 'Expected 2 file references, got ' + cards.length);
     check(cards[0].textContent.includes('[1]') && cards[0].textContent.includes('big.py') &&
           cards[0].textContent.includes('Lines 10–12'), 'Wrong first reference: ' + cards[0].textContent);
@@ -46,7 +49,8 @@
           'Wrong second reference: ' + cards[1].textContent);
 
     // Activity lists both reads.
-    const activity = turn().querySelector('.agent-activity');
+    const activity = [...turn().querySelectorAll('.agent-activity'),
+                      ...document.querySelectorAll('#codeActivity .agent-activity')].find(visible);
     check(activity && activity.querySelector('summary').textContent === 'File activity (2)',
           'Missing "File activity (2)"');
     check([...activity.querySelectorAll('li')].every(li => li.textContent === 'Read big.py'),
