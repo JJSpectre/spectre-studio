@@ -64,8 +64,7 @@ class AgentTurnsLogNoFileText(unittest.TestCase):
                     mock.patch.object(study_chat, "answer_model", lambda *args, **options: chosen), \
                     mock.patch.object(study_chat, "urlopen", refuse), \
                     mock.patch.object(study_chat, "stream_completion", model), redirect_stdout(printed):
-                study_chat.answer_workspace_question({"mode": "agent", "workspace_id": "test-id",
-                                                      "question": "What is this project?"})
+                study_chat.generate_workspace_answer("test-id", "What is this project?", chosen)
         self.assertIn(FILE_MARKER, model.tool_text(), "the model should have read the file")
         self.assertNotIn(FILE_MARKER, printed.getvalue())
 

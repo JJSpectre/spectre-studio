@@ -95,8 +95,9 @@ class RouteCase(unittest.TestCase):
                                                     "start_line": start_line})
 
     def ask(self, workspace_id):
-        return self.post("/api/ask", {"mode": "agent", "workspace_id": workspace_id,
-                                      "question": "What is this project?"})
+        """A Code page question that reads the folder with the workspace tools."""
+        return self.post("/api/code-ask", {"workspace_id": workspace_id, "use_tools": True,
+                                           "question": "What is this project?"})
 
     def names(self, sent):
         self.assertEqual(sent["status"], 200, sent)
@@ -146,9 +147,11 @@ class OldOrMadeUpIds(RouteCase):
     def test_a_missing_or_made_up_id_fails_everywhere(self):
         self.pick(self.folder_a)
         for workspace_id in MADE_UP_IDS:
+            # A Code question with no folder at all (None) is a plain coding question, so only list and
+            # preview must refuse it.
+            asked = () if workspace_id is None else (("ask", self.ask(workspace_id)),)
             for name, sent in (("list", self.listing(workspace_id)),
-                               ("preview", self.preview(workspace_id, "README.md")),
-                               ("ask", self.ask(workspace_id))):
+                               ("preview", self.preview(workspace_id, "README.md")), *asked):
                 with self.subTest(workspace_id=workspace_id, surface=name):
                     self.assertEqual(sent["status"], 400, sent)
         self.assertEqual(self.payloads, [])
@@ -1198,7 +1201,7 @@ class SharedCitationNumbers(NotesCase):
 
         self.payloads.clear()
         with mock.patch.object(study_chat, "stream_completion", side_effect=stream):
-            sent = self.ask(self.workspace)   # Chat's Agent never sends notes
+            sent = self.ask(self.workspace)   # Use my notes is off
         self.assertEqual(sent["status"], 200, sent)
         self.assertEqual(self.numbers_sent(self.payloads), [1])
 

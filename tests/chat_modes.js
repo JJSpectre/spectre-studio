@@ -1,7 +1,7 @@
 // Inject as /test.js on a desktop-enabled scratch server with a fake model and its own empty saved_chats.
 // Chat keeps Explain and Solve only (C7f). A chat saved in Chat's old Code mode reopens on the Code page;
-// a chat that mixed modes reopens in Chat as Explain. The mixed chat is made-up data returned in place
-// of the server's list and chat; the all-Code chat is a real one, saved through /api/ask's old Code mode.
+// a chat that mixed modes reopens in Chat as Explain. Both are made-up data returned in place of the
+// server's list and chat, since the server no longer answers Chat's old Code mode.
 (async () => {
   const result = document.createElement('output');
   result.id = 'page-test-result';
@@ -29,6 +29,14 @@
     ],
   };
 
+  // A chat saved by Chat's old Code mode: every turn is Code, and it has no page field.
+  const OLD = {
+    id: 'e0e0e0e0e0e0e0e0', title: 'An old Code-mode question', created: '2026-11-30T09:00:00',
+    updated: '2026-11-30T09:00:00', library: {}, scope: {},
+    turns: [{question: 'An old Code-mode question', mode: 'code', answer: 'A made-up old answer.',
+             asked: '2026-11-30T09:00:00'}],
+  };
+
   const codeAsks = [];
   const originalFetch = window.fetch;
   window.fetch = async function (input, init) {
@@ -36,14 +44,15 @@
     const path = new URL(request.url).pathname;
     if (path === '/api/chat') {
       const body = await request.clone().json();
-      if (body.id === MIXED.id) return new Response(JSON.stringify(structuredClone(MIXED)), {status: 200});
+      const made = [MIXED, OLD].find(chat => chat.id === body.id);
+      if (made) return new Response(JSON.stringify(structuredClone(made)), {status: 200});
     }
     const response = await originalFetch.call(window, input, init);
     if (path === '/api/chats' && response.ok) {
       const out = await response.json();
-      const summary = {id: MIXED.id, title: MIXED.title, library: {}, scope: {}, mode: 'code', questions: 2,
-                       images: 0, created: MIXED.created, updated: MIXED.updated};
-      return new Response(JSON.stringify({chats: [...out.chats, summary]}), {status: 200});
+      const summaries = [MIXED, OLD].map(chat => ({id: chat.id, title: chat.title, library: {}, scope: {}, mode: 'code',
+        questions: chat.turns.length, images: 0, created: chat.created, updated: chat.updated}));
+      return new Response(JSON.stringify({chats: [...out.chats, ...summaries]}), {status: 200});
     }
     if (path === '/api/code-ask') codeAsks.push(await request.clone().json());
     return response;
@@ -59,12 +68,13 @@
           'Chat still offers "Attach a code file"');
     check(document.getElementById('attachImage') && document.getElementById('addFile'), 'Chat lost its other attach items');
 
-    // 2. A real chat saved in Chat's old Code mode.
+    // 2. Chat's server refuses Code questions now; old Code-mode chats are only reopened.
     await waitFor(() => document.getElementById('codeModel').value, 'The Code model never appeared');
-    const saved = await (await originalFetch('/api/ask', {method: 'POST',
+    const refused = await (await originalFetch('/api/ask', {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Study-Token': token},
-      body: JSON.stringify({question: 'An old Code-mode question', mode: 'code'})})).json();
-    check(saved.chat && saved.chat.id, 'The old Code-mode chat was not saved: ' + JSON.stringify(saved).slice(0, 200));
+      body: JSON.stringify({question: 'A new Code-mode question', mode: 'code'})})).json();
+    check(refused.error === 'Code questions moved to the Code page.', 'Chat answered Code mode: ' + JSON.stringify(refused).slice(0, 200));
+    const saved = {chat: {id: OLD.id}};
 
     async function openRow(title) {
       document.getElementById('navChats').click();

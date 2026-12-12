@@ -84,8 +84,8 @@ class AgentInjection(unittest.TestCase):
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
-        self.result = study_chat.answer_workspace_question(
-            {"mode": "agent", "workspace_id": "test-id", "question": "What is this project?"})
+        # The Code page's workspace answer, the only path that offers the workspace tools.
+        self.result, _ = study_chat.generate_workspace_answer("test-id", "What is this project?", chosen)
         self.tool_messages = [message for message in self.model.payloads[-1]["messages"]
                               if message["role"] == "tool"]
 

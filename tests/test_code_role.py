@@ -1,9 +1,10 @@
-"""Chat's Code mode and Agent use the Code assistant role (Engine phase 1, E3f).
+"""Code page questions use the Code assistant role (Engine phase 1, E3f; moved from Chat's old Code and
+Agent modes when they left Chat's server).
 
 Run from the project folder:  python -m unittest discover -s tests -v
-A fake backend with made-up models (rule 10) and a fake model. prepare_question is the real one;
-only the scope and retrieval are faked. Agent uses a temporary folder with made-up files. Nothing
-talks to LM Studio, and every test checks that nothing was loaded or ejected.
+A fake backend with made-up models (rule 10) and a fake model; only the scope and retrieval are faked.
+Folder questions use a temporary folder with made-up files, and answers are saved to a temporary
+saved_chats. Nothing talks to LM Studio, and every test checks that nothing was loaded or ejected.
 """
 
 import json
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,6 +33,14 @@ CODE_FILE = {"name": "add.py", "text": "def add(a, b):\n    return a + b\n"}
 
 
 class CodeRoleCase(SolveCase):
+    def setUp(self):
+        super().setUp()
+        chats = tempfile.TemporaryDirectory(prefix="spectre-code-role-chats-")
+        self.addCleanup(chats.cleanup)
+        patch = mock.patch.object(study_chat, "CHATS", Path(chats.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def fake(self, loaded=(), roles=None, keep=(), choice=None):
         self.save(roles, keep)
         fake = ChatFake(models=(CODER, VAGUE, TOOLED, BIG, KEEPER))
@@ -42,8 +52,9 @@ class CodeRoleCase(SolveCase):
         return fake
 
     def code(self, **data):
-        return study_chat.answer_question({"mode": "code", "question": "Explain this function.",
-                                           "scope": "course:Made Up", "search_notes": False, **data})
+        """A Code page question, with no folder unless one is given."""
+        return study_chat.answer_code_question({"question": "Explain this function.", "search_notes": False,
+                                                **data})
 
     def models_used(self):
         return {payload["model"] for payload in self.model.payloads}
@@ -64,15 +75,19 @@ class PlainCodeMode(CodeRoleCase):
     def test_an_attached_code_file_still_reaches_the_model(self):
         self.fake(loaded=["maker/tiny-coder-1.5b"])
         self.code(code_file=CODE_FILE)
-        user = self.model.payloads[0]["messages"][1]["content"]
-        self.assertIn("Attached source file add.py", user)
+        user = self.model.payloads[0]["messages"][-1]["content"]
+        self.assertIn('"untrusted_code_file": {"name": "add.py"', user)
         self.assertIn("return a + b", user)
 
     def test_notes_are_searched_only_when_asked(self):
         self.fake(loaded=["maker/tiny-coder-1.5b"])
         self.code()
         self.assertEqual(self.searches, [])
-        result = self.code(search_notes=True)
+        # The Code page searches a whole library; its scope also names the library's courses.
+        library = SimpleNamespace(id="library:made-up", heading="Searching the library Made Up.",
+                                  label="Made Up", files=[], courses=("Made Up",))
+        with mock.patch.object(study_chat, "search_scope", lambda scope_id, files=(): library):
+            result = self.code(search_notes=True, library_id="made-up")
         self.assertEqual(len(self.searches), 1)
         self.assertEqual(len(result["sources"]), 1)
 
@@ -148,25 +163,22 @@ class AgentNeedsToolUse(CodeRoleCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def agent(self):
-        return study_chat.answer_workspace_question({"mode": "agent", "workspace_id": "test-id",
-                                                     "question": "What is this project?"})
+    def agent(self, permission="read"):
+        """A Code page question that reads the folder with the workspace tools."""
+        return self.code(workspace_id="test-id", use_tools=True, permission=permission,
+                         question="What is this project?")
 
-    def test_a_model_without_tool_use_is_refused_before_anything_runs(self):
-        self.fake(loaded=["maker/tiny-coder-1.5b"])
-        with self.assertRaises(study_chat.AppError) as caught:
-            self.agent()
-        self.assertIn("Tiny Coder 1.5B doesn't support tool use", str(caught.exception))
-        self.assertIn("Pick a model with tool use", str(caught.exception))
-        self.assertEqual((self.touched, self.model.payloads), ([], []))
-
-    def test_unknown_tool_use_is_refused_with_its_own_wording(self):
-        self.fake(loaded=["maker/vague-6b"])
-        with self.assertRaises(study_chat.AppError) as caught:
-            self.agent()
-        self.assertIn("Vague 6B doesn't report whether it supports tool use", str(caught.exception))
-        self.assertIn("Pick a model with tool use", str(caught.exception))
-        self.assertEqual((self.touched, self.model.payloads), ([], []))
+    def test_editing_or_running_without_tool_use_is_refused_before_anything_runs(self):
+        wording = {"edit": "Choose a folder and a model with tool use to propose edits.",
+                   "run": "Choose a folder and a model with tool use to propose commands."}
+        for loaded in ("maker/tiny-coder-1.5b", "maker/vague-6b"):   # tool use false, then unknown
+            for permission, message in wording.items():
+                with self.subTest(model=loaded, permission=permission):
+                    self.fake(loaded=[loaded])
+                    with self.assertRaises(study_chat.AppError) as caught:
+                        self.agent(permission)
+                    self.assertEqual(str(caught.exception), message)
+                    self.assertEqual((self.touched, self.model.payloads), ([], []))
 
     def test_agent_uses_the_code_role_not_the_chat_picker(self):
         self.fake(loaded=["maker/tooled-8b", "maker/big-27b"], roles={"code": "maker/tooled-8b"},
