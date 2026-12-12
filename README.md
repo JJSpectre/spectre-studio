@@ -1,6 +1,6 @@
 # Spectre Studio
 
-**A local document search and Q&A app.** Drop your notes and PDFs into a folder, ask a question in plain English, and Spectre Studio finds the passages that answer it and shows you exactly where they came from: the file name and, for PDFs, the page number. Everything runs on your own computer. Your documents never leave it.
+**A local AI desktop app for studying, general questions, and coding.** Ask questions about your notes and PDFs, and Spectre Studio shows the passages it used, with file names and PDF page numbers. Use General for open-ended conversation or Code for programming help. Chats, documents, and model responses stay on your computer.
 
 I built it because hunting through a semester's worth of PDFs for one formula or definition was slow. Spectre Studio turns that into a few seconds.
 
@@ -9,10 +9,10 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 ## What it does
 
 - **Searches your own documents.** Reads PDF, TXT and Markdown files, splits them into passages, and finds the ones that match your question by meaning, not only by keywords.
-- **Cites every source.** Each answer lists the passages it used, and you can expand them to read the original text. If your notes don't cover the question, it says so instead of guessing.
+- **Cites your notes in Chat.** Each grounded answer lists the passages it used, and you can expand them to read the original text. If your notes don't cover the question, it says so instead of guessing.
 - **Reads text inside images.** Many lecture PDFs have formulas embedded as pictures. Spectre Studio runs OCR on those images and tags the results with their PDF page, so they're searchable too.
 - **Organizes by course and library.** One folder per class, and libraries that group classes. Search one course or a whole library. If a file name in your question fits more than one file, Spectre Studio asks which one you mean.
-- **Two modes:**
+- **Two study modes in Chat:**
   - **Explain** (default): answers questions using only what's in your documents.
   - **Solve**: walks through a worked solution step by step, using the methods and formulas from your notes, then shows how to check the answer on a TI-84. The math comes from built-in calculation tools rather than the language model, so the numbers are reliable.
 - **Fast updates.** Spectre Studio fingerprints each file and only processes notes that are new or changed, so updating the index after adding one PDF takes seconds instead of minutes.
@@ -20,6 +20,7 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 - **Bundled icons.** The interface uses [Lucide](https://lucide.dev) 1.79.0 icons (ISC license, see `vendor/lucide`), built into the page.
 - **Dashboard.** Pick a library and go straight to asking or solving. The status strip shows the model backend, Chat model, notes index, OCR, and the last index check. GPU gauges show memory use, and library and course meters show indexed passage counts.
 - **Run details.** Chat shows how cited passages matched your question. Chat and Code show answer time, time to first word, writing speed, and token use when available. Code also shows file references, tool activity, and the read-only tool budget. At narrow widths, run details fold into the answer.
+- **General.** Ask open-ended questions with your local model. General keeps one searchable conversation and works without an index or a model with tool use. **Start fresh** starts a new context for the model and preserves the earlier conversation in search. The transcript is stored locally and ignored by Git.
 - **Documents and saved chats.** Browse documents by course or indexing status, and search saved chat titles to reopen a conversation in Chat or Code.
 - **Engine page.** Every chat model installed in LM Studio is found automatically, with its size, build and what it reports it can do (vision, tool use). Pick a default model for Chat, Image questions and the Code assistant; picking never loads anything. Load and Eject always ask first and say what will be unloaded. Mark a model **Keep loaded** (for example your editor's autocomplete model) and loading another model never unloads it. Features check capabilities, never model names.
 - **Model controls that ask first.** Chat's **Model** field picks a model for this session, and **Make default** saves it as Chat's default. The Load dialog lists every other loaded model with a checkbox, so you choose exactly what gets unloaded. If Chat's model was unloaded, your question is kept and **Load…** sends it once the model is ready. The sidebar shows which model Chat and Code use and whether each is loaded, as LM Studio reports it, including changes you make there.
@@ -29,7 +30,7 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 
 ## How it works
 
-Spectre Studio is a **retrieval-augmented generation (RAG)** app:
+Spectre Studio uses **retrieval-augmented generation (RAG)** for answers grounded in your notes. General sends your question and recent messages from the current context to the local model. The study pipeline works as follows.
 
 1. **Ingest** (`ingest.py`): reads every file in `notes/<course>/`, extracts the text (plus OCR text from PDF images via Tesseract), and splits it into passages tagged with course, file and page.
 2. **Embed and store:** each passage is turned into a vector with the Nomic Embed v1.5 model, running on an NVIDIA GPU through PyTorch CUDA, and saved in a local ChromaDB database.
