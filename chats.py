@@ -77,7 +77,9 @@ def summary(chat):
             "scope": chat.get("scope", {}), "mode": turns[-1]["mode"] if turns else chat.get("mode", ""),
             "questions": len(turns), "images": sum(1 for turn in turns if turn.get("had_image")),
             "created": chat["created"], "updated": chat["updated"],
-            **({"page": chat["page"]} if "page" in chat else {})}
+            **({"page": chat["page"]} if "page" in chat else {}),
+            # The latest folder a Code chat used (its name only), for the Code page's recent chats.
+            **next(({"folder": turn["folder"]} for turn in reversed(turns) if turn.get("folder")), {})}
 
 
 def save_turn(folder, chat_id, meta, turn):

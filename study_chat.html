@@ -56,13 +56,18 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .shell:not([data-page=chatPage]) .bar{display:none}
 #codePage{grid-template-rows:auto minmax(0,1fr) auto}
 .code-model-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 20px;width:100%;max-width:1080px;margin:0 auto;padding:12px 24px 0}
-.code-model-row>div{flex:1 1 280px;min-width:0}
+/* One row: Model, Folder (with Permission), Use my notes (C7g). It wraps in narrow windows. */
+.code-model-row>div{flex:0 1 auto;min-width:0}.code-model-row>div:first-child{flex:1 1 280px;max-width:400px}
+.code-notes-field,.code-workspace-field{min-height:42px}
+.code-workspace-field>label{color:var(--quiet);font-size:13px}
+#codeWorkspacePick{display:inline-flex;align-items:center;gap:6px;max-width:220px}
+#codeWorkspacePick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .code-notes-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .code-notes-field label{display:flex;align-items:center;gap:6px}
 .code-notes-field .pick-box{flex:1 1 155px;min-width:0;max-width:260px}
 .code-workspace-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .code-workspace-field .button{max-width:100%;overflow-wrap:anywhere}
-.code-workspace-field .pick-box{min-width:0}
+.code-workspace-field .pick-box{min-width:0}.code-workspace-field select{padding-left:12px}
 .code-body{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;min-width:0}
 .code-body:has(.code-tree:not([hidden])){grid-template-columns:240px minmax(0,1fr)}
 .code-tree{min-height:0;overflow:auto;border-right:1px solid var(--line);background:var(--side);padding:12px}
@@ -111,7 +116,26 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 }
 .code-model-row .field{max-width:380px}
 .code-model-row .pick-box select{width:100%}
+.code-model-row>div:first-child .pick-box select{max-width:none}   /* the model name uses the field's width */
 .code-model-note{margin:4px 0 0;color:var(--quiet);font-size:12px}
+/* The Code page's welcome, shown only while the thread is empty. */
+.code-welcome{max-width:808px;margin:0 auto;padding:6vh 24px 8px}
+.scroll:has(#codeThread:not(:empty)) .code-welcome{display:none}
+.code-welcome .eyebrow{display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--accent);font-size:13px;font-weight:600}
+.code-welcome .eyebrow .icon{width:16px;height:16px}
+.welcome-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.welcome-actions .button{display:inline-flex;align-items:center;gap:8px}.welcome-actions .icon{width:18px;height:18px}
+.code-welcome .starter{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:start}
+.code-welcome .starter>.icon{grid-row:1/3;width:22px;height:22px;margin-top:2px;color:var(--accent)}
+.recent-code{margin-top:22px}
+.recent-code h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px;font-weight:600;color:var(--quiet)}
+.recent-code h3 .icon{width:16px;height:16px}
+.recent-code h3 .link{margin-left:auto;padding:0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:500;text-decoration:underline}
+.recent-code ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.recent-code li button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);text-align:left}
+.recent-code li button:hover:not(:disabled){border-color:var(--accent)}
+.recent-code li button>span{flex:1;min-width:0;overflow-wrap:anywhere}.recent-code small{display:block;color:var(--quiet);font-size:12.5px}
+.recent-code .when{flex:none;color:var(--quiet);font-size:12.5px}
 .composer .fit-warn{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px}
 .fit-warn>.icon{width:18px;height:18px;color:var(--warn);flex:none}.fit-warn p{flex:1 1 260px;margin:0;font-size:13px;color:var(--ink)}
 .composer .fit-warn .button{flex:0 1 auto;width:auto;height:auto;padding:5px 10px;font-size:13px;white-space:normal;text-align:left}
@@ -517,6 +541,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <div class="field wide">
         <label for="codeModel">Model</label>
         <div class="pick-box">
+          <svg class="icon" aria-hidden="true"><use href="#i-model"/></svg>
           <select id="codeModel" aria-describedby="codeModelNote" disabled>
             <option>Checking models…</option>
           </select>
@@ -525,23 +550,13 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       </div>
       <p class="code-model-note" id="codeModelNote" role="status" hidden></p>
     </div>
-    <div class="code-notes-field">
-      <label><input type="checkbox" id="codeUseNotes">Use my notes</label>
-      <div class="pick-box" id="codeNotesLibrary" hidden>
-        <select id="codeLibrary" aria-label="Library to search" disabled>
-          <option value="">Choose a library…</option>
-        </select>
-        <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
-      </div>
-    </div>
     <div id="codeWorkspaceControls" hidden>
       <div class="code-workspace-field">
-        <button type="button" class="button" id="codeWorkspacePick"
-                aria-describedby="codeWorkspaceName codeWorkspaceMessage">
+        <label for="codeWorkspacePick">Folder</label>
+        <button type="button" class="button" id="codeWorkspacePick" aria-describedby="codeWorkspaceMessage">
           <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
           <span>Choose folder…</span>
         </button>
-        <span id="codeWorkspaceName"></span>
         <label for="codePermission">Permission</label>
         <div class="pick-box">
           <select id="codePermission">
@@ -555,6 +570,15 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <p class="code-model-note" id="codeWorkspaceMessage" role="status"></p>
       <p class="code-model-note" id="codeToolState" role="status" hidden></p>
     </div>
+    <div class="code-notes-field">
+      <label><input type="checkbox" id="codeUseNotes">Use my notes</label>
+      <div class="pick-box" id="codeNotesLibrary" hidden>
+        <select id="codeLibrary" aria-label="Library to search" disabled>
+          <option value="">Choose a library…</option>
+        </select>
+        <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </div>
+    </div>
   </div>
   <div class="code-body">
     <details class="code-tree" id="codeTree" hidden>
@@ -562,6 +586,21 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <div id="codeTreeRoot"></div>
     </details>
     <div class="scroll">
+      <!-- Shown while the thread is empty (CSS); nothing here sends a question. -->
+      <section class="welcome code-welcome" id="codeWelcome" aria-labelledby="codeWelcomeTitle">
+        <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code assistant · runs on this PC</span>
+        <h2 id="codeWelcomeTitle">What are you working on?</h2>
+        <p>Ask any programming question, attach a source file, or choose a project folder so the assistant can read it. It can’t change anything in Read-only.</p>
+        <div class="welcome-actions">
+          <button type="button" class="button primary" id="codeWelcomeFolder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Choose folder…</span></button>
+          <button type="button" class="button" id="codeWelcomeAttach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg><span>Attach a code file</span></button>
+        </div>
+        <div class="starters" id="codeStarters"></div>
+        <div class="recent-code" id="codeRecent" hidden>
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Recent Code chats<button type="button" class="link" id="codeRecentAll">All saved chats</button></h3>
+          <ul id="codeRecentList"></ul>
+        </div>
+      </section>
       <div class="thread" id="codeThread"></div>
     </div>
     <aside class="code-activity" id="codeActivity" aria-labelledby="codeActivityTitle" hidden>
@@ -815,8 +854,13 @@ function controls(){
   const removeCodeAttachment=$('codeAttachments').querySelector('.remove');
   if(removeCodeAttachment) removeCodeAttachment.disabled=busy||stopped;
   $('codeWorkspacePick').disabled=busy||stopped;
-  $('codeWorkspacePick').lastElementChild.textContent=codeWorkspace?'Change folder…':'Choose folder…';
-  $('codeWorkspaceName').textContent=codeWorkspace?.name||'';
+  // The folder button shows the chosen folder; the welcome's button offers to change it.
+  $('codeWorkspacePick').lastElementChild.textContent=codeWorkspace?.name||'Choose folder…';
+  $('codeWorkspacePick').title=codeWorkspace?'Change folder':'Choose folder';
+  $('codeWelcomeFolder').hidden=$('codeWorkspaceControls').hidden;
+  $('codeWelcomeFolder').disabled=$('codeWelcomeAttach').disabled=busy||stopped;
+  $('codeWelcomeFolder').lastElementChild.textContent=codeWorkspace?'Change folder…':'Choose folder…';
+  for(const button of $('codeWelcome').querySelectorAll('.starter,.recent-code button')) button.disabled=busy||stopped;
   const codeToolState=$('codeToolState');
   codeToolState.hidden=!codeWorkspace;
   codeToolState.textContent=!codeWorkspace?'':codeToolsEnabled()
@@ -2343,6 +2387,44 @@ $('codeNewChat').onclick=()=>{
   showCodeActivity(null);
   codeQuestion.focus();
 };
+// The welcome's starters only fill the question; the student edits it and presses Send.
+const CODE_STARTERS=[
+  ['alert','Explain an error','Paste a traceback and get the cause and a fix.','Explain this error and how to fix it:\n'],
+  ['search','Review my code','Attach a file and get bugs, edge cases and style notes.','Review this code for bugs, edge cases and style.'],
+  ['flask','Write tests','Get unittest cases for a function, including the edge cases.','Write unittest tests for this function, including the edge cases:\n'],
+  ['book','Learn a concept','Recursion, classes, Big-O… with a short Python example.','Explain recursion with a short Python example.']
+];
+for(const [name,title,detail,text] of CODE_STARTERS){
+  const button=make('button','starter');
+  button.type='button';
+  button.append(icon(name),make('strong','',title),make('span','',detail));
+  button.onclick=()=>{
+    codeQuestion.value=text;
+    codeQuestion.dispatchEvent(new Event('input'));
+    codeQuestion.focus();
+    codeQuestion.setSelectionRange(text.length,text.length);
+  };
+  $('codeStarters').append(button);
+}
+$('codeWelcomeFolder').onclick=()=>$('codeWorkspacePick').click();
+$('codeWelcomeAttach').onclick=()=>$('codeClip').click();
+$('codeRecentAll').onclick=()=>{showPage('chatsPage');loadChats()};
+// The last three Code chats, from the saved chats list.
+function showCodeRecent(){
+  const rows=chatList.filter(chat=>chat.page==='code'||chat.mode==='code').slice(0,3), list=$('codeRecentList');
+  list.replaceChildren();
+  $('codeRecent').hidden=!rows.length;
+  for(const chat of rows){
+    const item=make('li'), button=make('button'), text=make('span','',chat.title);
+    button.type='button';
+    button.disabled=busy||stopped;
+    text.append(make('small','',(chat.folder||'No folder')+' · '+chat.questions+' question'+(chat.questions===1?'':'s')));
+    button.append(icon('code'),text,make('span','when',when(chat.updated)));
+    button.onclick=()=>openChat(chat.id);
+    item.append(button);
+    list.append(item);
+  }
+}
 // A saved Code chat, redrawn on the Code page. No folder is approved yet, so there's no Open in
 // preview; choosing the folder again keeps these answers and the next one joins the same chat.
 function openCodeChat(chat){
@@ -3014,7 +3096,7 @@ async function loadChats(){
   // An earlier failure of this list is cleared once it loads, but never a newer message.
   if(chatsProblem&&el.message.textContent===chatsProblem) notice(hint);
   chatsProblem='';
-  showChats();showRecent();
+  showChats();showRecent();showCodeRecent();
 }
 function showChats(){
   const box=$('chatList'), typed=$('chatSearch').value.trim(), term=typed.toLocaleLowerCase();

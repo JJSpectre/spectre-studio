@@ -58,6 +58,12 @@ class CodeAnswersAreSaved(CodeChatCase):
         [summary] = chats.list_chats(self.chats)
         self.assertEqual((summary["page"], summary["mode"]), ("code", "code"))
 
+    def test_the_list_names_the_latest_folder_for_recent_code_chats(self):
+        workspace = self.pick(self.folder_a)
+        self.code_ask("What does alpha.py do?", workspace_id=workspace)
+        [summary] = chats.list_chats(self.chats)
+        self.assertEqual(summary["folder"], "project_a")
+
     def test_chats_own_chats_get_no_page(self):
         summary = chats.save_turn(self.chats, None, {}, {"question": "Q", "mode": "explain", "answer": "A"})
         self.assertNotIn("page", chats.load_chat(self.chats, summary["id"]))
