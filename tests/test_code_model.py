@@ -69,6 +69,14 @@ class WhichModelTheCodePageShows(CodeModelCase):
         self.fake(loaded=["maker/tooled-8b"], roles={"code": "maker/tooled-8b"})
         self.assertIsNone(self.info()["context"])
 
+    def test_the_prompt_estimate_covers_the_workspace_prompt_and_tools(self):
+        self.fake(loaded=["maker/tooled-8b"], roles={"code": "maker/tooled-8b"})
+        floor = study_chat.estimated_model_input_tokens({"messages": [
+            {"role": "system", "content": study_chat.WORKSPACE_PROMPT.format(
+                evidence="the retrieved notes, the read-only tools, and any attached excerpt")},
+            {"role": "user", "content": ""}], "tools": study_chat.AGENT_TOOLS})
+        self.assertGreaterEqual(self.info()["prompt_tokens"], floor)
+
     def test_every_installed_model_is_listed_with_what_it_reports(self):
         self.fake(loaded=["maker/big-27b"])
         info = self.info()

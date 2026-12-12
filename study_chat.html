@@ -54,6 +54,55 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .field label{flex:none;color:var(--quiet);font-size:13px}.field .pick-box{flex:1;min-width:0}
 .bar .pick-box .chevron{right:5px;width:16px;height:16px}.bar .pick-box .icon:first-child{display:none}
 .shell:not([data-page=chatPage]) .bar{display:none}
+#codePage{grid-template-rows:auto minmax(0,1fr) auto}
+.code-model-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 20px;width:100%;max-width:1080px;margin:0 auto;padding:12px 24px 0}
+.code-model-row>div{flex:1 1 280px;min-width:0}
+.code-notes-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.code-notes-field label{display:flex;align-items:center;gap:6px}
+.code-notes-field .pick-box{flex:1 1 155px;min-width:0;max-width:260px}
+.code-workspace-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.code-workspace-field .button{max-width:100%;overflow-wrap:anywhere}
+.code-workspace-field .pick-box{min-width:0}
+.code-body{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;min-width:0}
+.code-body:has(.code-tree:not([hidden])){grid-template-columns:240px minmax(0,1fr)}
+.code-tree{min-height:0;overflow:auto;border-right:1px solid var(--line);background:var(--side);padding:12px}
+.code-tree>summary,.code-tree li>details>summary{cursor:pointer;overflow-wrap:anywhere}
+.code-tree ul{list-style:none;margin:4px 0;padding-left:16px}
+.code-tree li{padding:3px 0;overflow-wrap:anywhere}
+.code-tree .code-tree-note{color:var(--quiet);font-size:13px}
+.code-body{position:relative}
+.code-body:has(.code-preview:not([hidden])){grid-template-columns:240px minmax(0,1fr) minmax(320px,38%)}
+.code-preview{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:auto;padding:12px;background:var(--panel);border-left:1px solid var(--line)}
+.code-preview-head,.code-preview-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.code-preview-head h2{flex:1;min-width:0;margin:0;font-size:16px;overflow-wrap:anywhere}
+.code-preview-code{display:flex;gap:12px;overflow:auto;margin:0;padding:10px;white-space:pre;font:13px/1.6 monospace;tab-size:4}
+.code-preview-numbers{color:var(--quiet);text-align:right;user-select:none}
+.code-preview-controls input{width:7ch}
+.code-tree-file{max-width:100%;text-align:left;overflow-wrap:anywhere}
+@media(max-width:1119px){
+  .code-body:has(.code-preview:not([hidden])){grid-template-columns:240px minmax(0,1fr)}
+  .code-preview{position:absolute;inset:0 0 0 auto;width:min(560px,100%);z-index:2}
+}
+@media(max-width:900px){
+  .code-body:has(.code-preview:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  .code-body:has(.code-tree:not([hidden])){
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .code-tree{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
+}
+@media(max-width:720px){
+  .code-preview{width:100%}
+}
+.code-model-row .field{max-width:380px}
+.code-model-row .pick-box select{width:100%}
+.code-model-note{margin:4px 0 0;color:var(--quiet);font-size:12px}
+.composer .fit-warn{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px}
+.fit-warn>.icon{width:18px;height:18px;color:var(--warn);flex:none}.fit-warn p{flex:1 1 260px;margin:0;font-size:13px;color:var(--ink)}
+.composer .fit-warn .button{flex:0 1 auto;width:auto;height:auto;padding:5px 10px;font-size:13px;white-space:normal;text-align:left}
+.chip.too-big{border-color:var(--warn)}
+@media(max-width:720px){.fit-warn p{flex-basis:calc(100% - 30px)}.fit-warn .button{margin-left:30px}}
+.layout:has(.shell[data-page=dashboardPage]) #hardware{display:none}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pages{grid-row:2;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;min-width:0}.pages>*{grid-area:1/1}
 /* Hidden pages keep their size, so an answer being written and the scroll position carry on. */
@@ -230,6 +279,39 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .choice .icon{color:var(--accent)}.choice span span{display:block;color:var(--quiet);font-size:13px}.choice:hover:not(:disabled){border-color:var(--accent)}
 .reasoning .excerpt{max-height:340px;overflow:auto}.live{color:var(--quiet);font-style:italic}
 @media(min-width:1500px){.bar .pick-box .icon:first-child{display:block}.bar select{padding-left:38px}}
+@media(min-width:1120px){
+  .home-banner{
+    min-height:clamp(108px,13vh,146px);
+  }
+  .home{
+    max-width:1480px;
+  }
+  .panels{
+    grid-template-columns:minmax(0,1fr)
+                          minmax(0,1.44fr)
+                          minmax(0,1.3fr);
+  }
+  .libs ul{
+    max-height:clamp(320px,55vh,680px);
+    flex:1;
+    gap:2px;
+  }
+  .libs .lib{
+    padding-block:6px;
+  }
+  #recentList{
+    list-style:none;
+    padding:0;
+    margin:0;
+    flex:1;
+  }
+  #recentList li+li{
+    border-top:1px solid var(--line);
+  }
+  #recentList .lib{
+    padding:10px 4px;
+  }
+}
 @media(max-width:1119px){.home-banner{justify-items:end;min-height:140px}.art{width:calc(100% - 440px)}.art.right{display:none}.panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1119px){.library-list{grid-template-columns:minmax(0,1fr)}.list .library{display:flex}.list .library>*{width:100%}.list .library-counts{flex-direction:row}}
 @media(max-width:900px){.tile:not(.off) span{display:none}}
@@ -329,7 +411,14 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 <div class="layout">
 <aside class="side" aria-label="Navigation and status">
   <div class="brand"><svg class="icon mark" aria-hidden="true"><use href="#i-brain"/></svg><div>Spectre Studio<div class="sub">Local AI Learning &amp; Reference</div></div></div>
-  <nav aria-label="Pages"><button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button><button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button><button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button><button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button><button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button></nav>
+  <nav aria-label="Pages">
+    <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
+    <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button>
+    <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+    <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
+    <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
+    <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
+  </nav>
   <section class="model-card" aria-label="Model">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
     <div class="pick-box" id="modelPick"><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
@@ -412,6 +501,92 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
+  </div>
+</section>
+<section class="main away" id="codePage" aria-label="Code">
+  <h1 class="sr">Code</h1>
+  <div class="code-model-row">
+    <div>
+      <div class="field wide">
+        <label for="codeModel">Model</label>
+        <div class="pick-box">
+          <select id="codeModel" aria-describedby="codeModelNote" disabled>
+            <option>Checking models…</option>
+          </select>
+          <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </div>
+      </div>
+      <p class="code-model-note" id="codeModelNote" role="status" hidden></p>
+    </div>
+    <div class="code-notes-field">
+      <label><input type="checkbox" id="codeUseNotes">Use my notes</label>
+      <div class="pick-box" id="codeNotesLibrary" hidden>
+        <select id="codeLibrary" aria-label="Library to search" disabled>
+          <option value="">Choose a library…</option>
+        </select>
+        <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </div>
+    </div>
+    <div id="codeWorkspaceControls" hidden>
+      <div class="code-workspace-field">
+        <button type="button" class="button" id="codeWorkspacePick"
+                aria-describedby="codeWorkspaceName codeWorkspaceMessage">
+          <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+          <span>Choose folder…</span>
+        </button>
+        <span id="codeWorkspaceName"></span>
+        <label for="codePermission">Permission</label>
+        <div class="pick-box">
+          <select id="codePermission">
+            <option>Read-only</option>
+            <option disabled>Ask before editing · not available yet</option>
+            <option disabled>Ask before running · not available yet</option>
+          </select>
+          <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </div>
+      </div>
+      <p class="code-model-note" id="codeWorkspaceMessage" role="status"></p>
+      <p class="code-model-note" id="codeToolState" role="status" hidden></p>
+    </div>
+  </div>
+  <div class="code-body">
+    <details class="code-tree" id="codeTree" hidden>
+      <summary>Files</summary>
+      <div id="codeTreeRoot"></div>
+    </details>
+    <div class="scroll">
+      <div class="thread" id="codeThread"></div>
+    </div>
+    <aside class="code-preview" id="codePreview" aria-labelledby="codePreviewTitle" hidden>
+      <div class="code-preview-head">
+        <h2 id="codePreviewTitle">File preview</h2>
+        <button type="button" class="button" id="codePreviewClose">Close</button>
+      </div>
+      <p class="code-tree-note">Read-only preview · Nothing is sent to the model until you ask.</p>
+      <div id="codePreviewStatus" role="status"></div>
+      <pre class="code-block code-preview-code" id="codePreviewText" hidden></pre>
+      <div class="code-preview-controls" id="codePreviewControls" hidden>
+        <button type="button" class="button primary" id="codeAskFile">Ask about this file</button>
+        <button type="button" class="button" id="codeAskLines" hidden>Attach shown lines</button>
+        <button type="button" class="button" id="codePreviewNext">Show next lines</button>
+        <form id="codePreviewJump">
+          <label for="codePreviewLine">Go to line</label>
+          <input type="number" id="codePreviewLine" min="1" step="1" required>
+          <button type="submit" class="button">Go</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+  <div class="bottom">
+    <form class="composer" id="codeForm">
+      <div class="fit-warn" id="codeFitWarn" role="alert" hidden></div>
+      <div class="attachments" id="codeAttachments" aria-live="polite" hidden></div>
+      <textarea id="codeQuestion" rows="1" maxlength="4000" aria-label="Your coding question"
+                placeholder="Ask a coding question…"></textarea>
+      <button type="submit" class="send primary" aria-label="Ask" title="Ask" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+      </button>
+    </form>
   </div>
 </section>
 <section class="main away" id="librariesPage" aria-label="Knowledge Libraries">
@@ -559,6 +734,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
 const el={library:$('library'), scope:$('scope'), model:$('model'), mode:$('mode'), form:$('form'), question:$('question'), send:$('send'), thread:$('thread'), scroll:$('scroll'), welcome:$('welcome'), starters:$('starters'), message:$('message')};
+const codeForm=$('codeForm'), codeQuestion=$('codeQuestion'), codeSend=codeForm.querySelector('[type=submit]');
+let codeConversationId=null;
+let codeWorkspace=null;
+let codeWorkspaceAttachment=null;
+$('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='', backendName='';
 let agentWorkspace=null;
 // Agent needs the desktop app's folder dialog, so browser mode has no Agent option.
@@ -601,7 +781,34 @@ function showModelState(state){
 function searchesNotes(mode=el.mode.value){
   return mode!=='agent'&&(mode!=='code'||$('codeNotes').checked);
 }
+function codeToolsEnabled(){
+  return Boolean(codeWorkspace)&&
+    codeModels.some(model=>model.id===selectedCodeModel&&model.tools===true);
+}
 function controls(){
+  $('codeAskFile').disabled=busy||stopped;
+  $('codeAskLines').disabled=busy||stopped;
+  const removeCodeAttachment=$('codeAttachments').querySelector('.remove');
+  if(removeCodeAttachment) removeCodeAttachment.disabled=busy||stopped;
+  $('codeWorkspacePick').disabled=busy||stopped;
+  $('codeWorkspacePick').lastElementChild.textContent=codeWorkspace?'Change folder…':'Choose folder…';
+  $('codeWorkspaceName').textContent=codeWorkspace?.name||'';
+  const codeToolState=$('codeToolState');
+  codeToolState.hidden=!codeWorkspace;
+  codeToolState.textContent=!codeWorkspace?'':codeToolsEnabled()
+    ?'Workspace tools enabled · Read-only'
+    :selectedCodeModel
+      ?'Workspace tools unavailable · Select a model that reports tool support.'
+      :'Select a model with tool support to use this folder.';
+  $('codeModel').disabled=busy||stopped||!codeModels.length;
+  codeQuestion.disabled=busy||stopped;
+  const useCodeNotes=$('codeUseNotes').checked, codeLibrary=$('codeLibrary');
+  $('codeUseNotes').disabled=busy||stopped;
+  $('codeNotesLibrary').hidden=!useCodeNotes;
+  codeLibrary.disabled=busy||stopped||!useCodeNotes||codeLibrary.options.length<2;
+  showCodeFit();
+  codeSend.disabled=busy||stopped||!codeQuestion.value.trim()||(useCodeNotes&&!codeLibrary.value)||
+    codeFit()==='too-large';
   const code=el.mode.value==='code';
   const agent=el.mode.value==='agent';
   const scopeNeeded=searchesNotes();
@@ -1131,7 +1338,14 @@ for(const dialog of document.querySelectorAll('dialog')){
 function onDashboard(){return $('shell').dataset.page==='dashboardPage'}
 function showPage(name){
   $('shell').dataset.page=name;
-  for(const [page,nav] of [['dashboardPage','navDashboard'],['librariesPage','navLibraries'],['chatPage','navChat'],['chatsPage','navChats'],['documentsPage','navDocuments']]){
+  for(const [page,nav] of [
+    ['dashboardPage','navDashboard'],
+    ['librariesPage','navLibraries'],
+    ['chatPage','navChat'],
+    ['codePage','navCode'],
+    ['chatsPage','navChats'],
+    ['documentsPage','navDocuments']
+  ]){
     const on=page===name;
     $(page).classList.toggle('away',!on);
     if(on) $(nav).setAttribute('aria-current','page');
@@ -1171,6 +1385,16 @@ async function refreshLibrary(){
 function problems(out){return [out.library_problem,...out.starter_problems].filter(Boolean)}
 // Which version of libraries.toml the page shows, and whether it has comments.
 let revision='', comments=false;
+function showCodeLibraries(){
+  const picker=$('codeLibrary'), previous=picker.value;
+  const choices=libraries.filter(group=>group.id!=='unsorted'&&group.courses.length);
+  const named=choices.find(group=>group.name==='Computing & IT');
+  const categorized=choices.find(group=>group.category==='Computing & IT');
+  const placeholder=new Option(choices.length?'Choose a library…':'No searchable libraries','');
+  picker.replaceChildren(placeholder,...choices.map(group=>new Option(group.name,group.id)));
+  if(choices.some(group=>group.id===previous)) picker.value=previous;
+  else if(!previous) picker.value=(named||categorized)?.id||'';
+}
 function showCourses(out){
   const list=out.courses, searched=()=>JSON.stringify([el.scope.value,[...scopeCourses()].sort()]), before=searched(), known=indexed.length>0;
   const fits=(library,scope)=>library&&(scope===('library:'+library.id)?library.id!=='unsorted'&&library.courses.length:
@@ -1178,6 +1402,7 @@ function showCourses(out){
   let scope=el.scope.value, chosen=el.library.value;
   indexed=list;
   libraries=out.libraries;
+  showCodeLibraries();
   starters=out.starters;
   library='ready';stats=out.stats;
   revision=out.library_revision;comments=out.library_comments;
@@ -1249,19 +1474,23 @@ el.scroll.addEventListener('scroll',()=>{
 function bottom(){if(follow) el.scroll.scrollTop=el.scroll.scrollHeight}
 // The answer is finished: show it from its question, unless the student scrolled away.
 function land(turn){if(follow) turn.scrollIntoView({block:'start'})}
-function addTurn(question,imageUrl){
-  el.welcome.hidden=true;
+function makeTurn(question,imageUrl,pendingText){
   const turn=make('article','turn');
   const you=make('div','you'), bubble=make('div','bubble');
   if(imageUrl){const shot=make('img','shot');shot.src=imageUrl;shot.alt='Attached image';bubble.append(shot)}
   bubble.append(question);
   you.append(bubble,avatar('user'));
-  const reply=make('div','answer','Searching your notes and asking the study model…');
+  const reply=make('div','answer',pendingText);
   const label=make('div','reply-label','Spectre Studio');
   turn.append(you,avatar('brain','ai'),label,reply);
-  el.thread.append(turn);
-  follow=true;dragging=false;bottom();
   return {turn,reply,label};
+}
+function addTurn(question,imageUrl){
+  el.welcome.hidden=true;
+  const result=makeTurn(question,imageUrl,'Searching your notes and asking the study model…');
+  el.thread.append(result.turn);
+  follow=true;dragging=false;bottom();
+  return result;
 }
 // Collapsible reasoning. Plain text only, so nothing in it can become HTML.
 function addReasoning(parent,text){
@@ -1770,6 +1999,57 @@ async function ask(question,mode,files=[],image=null,code=null,options={}){
     notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
+codeQuestion.addEventListener('input',controls);
+$('codeUseNotes').addEventListener('change',controls);
+$('codeLibrary').addEventListener('change',controls);
+codeQuestion.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+    event.preventDefault();
+    if(!codeSend.disabled) codeForm.requestSubmit(codeSend);
+  }
+});
+codeForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const question=codeQuestion.value.trim();
+  const notes=$('codeUseNotes').checked?$('codeLibrary').selectedOptions[0]:null;
+  if(codeSend.disabled||!question) return;
+  const attachment=codeWorkspaceAttachment;
+  const useTools=codeToolsEnabled();
+  const workspace=useTools||attachment?codeWorkspace:null;
+  busy=true;
+  controls();
+  const {turn,reply,label}=makeTurn(question,null,'Asking the Code assistant…');
+  $('codeThread').append(turn);
+  turn.scrollIntoView({block:'nearest'});
+  try{
+    const data={question};
+    if(workspace) data.workspace_id=workspace.workspace_id;
+    if(useTools) data.use_tools=true;
+    if(attachment) data.ask_file=attachment.selection;
+    if(notes){
+      data.search_notes=true;
+      data.library_id=notes.value;
+    }
+    if(codeConversationId) data.conversation_id=codeConversationId;
+    const result=await apiWhenFree('code-ask',data);
+    codeConversationId=result.conversation_id;
+    codeQuestion.value='';
+    setCodeAttachment(null);
+    if(result.model) label.textContent='Spectre Studio · '+result.model;
+    const citations=notes?addSources(turn,result.sources||[],null,{
+      files:[],label:notes.textContent+' library (all courses)'
+    }):[];
+    showAnswer(reply,result.answer,citations);
+    addReasoning(turn,result.reasoning);
+  }catch(error){
+    reply.textContent=error.message;
+    reply.classList.add('error');
+  }finally{
+    busy=false;
+    controls();
+    if($('shell').dataset.page==='codePage') codeQuestion.focus({preventScroll:true});
+  }
+});
 el.question.addEventListener('input',controls);
 $('codeNotes').addEventListener('change',controls);
 el.mode.addEventListener('change',()=>{
@@ -1778,6 +2058,238 @@ el.mode.addEventListener('change',()=>{
   showPlaceholder();
   controls();
   el.question.focus();
+});
+const codeTreeCompact=matchMedia('(max-width:900px)');
+codeTreeCompact.addEventListener('change',()=>{
+  $('codeTree').open=!codeTreeCompact.matches;
+});
+let codePreview=null;
+function setCodeAttachment(attachment){
+  codeWorkspaceAttachment=attachment;
+  const container=$('codeAttachments');
+  container.replaceChildren();
+  container.hidden=!attachment;
+  if(!attachment) return;
+  const {path,start,end}=attachment.selection;
+  const chip=make('div','chip'), label=make('span','label');
+  const name=make('b','',path.split('/').at(-1));
+  name.title=path;
+  const range=start===end?'Line '+start:'Lines '+start+'–'+end;
+  const unknown=make('small','fit-unknown','Context size unknown. This may be too large.');
+  unknown.hidden=true;
+  label.append(name,make('small','',range+' · ≈'+attachment.tokens.toLocaleString()+' tokens'),unknown);
+  const remove=make('button','remove');
+  remove.type='button';
+  remove.setAttribute('aria-label','Remove attached file '+name.textContent);
+  remove.append(icon('x'));
+  remove.onclick=()=>{
+    setCodeAttachment(null);
+    controls();
+    codeQuestion.focus();
+  };
+  chip.append(icon('file'),label,remove);
+  container.append(chip);
+}
+// Pre-send fit check: the attached lines, the question and the system prompt, with about 25% of the
+// Code model's loaded context kept for the answer. Estimates round up; the server checks every request.
+function codeFit(){
+  const attachment=codeWorkspaceAttachment;
+  if(!attachment) return 'none';
+  if(!codeContext) return 'unknown';
+  const room=codeContext-Math.ceil(codeContext/4)-codePromptTokens-Math.ceil(codeQuestion.value.trim().length/3);
+  return attachment.tokens<=room?'fits':'too-large';
+}
+function showCodeFit(){
+  const fit=codeFit(), warn=$('codeFitWarn'), attachment=codeWorkspaceAttachment;
+  $('codeAttachments').querySelector('.chip')?.classList.toggle('too-big',fit==='too-large');
+  const unknown=$('codeAttachments').querySelector('.fit-unknown');
+  if(unknown) unknown.hidden=fit!=='unknown';
+  if(fit!=='too-large'){
+    warn.hidden=true;
+    warn.replaceChildren();
+    delete warn.dataset.text;
+    return;
+  }
+  const {path,start,end}=attachment.selection, shown=attachment.shown;
+  const model=codeModels.find(item=>item.id===selectedCodeModel)?.name||'the Code model';
+  const message=(start===end?'Line '+start+' is':'Lines '+start+'–'+end+' are')+' about '+
+    attachment.tokens.toLocaleString()+' tokens. With the question, instructions and room for the answer, '+
+    'that’s more than '+model+'’s loaded context of '+codeContext.toLocaleString()+' tokens. Nothing has been sent.';
+  const useShown=shown&&(shown.start!==start||shown.end!==end);
+  const label=useShown?'Use lines '+shown.start+'–'+shown.end+' instead (≈'+shown.tokens.toLocaleString()+' tokens)':'';
+  if(warn.dataset.text!==message+label){   // rebuilt only when it changes, so typing doesn't re-announce it
+    warn.dataset.text=message+label;
+    const text=make('p');
+    text.append(make('strong','',path.split('/').at(-1)+' is too large for this question.'),' '+message);
+    warn.replaceChildren(icon('alert'),text);
+    if(useShown){
+      const button=make('button','button',label);
+      button.type='button';
+      button.onclick=()=>{
+        if(busy||stopped) return;
+        setCodeAttachment({selection:{...attachment.selection,start:shown.start,end:shown.end},tokens:shown.tokens,shown});
+        controls();
+        codeQuestion.focus();
+      };
+      warn.append(button);
+    }
+  }
+  const button=warn.querySelector('button');
+  if(button) button.disabled=busy||stopped;
+  warn.hidden=false;
+}
+function attachCodePreview(request,start,end,tokens,shown){
+  if(busy||stopped||codePreview!==request||codeWorkspace!==request.workspace) return;
+  setCodeAttachment({
+    selection:{workspace_id:request.workspace.workspace_id,path:request.path,start,end},
+    tokens,shown
+  });
+  closeCodePreview(false);
+  controls();
+  codeQuestion.focus();
+}
+function closeCodePreview(restoreFocus=true){
+  const trigger=codePreview?.trigger;
+  codePreview=null;
+  $('codePreview').hidden=true;
+  $('codePreviewText').replaceChildren();
+  if(restoreFocus&&trigger?.isConnected) trigger.focus();
+}
+async function showCodePreview(workspace,path,trigger,start=1){
+  if(codeWorkspace!==workspace) return;
+  const request={workspace,path,trigger};
+  codePreview=request;
+  $('codePreview').hidden=false;
+  $('codePreviewTitle').textContent=path;
+  $('codePreviewStatus').textContent='Reading file…';
+  $('codePreviewText').hidden=true;
+  $('codePreviewText').replaceChildren();
+  $('codePreviewControls').hidden=true;
+  $('codePreviewClose').focus();
+  try{
+    const out=await api('workspace-preview',{workspace_id:workspace.workspace_id,path,start_line:start});
+    if(codePreview!==request||codeWorkspace!==workspace) return;
+    if(out.kind!=='text'){
+      $('codePreviewStatus').textContent=out.message;
+      return;
+    }
+    if(!out.total_lines){
+      $('codePreviewStatus').textContent='This file is empty.';
+      return;
+    }
+    $('codePreviewStatus').textContent='Lines '+out.start_line+'–'+out.end_line+' of '+out.total_lines;
+    const numbers=make('span','code-preview-numbers',out.lines.map((_,i)=>out.start_line+i).join('\n'));
+    numbers.setAttribute('aria-hidden','true');
+    const language=out.path.split('/').at(-1).split('.').at(-1);
+    const code=answerCode(out.lines.join('\n'),language,true).querySelector('pre code');
+    $('codePreviewText').replaceChildren(numbers,code);
+    $('codePreviewText').hidden=false;
+    $('codePreviewText').scrollTo(0,0);
+    const next=$('codePreviewNext');
+    next.hidden=out.end_line>=out.total_lines;
+    next.onclick=()=>showCodePreview(workspace,path,trigger,out.end_line+1);
+    $('codePreviewLine').max=out.total_lines;
+    $('codePreviewLine').value=out.start_line;
+    const shownLines={start:out.start_line,end:out.end_line,tokens:out.shown_tokens};
+    $('codeAskFile').onclick=()=>attachCodePreview(request,1,out.total_lines,out.file_tokens,shownLines);
+    const shown=$('codeAskLines');
+    shown.hidden=out.start_line===1&&out.end_line===out.total_lines;
+    shown.onclick=()=>attachCodePreview(request,out.start_line,out.end_line,out.shown_tokens,shownLines);
+    $('codePreviewControls').hidden=false;
+  }catch(error){
+    if(codePreview===request) $('codePreviewStatus').textContent=error.message;
+  }
+}
+$('codePreviewClose').onclick=()=>closeCodePreview();
+$('codePreview').addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    event.preventDefault();
+    closeCodePreview();
+  }
+});
+$('codePreviewJump').onsubmit=event=>{
+  event.preventDefault();
+  if(codePreview){
+    const {workspace,path,trigger}=codePreview;
+    showCodePreview(workspace,path,trigger,$('codePreviewLine').valueAsNumber);
+  }
+};
+async function loadCodeDirectory(workspace,path,container){
+  container.replaceChildren(make('p','code-tree-note','Reading folder…'));
+  try{
+    const out=await api('workspace-list',{workspace_id:workspace.workspace_id,path});
+    if(codeWorkspace!==workspace) return false;
+    const list=make('ul');
+    for(const entry of out.entries){
+      const row=make('li');
+      if(entry.kind==='directory'){
+        const folder=make('details'), contents=make('div');
+        const child=path==='.'?entry.name:path+'/'+entry.name;
+        let loaded=false, pending=false;
+        folder.append(make('summary','',entry.name),contents);
+        folder.addEventListener('toggle',async()=>{
+          if(!folder.open||loaded||pending||codeWorkspace!==workspace) return;
+          pending=true;
+          loaded=await loadCodeDirectory(workspace,child,contents);
+          pending=false;
+        });
+        row.append(folder);
+      }else{
+        const file=make('button','button code-tree-file',entry.name);
+        file.type='button';
+        const child=path==='.'?entry.name:path+'/'+entry.name;
+        file.onclick=()=>showCodePreview(workspace,child,file);
+        row.append(file);
+      }
+      list.append(row);
+    }
+    container.replaceChildren(list);
+    if(!out.entries.length) container.append(make('p','code-tree-note','No readable files or folders.'));
+    if(out.incomplete) container.append(make('p','code-tree-note','Only some entries are shown. This folder exceeded the listing limit.'));
+    return true;
+  }catch(error){
+    if(codeWorkspace===workspace) container.replaceChildren(make('p','code-tree-note error',error.message));
+    return false;
+  }
+}
+function changeCodeWorkspace(workspace){
+  closeCodePreview(false);
+  setCodeAttachment(null);
+  codeWorkspace=workspace;
+  codeConversationId=null;
+  $('codeThread').replaceChildren();
+  const tree=$('codeTree'), root=$('codeTreeRoot');
+  tree.hidden=!workspace;
+  tree.open=Boolean(workspace)&&!codeTreeCompact.matches;
+  root.replaceChildren();
+  if(workspace) loadCodeDirectory(workspace,'.',root);
+}
+$('codeWorkspacePick').addEventListener('click',async()=>{
+  if(busy||stopped) return;
+  busy=true;
+  controls();
+  const message=$('codeWorkspaceMessage');
+  message.textContent='';
+  message.classList.remove('error');
+  let picked=false;
+  try{
+    const result=await api('workspace-pick');
+    if(!result.cancelled){
+      changeCodeWorkspace(result);
+      agentWorkspace=null;
+      picked=true;
+      message.textContent='Selected folder: '+result.name;
+    }
+  }catch(error){
+    message.textContent=error.message;
+    message.classList.add('error');
+  }finally{
+    busy=false;
+    controls();
+    if($('shell').dataset.page==='codePage'){
+      (picked?codeQuestion:$('codeWorkspacePick')).focus();
+    }
+  }
 });
 $('workspacePick').addEventListener('click',async()=>{
   if(busy||stopped||el.mode.value!=='agent') return;
@@ -1788,6 +2300,10 @@ $('workspacePick').addEventListener('click',async()=>{
     const result=await api('workspace-pick');
     if(!result.cancelled){
       agentWorkspace=result;
+      if(codeWorkspace){
+        changeCodeWorkspace(null);
+        $('codeWorkspaceMessage').textContent='Choose a folder again for Code. Chat Agent changed the active folder.';
+      }
       picked=true;
       reset();
     }
@@ -1969,9 +2485,68 @@ el.model.addEventListener('change',()=>{
   if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
   chooseModel(wanted);
 });
-let loadPlan=null;
-function openLoad(plan,changed){
-  loadPlan=plan;
+let codeModels=[], selectedCodeModel='', codeContext=null, codePromptTokens=0;
+function codeModelNote(text,error=false){
+  const note=$('codeModelNote');
+  note.textContent=text;
+  note.hidden=!text;
+  note.classList.toggle('error',error);
+}
+function showCodeModels(out){
+  const picker=$('codeModel');
+  codeModels=out.models;
+  selectedCodeModel=out.model||'';
+  codeContext=out.context??null;
+  codePromptTokens=out.prompt_tokens||0;
+  picker.replaceChildren(...codeModels.map(model=>new Option(capText(model),model.id)));
+  if(!codeModels.some(model=>model.id===selectedCodeModel)){
+    picker.prepend(new Option(codeModels.length?'Select a model…':'No models available',''));
+  }
+  picker.value=selectedCodeModel;
+  codeModelNote(out.saved?'Saved as your Code assistant':'');
+  controls();
+}
+async function refreshCodeModels(){
+  try{showCodeModels(await api('code-model'))}
+  catch(error){codeModelNote(error.message,true)}
+}
+$('codeModel').addEventListener('change',async event=>{
+  const picker=event.currentTarget, wanted=picker.value;
+  picker.value=selectedCodeModel;
+  if(!wanted||busy||stopped) return;
+  busy=true;
+  controls();
+  let plan;
+  try{
+    plan=await api('model-plan',{model:wanted});
+  }catch(error){codeModelNote(error.message,true)}
+  finally{busy=false;controls()}
+  if(!plan) return;
+  if(plan.model.state==='loaded') await switchCodeModel(plan,[],false);
+  else openLoad(plan,false,switchCodeModel);
+});
+async function switchCodeModel(plan,unload,allowLoad=true){
+  busy=true;
+  controls();
+  codeModelNote(plan.model.state==='loaded'?'Saving model…':'Loading model…');
+  let out;
+  try{
+    out=await apiWhenFree('code-model-pick',{
+      model:plan.model.id,unload,allow_load:allowLoad
+    });
+  }catch(error){codeModelNote(error.message,true)}
+  finally{busy=false;controls()}
+  if(out?.confirm){
+    codeModelNote('');
+    openLoad(out.confirm,true,switchCodeModel);
+  }else if(out){
+    showCodeModels(out);
+    pollModel();
+  }
+}
+let loadRequest=null;
+function openLoad(plan,changed,confirm=switchModel){
+  loadRequest={plan,confirm};
   showModels(modelOptions,activeModel);   // the picker stays on the model in use until Load
   const name=plan.model.name, size=modelSize(plan.model.size);
   const unload=plan.unload.filter(item=>item.checked), kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
@@ -1993,10 +2568,10 @@ function openLoad(plan,changed){
 }
 $('loadForm').onsubmit=e=>{
   e.preventDefault();
-  const plan=loadPlan;
+  const {plan,confirm}=loadRequest;
   loadConfirmed=true;
   $('loadDialog').close();
-  switchModel(plan,plan.unload.filter(item=>item.checked).map(item=>item.id));
+  confirm(plan,plan.unload.filter(item=>item.checked).map(item=>item.id));
 };
 // Cancel, Esc and Load all put the picker back on the model in use. A confirmed load then updates it.
 $('loadDialog').addEventListener('close',()=>{
@@ -2110,6 +2685,11 @@ $('hardware').addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{if(compact.matches&&!$('hardware').contains(e.target)) $('hardware').open=false});
 $('navDashboard').onclick=()=>showPage('dashboardPage');
 $('navChat').onclick=()=>{showPage('chatPage');el.question.focus()};
+$('navCode').onclick=()=>{
+  showPage('codePage');
+  codeQuestion.focus();
+  refreshCodeModels();
+};
 $('navLibraries').onclick=$('homeBrowse').onclick=()=>showPage('librariesPage');
 $('homeLibrary').addEventListener('change',()=>pickHome($('homeLibrary').value));
 $('homeAsk').onclick=()=>askHome('explain');
