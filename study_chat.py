@@ -2608,6 +2608,40 @@ def generate_answer(model_id, messages, *, label="", tools=None, context=None, s
     return answer, reasoning, tool_log
 
 
+def answer_general_question(data):
+    """Answer from recent General turns after the latest context boundary."""
+    from chats import general_context, load_general, save_general_turn
+
+    question = data.get("question")
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
+        raise AppError("Enter a question of up to 4,000 characters.")
+    question = question.strip()
+    turns = general_context(general_history(load_general))[-8:]
+    chosen = answer_model("chat", CHAT_CHOICE)
+    context = chosen.get("context")
+    budget = None if context is None else context - (context + 3) // 4
+    system = {"role": "system", "content": "You are Spectre Studio's general assistant. "
+              "Answer clearly and say when you are unsure."}
+    current = {"role": "user", "content": question}
+    history = []
+    for turn in reversed(turns):
+        candidate = [
+            {"role": "user", "content": turn["question"]},
+            {"role": "assistant", "content": turn["answer"]},
+            *history,
+        ]
+        if budget is not None and estimated_model_input_tokens(
+            {"messages": [system, *candidate, current]}
+        ) > budget:
+            break
+        history = candidate
+    answer, _, _ = generate_answer(
+        chosen["instance"], [system, *history, current], label=chosen["name"], context=context
+    )
+    entry = general_history(lambda folder: save_general_turn(folder, question, answer))
+    return {"entry": entry, "model": chosen["name"]}
+
+
 def ask(data):
     """Answer a question, then save it to its chat. Errors, file choices and
     needs-context replies return early and are never saved."""
@@ -3935,6 +3969,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             elif self.path == "/api/general-fresh":
                 from chats import start_general_fresh
                 result = {"entry": general_history(start_general_fresh)}
+            elif self.path == "/api/general-ask":
+                result = answer_general_question(data)
             elif self.path == "/api/code-ask":
                 result = answer_code_question(data)
             elif self.path in ("/api/code-apply", "/api/code-reject", "/api/code-undo"):
