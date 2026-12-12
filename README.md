@@ -130,3 +130,9 @@ Reopen Spectre Studio or click **Update index** to see your changes. Courses wit
 ## How this was built
 
 I designed Spectre Studio, tested it on my own hardware, and directed every change, working with AI coding assistants to write and review much of the code. I'm studying Computer Science (AI-Assisted Software Engineering) at UNC Charlotte, and this project is how I learned RAG, embeddings, vector databases and local LLM tooling hands-on.
+
+## Development checkpoint · Private Memory
+
+General is available on `main`. On `codex/private-memory`, the storage module and local routes can list, add, edit and delete explicitly saved memories in the current Windows user's local app data. The backend checkpoint is `5467344`. All 405 Python tests passed, including tests that use temporary profiles to verify memory access and separation from chat history.
+
+Next, connect the approved **Memory** panel to those routes and verify **Remember this**, **Edit** and **Delete** on a scratch copy at desktop and minimum window sizes. Then wire a bounded amount of saved memory into General replies and verify that **Start fresh** clears earlier conversation context while keeping saved memories available. The panel and use of memories in replies are pending.
