@@ -672,6 +672,29 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .activity-steps{list-style:none;margin:0;padding:0}.activity-steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);line-height:1.4;overflow-wrap:anywhere}
 .activity-steps .icon{flex:none;width:16px;height:16px;margin-top:2px;color:var(--good)}.activity-steps .refused .icon{color:var(--warn)}
 .tool-meter{margin:6px 0 10px;color:var(--quiet);font-size:12px}
+#generalPage{grid-template-rows:auto minmax(0,1fr) auto;background:var(--deck)}
+#generalPage.away{overflow:hidden;contain:paint}
+.general-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 22px;border-bottom:1px solid var(--edge);background:var(--side)}
+.general-head h1{margin:0;font-size:20px}
+.general-head p,.general-help{margin:0;color:var(--quiet);font-size:13px}
+.general-actions{display:flex;flex-wrap:wrap;gap:8px}
+.general-body{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:0;position:relative}
+#generalThread{min-height:0}
+.general-history{min-width:0;overflow:auto;padding:16px;border-left:1px solid var(--edge);background:var(--side)}
+.general-history h2{margin:0 0 10px;font-size:15px}
+.general-results{display:grid;gap:8px;margin-top:12px}
+.general-hit{display:grid;gap:4px;min-width:0;text-align:left;overflow-wrap:anywhere}
+.general-hit small{color:var(--quiet)}
+.general-fresh-marker{margin:12px 0 24px;padding:8px 0;border-block:1px solid var(--edge);text-align:center;color:var(--quiet)}
+#generalThread :is(.bubble,.answer):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#generalPage .bottom{background:var(--deck)}
+#generalSearchToggle{display:none}
+@media(max-width:760px){
+  .general-head{padding:8px 12px}
+  .general-body{grid-template-columns:minmax(0,1fr)}
+  #generalSearchToggle{display:inline-flex}
+  .general-history{position:absolute;inset:0 0 0 auto;z-index:2;width:min(340px,100%)}
+}
 </style>
 </head>
 <body>
@@ -740,6 +763,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <nav aria-label="Pages">
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button>
+    <button type="button" class="nav" id="navGeneral"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>General</button>
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
     <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
@@ -862,6 +886,35 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
+  </div>
+</section>
+<section class="main away" id="generalPage" aria-labelledby="generalTitle">
+  <header class="general-head">
+    <div><h1 id="generalTitle">General</h1><p>One conversation · <span id="generalModel">Local model</span></p></div>
+    <div class="general-actions">
+      <button type="button" class="button" id="generalSearchToggle" aria-controls="generalHistory" aria-expanded="false">Search history</button>
+      <button type="button" class="button" id="generalFresh" disabled>Start fresh</button>
+    </div>
+  </header>
+  <div class="general-body">
+    <section class="scroll" id="generalScroll" aria-label="Conversation">
+      <div class="thread" id="generalThread">
+        <div class="welcome" id="generalWelcome" hidden><h2>Ask anything</h2><p>Ask a question, draft something, or think through an idea.</p></div>
+      </div>
+    </section>
+    <aside class="general-history" id="generalHistory" aria-labelledby="generalHistoryTitle" hidden>
+      <h2 id="generalHistoryTitle">Search history</h2>
+      <input type="search" id="generalSearch" aria-label="Search conversation history" placeholder="Search questions and answers…" maxlength="120">
+      <div class="general-results" id="generalSearchResults"></div>
+      <p class="general-help" id="generalSearchStatus" role="status"></p>
+    </aside>
+  </div>
+  <div class="bottom">
+    <form class="composer" id="generalForm">
+      <textarea id="generalQuestion" rows="1" maxlength="4000" aria-label="Your question" placeholder="Ask anything…" disabled></textarea>
+      <button type="submit" class="send primary" id="generalSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+    </form>
+    <p class="foot" id="generalStatus" role="status">Start fresh keeps searchable history and starts a new context.</p>
   </div>
 </section>
 <section class="main away" id="codePage" aria-label="Code">
@@ -1284,6 +1337,7 @@ function codeToolsEnabled(){
     codeModels.some(model=>model.id===selectedCodeModel&&model.tools===true);
 }
 function controls(){
+  generalControls();
   $('codeAskFile').disabled=busy||stopped;
   $('codeAskLines').disabled=busy||stopped;
   $('codeClip').disabled=busy||stopped;
@@ -1945,6 +1999,7 @@ function showPage(name){
   for(const [page,nav] of [
     ['dashboardPage','navDashboard'],
     ['librariesPage','navLibraries'],
+    ['generalPage','navGeneral'],
     ['chatPage','navChat'],
     ['codePage','navCode'],
     ['chatsPage','navChats'],
@@ -3756,6 +3811,146 @@ $('hardware').addEventListener('keydown',e=>{
   if(e.key==='Escape'&&compact.matches){$('hardware').open=false;$('hardware').querySelector('summary').focus()}
 });
 document.addEventListener('pointerdown',e=>{if(compact.matches&&!$('hardware').contains(e.target)) $('hardware').open=false});
+const generalQuestion=$('generalQuestion'), generalScroll=$('generalScroll');
+const generalNarrow=matchMedia('(max-width:760px)');
+const generalHint='Start fresh keeps searchable history and starts a new context.';
+let generalEntries=[], generalReady=false, generalLoading=false, generalSearchOpen=false;
+function generalControls(){
+  const disabled=busy||stopped||!generalReady;
+  generalQuestion.disabled=disabled;
+  $('generalFresh').disabled=disabled;
+  $('generalSend').disabled=disabled||!generalQuestion.value.trim();
+}
+function generalStatus(message,error=false){
+  const status=$('generalStatus');
+  status.textContent=message;
+  status.classList.toggle('error',error);
+}
+function showGeneralHistory(open){
+  generalSearchOpen=open;
+  $('generalHistory').hidden=generalNarrow.matches&&!open;
+  $('generalSearchToggle').setAttribute('aria-expanded',String(open));
+}
+function searchGeneral(){
+  const query=$('generalSearch').value.trim().toLowerCase(), results=$('generalSearchResults');
+  results.replaceChildren();
+  $('generalSearchStatus').textContent=query?'No matching messages.':'Search your questions and answers.';
+  if(!query) return;
+  const boundary=generalEntries.findLastIndex(entry=>entry.kind==='fresh');
+  for(let index=generalEntries.length-1;index>=0;index--){
+    const entry=generalEntries[index];
+    if(entry.kind!=='turn') continue;
+    const inQuestion=entry.question.toLowerCase().includes(query);
+    const content=inQuestion?entry.question:entry.answer;
+    const match=content.toLowerCase().indexOf(query);
+    if(match<0) continue;
+    const start=Math.max(0,match-36), end=Math.min(content.length,match+query.length+64);
+    const snippet=(start?'…':'')+content.slice(start,end)+(end<content.length?'…':'');
+    const hit=make('button','button general-hit');
+    hit.type='button';
+    hit.append(make('span','',snippet),make('small','',index<boundary?'Earlier context':'Current context'));
+    hit.onclick=()=>{
+      showGeneralHistory(false);
+      const target=$('general-entry-'+entry.id).querySelector(inQuestion?'.bubble':'.answer');
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center'});
+    };
+    results.append(hit);
+  }
+  if(results.childElementCount){
+    $('generalSearchStatus').textContent=results.childElementCount===1?'1 match':results.childElementCount+' matches';
+  }
+}
+function appendGeneral(entry,model){
+  generalEntries.push(entry);
+  $('generalWelcome').hidden=true;
+  const thread=$('generalThread');
+  if(entry.kind==='fresh'){
+    thread.append(make('p','general-fresh-marker','Started fresh · Earlier messages are still searchable.'));
+    return;
+  }
+  const {turn,reply,label}=makeTurn(entry.question,null,'');
+  turn.id='general-entry-'+entry.id;
+  turn.querySelector('.bubble').tabIndex=-1;
+  reply.tabIndex=-1;
+  if(model) label.textContent='Spectre Studio · '+model;
+  thread.append(turn);
+  showAnswer(reply,entry.answer,[]);
+}
+function scrollGeneralToLatest(){
+  generalScroll.scrollTop=generalScroll.scrollHeight;
+}
+async function openGeneral(){
+  showPage('generalPage');
+  showGeneralHistory(false);
+  if(generalLoading) return;
+  if(!generalReady){
+    generalLoading=true;
+    generalStatus('Loading conversation…');
+    try{
+      const {transcript}=await api('general-history');
+      for(const entry of transcript) appendGeneral(entry);
+      $('generalWelcome').hidden=transcript.length>0;
+      generalReady=true;
+      generalStatus(generalHint);
+      searchGeneral();
+      scrollGeneralToLatest();
+    }catch(error){
+      generalStatus(error.message+' Select General to retry.',true);
+    }finally{
+      generalLoading=false;
+      generalControls();
+    }
+  }
+  if($('shell').dataset.page==='generalPage') generalQuestion.focus({preventScroll:true});
+}
+async function updateGeneral(path,data,pending){
+  busy=true;
+  controls();
+  generalStatus(pending);
+  try{
+    const {entry,model}=await apiWhenFree(path,data);
+    appendGeneral(entry,model);
+    if(model) $('generalModel').textContent=model;
+    if(entry.kind==='turn') generalQuestion.value='';
+    searchGeneral();
+    generalStatus(entry.kind==='fresh'?'New context started. Earlier messages are still searchable.':generalHint);
+    scrollGeneralToLatest();
+  }catch(error){
+    generalStatus(error.message,true);
+  }finally{
+    busy=false;
+    controls();
+    if($('shell').dataset.page==='generalPage') generalQuestion.focus({preventScroll:true});
+  }
+}
+$('navGeneral').onclick=openGeneral;
+$('generalSearch').addEventListener('input',searchGeneral);
+$('generalSearchToggle').onclick=()=>{
+  showGeneralHistory(!generalSearchOpen);
+  if(generalSearchOpen) $('generalSearch').focus();
+};
+$('generalHistory').addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!generalNarrow.matches) return;
+  event.preventDefault();
+  showGeneralHistory(false);
+  $('generalSearchToggle').focus();
+});
+generalNarrow.addEventListener('change',()=>showGeneralHistory(false));
+$('generalFresh').onclick=()=>{
+  if(!busy&&!stopped&&generalReady) updateGeneral('general-fresh',{},'Starting a new context…');
+};
+generalQuestion.addEventListener('input',generalControls);
+generalQuestion.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||event.shiftKey||event.isComposing) return;
+  event.preventDefault();
+  if(!$('generalSend').disabled) $('generalForm').requestSubmit($('generalSend'));
+});
+$('generalForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const question=generalQuestion.value.trim();
+  if(!busy&&!stopped&&generalReady&&question) updateGeneral('general-ask',{question},'Asking the local model…');
+});
 $('navDashboard').onclick=()=>showPage('dashboardPage');
 $('navChat').onclick=()=>{showPage('chatPage');el.question.focus()};
 $('navCode').onclick=()=>{
