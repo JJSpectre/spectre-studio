@@ -121,7 +121,8 @@ class BroadFolderRule(unittest.TestCase):
 
 
 class BrowserModeFlag(unittest.TestCase):
-    """The page removes Agent unless the server says the desktop folder dialog exists."""
+    """The Code page hides its folder controls unless the server says the desktop folder dialog exists.
+    (Chat's Agent mode, which used to be removed the same way, left Chat in C7f.)"""
 
     def page(self, picker):
         handler = study_chat.Handler.__new__(study_chat.Handler)
@@ -137,10 +138,10 @@ class BrowserModeFlag(unittest.TestCase):
     def test_browser_mode_says_no_workspace_dialog(self):
         page = self.page(None)
         self.assertNotIn("__WORKSPACE_DESKTOP__", page)
-        self.assertIn("if('0'!=='1') el.mode.querySelector('option[value=agent]').remove();", page)
+        self.assertIn("$('codeWorkspaceControls').hidden='0'!=='1';", page)
 
     def test_desktop_app_says_workspace_dialog(self):
-        self.assertIn("if('1'!=='1') el.mode.querySelector('option[value=agent]').remove();", self.page(lambda: None))
+        self.assertIn("$('codeWorkspaceControls').hidden='1'!=='1';", self.page(lambda: None))
 
 
 if __name__ == "__main__":

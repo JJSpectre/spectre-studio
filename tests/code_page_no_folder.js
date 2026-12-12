@@ -71,9 +71,8 @@
     document.getElementById('navChat').click();
     const mode = document.getElementById('mode');
     check(mode.getClientRects().length && !mode.disabled, 'Chat mode picker is unavailable');
-    for (const value of ['code', 'agent']) {
-      const option = mode.querySelector('option[value="' + value + '"]');
-      check(option && !option.disabled && !option.hidden, 'Missing Chat mode: ' + value);
+    // Code and Agent left Chat in C7f; Chat's own modes still switch.
+    for (const value of ['solve', 'explain']) {
       mode.value = value;
       mode.dispatchEvent(new Event('change', {bubbles: true}));
       check(mode.value === value, 'Could not select Chat mode: ' + value);

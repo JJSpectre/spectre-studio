@@ -171,8 +171,6 @@ input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px so
 .composer{border:1px solid var(--line);background:var(--panel);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;margin:auto;max-width:1032px}
 .composer textarea{resize:vertical;min-height:48px;max-height:180px;flex:1;min-width:0;border:1px solid var(--control);border-radius:10px;background:var(--raised);color:var(--ink);caret-color:var(--accent);padding:11px 14px}
 .composer textarea::placeholder{color:var(--quiet);opacity:1}
-.code-notes{flex:0 0 100%;display:flex;align-items:center;gap:8px;font-size:13px}
-.code-notes input{accent-color:var(--primary)}
 .composer textarea:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:0}
 .composer .button{flex:none;height:48px;background:var(--raised)}
 .composer .clip{display:grid;place-items:center;flex:none;width:44px;height:48px;padding:0;border:0;border-radius:10px;background:none;color:var(--quiet)}.composer .clip:hover:not(:disabled){color:var(--accent);background:var(--raised)}.composer .clip .icon{width:22px;height:22px}
@@ -353,9 +351,6 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 }
 @media(forced-colors:active){.nav[aria-current=page],.lib[aria-pressed=true],.composer textarea:focus{outline:2px solid Highlight}.dot.on{background:Highlight;forced-color-adjust:none}.answer ol>li::before,.source-number{border:1px solid}.gpu progress,.index-card progress,.index-slim progress{appearance:auto}.views button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-.workspace-card{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;margin-bottom:14px;border:1px solid var(--line,#2a394b);border-radius:10px;background:var(--panel,#141d28)}
-.workspace-card[hidden]{display:none}
-.workspace-card strong{min-width:0;overflow-wrap:anywhere}
 .agent-references{padding-bottom:14px}
 .agent-reference{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 12px}
 .agent-reference:focus{outline:2px solid var(--accent);outline-offset:2px}
@@ -461,7 +456,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
-   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="code" title="Ask about code">Code</option><option value="agent" title="Ask about a read-only workspace">Agent</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
 </header>
 <main class="pages">
 <section class="main" id="dashboardPage" aria-label="Dashboard">
@@ -499,11 +494,6 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   <h1 class="sr">Chat</h1>
   <div class="scroll" id="scroll"><div class="thread" id="thread">
     <div class="chat-title" id="chatTitle" hidden></div>
-    <section class="workspace-card" id="workspaceCard" aria-label="Agent workspace" hidden>
-      <strong id="workspaceName" aria-live="polite">No workspace selected</strong>
-      <span class="mode-chip">Read-only</span>
-      <button type="button" class="button" id="workspacePick">Choose workspace</button>
-    </section>
     <div class="files-banner" id="filesBanner" role="alert" hidden></div>
     <div class="files-line" id="filesLine" hidden></div>
     <section class="welcome" id="welcome">
@@ -514,8 +504,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   </div></div>
   <div class="bottom">
     <form class="composer" id="form">
-      <label class="code-notes" id="codeNotesOption" hidden><input type="checkbox" id="codeNotes">Search the selected library’s notes</label>
-      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="attachCode" hidden><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span>Attach a code file<span>One UTF-8 source file, up to 32 KiB.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><input type="file" id="codeFile" accept=".py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.rs,.go,.rb,.php,.sql,.html,.css,.json,.sh,.ps1" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
@@ -614,7 +603,8 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
       <button type="button" class="clip" id="codeClip" title="Attach a code file" aria-label="Attach a code file">
         <svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg>
       </button>
-      <input type="file" id="codeUpload" hidden>
+      <input type="file" id="codeUpload" hidden
+             accept=".py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.rs,.go,.rb,.php,.sql,.html,.css,.json,.sh,.ps1">
       <textarea id="codeQuestion" rows="1" maxlength="4000" aria-label="Your coding question"
                 placeholder="Ask a coding question…"></textarea>
       <button type="submit" class="send primary" aria-label="Ask" title="Ask" disabled>
@@ -778,9 +768,6 @@ let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='', backendName='';
-let agentWorkspace=null;
-// Agent needs the desktop app's folder dialog, so browser mode has no Agent option.
-if('__WORKSPACE_DESKTOP__'!=='1') el.mode.querySelector('option[value=agent]').remove();
 // The files chosen within a course (empty: all files), and whether a missing one must be answered first.
 let scopeFiles=[], filesBlocked=false;
 const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
@@ -816,9 +803,6 @@ function showModelState(state){
   $('modelStateText').textContent=text;
   $('modelState').firstElementChild.className='dot'+(state==='loaded'?' on':state==='loading'?' load':'');
 }
-function searchesNotes(mode=el.mode.value){
-  return mode!=='agent'&&(mode!=='code'||$('codeNotes').checked);
-}
 function codeToolsEnabled(){
   return Boolean(codeWorkspace)&&
     codeModels.some(model=>model.id===selectedCodeModel&&model.tools===true);
@@ -849,22 +833,12 @@ function controls(){
   showCodeFit();
   codeSend.disabled=busy||stopped||!codeQuestion.value.trim()||(useCodeNotes&&!codeLibrary.value)||
     codeFit()==='too-large';
-  const code=el.mode.value==='code';
-  const agent=el.mode.value==='agent';
-  const scopeNeeded=searchesNotes();
-  const hasInput=el.question.value.trim()||(!agent&&!code&&!$('attachments').hidden);
-  el.send.disabled=busy||stopped||!hasInput||(agent&&!agentWorkspace)||(scopeNeeded&&(filesBlocked||!indexed.length||!el.scope.value));
-  $('workspaceCard').hidden=!agent;
-  $('workspacePick').disabled=busy||stopped;
-  $('workspacePick').textContent=agentWorkspace?'Change workspace':'Choose workspace';
-  $('workspaceName').textContent=agentWorkspace?.name||'No workspace selected';
-  $('clip').hidden=agent;
-  $('codeNotesOption').hidden=!code;
-  $('attachCode').hidden=!code;
-  $('codeNotes').disabled=busy||stopped;
+  // Chat's Explain and Solve always search notes; an attached image counts as a question.
+  const hasInput=el.question.value.trim()||!$('attachments').hidden;
+  el.send.disabled=busy||stopped||!hasInput||filesBlocked||!indexed.length||!el.scope.value;
   $('filesButton').disabled=busy||stopped;
   el.question.disabled=busy||stopped;
-  el.library.disabled=busy||stopped||agent||!indexed.length;
+  el.library.disabled=busy||stopped||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
   el.model.disabled=busy||stopped||!modelOptions.length;
   el.mode.disabled=busy||stopped;
@@ -1069,9 +1043,7 @@ function pickHome(id){homeId=id;showPick()}
 function askHome(mode){
   if(busy||stopped||!homeReady()) return;
   const group=homeGroup();
-  const wasAgent=el.mode.value==='agent';
   el.mode.value=mode;
-  if(wasAgent) reset();
   showPlaceholder();
   if(group&&group.id!==el.library.value) openScope(group.id,'library:'+group.id);
   else{showPage('chatPage');el.question.focus()}
@@ -1465,12 +1437,8 @@ function showCourses(out){
   controls();
 }
 function showPlaceholder(){
-  if(el.mode.value==='agent'){
-    el.question.placeholder='Ask about this workspace…';
-    return;
-  }
   el.question.placeholder=history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':
-    el.mode.value==='code'?'Ask about code…':'Ask a question about your notes…';
+    'Ask a question about your notes…';
 }
 function reset(){
   history=[];
@@ -1478,7 +1446,6 @@ function reset(){
   for(const turn of el.thread.querySelectorAll('.turn')) turn.remove();
   // The thread's image previews go with it, and so does any image waiting in the composer.
   clearImage();
-  clearCodeFile();
   for(const url of sentImages) URL.revokeObjectURL(url);
   sentImages.clear();
   currentChat=null;showChatTitle();
@@ -1650,7 +1617,7 @@ function addSources(turn,sources,timing,searched,citationTurn=null,saved=false){
   return cards;
 }
 // More than one file fits a name in the question. A button asks again with that file.
-function showChoices(turn,reply,choose,question,mode,image,code,options={}){
+function showChoices(turn,reply,choose,question,mode,image,options={}){
   const many=choose.files.length>1;
   reply.textContent=many?'“'+choose.name+'” could mean more than one file here. Which one do you mean?':
     'I couldn’t find that exact path in what you selected. Did you mean this file?';
@@ -1663,7 +1630,7 @@ function showChoices(turn,reply,choose,question,mode,image,code,options={}){
     button.onclick=()=>{
       if(busy||stopped) return;
       turn.remove();
-      ask(question,mode,[...choose.picked,path],image,code,options);
+      ask(question,mode,[...choose.picked,path],image,options);
     };
     list.append(button);
   }
@@ -1673,11 +1640,11 @@ function showChoices(turn,reply,choose,question,mode,image,code,options={}){
 // choice keeps this question and image. "Continue" sends the server's one-time approval for exactly this
 // question, image and model; if anything changed, the server shows the choice again. "Use" switches first
 // (asking before any load), then asks again once.
-function showCapabilityChoice(turn,reply,choice,question,mode,files,image,code){
+function showCapabilityChoice(turn,reply,choice,question,mode,files,image){
   const said=choice.tools===false?'doesn’t report tool use':'doesn’t say whether it supports tool use';
   reply.textContent=choice.model+' can read the image, but it '+said+', so it can’t check this problem’s arithmetic with the calculator. How do you want to continue?';
   if(!choice.alternatives.length) reply.append(make('p','','No installed model reports both vision and tool use.'));
-  const list=make('div','choices'), again=options=>{turn.remove();ask(question,mode,files,image,code,options)};
+  const list=make('div','choices'), again=options=>{turn.remove();ask(question,mode,files,image,options)};
   const button=(name,title,detail,act)=>{
     const node=make('button','choice'), text=make('span');
     node.type='button';
@@ -1929,16 +1896,15 @@ el.form.addEventListener('submit',e=>{
   if(el.send.disabled) return;
   el.question.value='';
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
-  const image=attached, code=codeAttachment;
-  attached=null;clearCodeFile();
-  ask(question,el.mode.value,[],image,code);
+  const image=attached;
+  attached=null;
+  ask(question,el.mode.value,[],image);
 });
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
 // Put an image back in the composer for a retry, with its own preview, so the one in the thread stays.
-function putBack(image,code){
+function putBack(image){
   if(image&&!attached) attached={...image,url:URL.createObjectURL(image.blob)};
-  if(code&&!codeAttachment&&el.mode.value==='code') codeAttachment=code;
   showAttachment();controls();
 }
 // files are the student's choices, if a file name in the question could mean several files.
@@ -2003,9 +1969,8 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
   }
   return citations;
 }
-async function ask(question,mode,files=[],image=null,code=null,options={}){
+async function ask(question,mode,files=[],image=null,options={}){
   const {turn,reply,label}=addTurn(question,image?.url);
-  if(code) showCodeFilename(turn,code.name);
   if(image) sentImages.add(image.url);
   busy=true;notice('Working locally…');controls();
   // Poll for live progress. "waiting" stops a late poll from
@@ -2016,23 +1981,23 @@ async function ask(question,mode,files=[],image=null,code=null,options={}){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',mode==='agent'?{question,mode,workspace_id:agentWorkspace?.workspace_id}:
-      {question,scope:el.scope.value,mode,search_notes:searchesNotes(mode),files,history:history.slice(-2),image:image?.sent||null,code_file:code,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null,...options});
+    const request=api('ask',
+      {question,scope:el.scope.value,mode,search_notes:true,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null,...options});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
     if(result.choose){
-      showChoices(turn,reply,result.choose,question,mode,image,code,options);
+      showChoices(turn,reply,result.choose,question,mode,image,options);
       notice('Pick a file to continue.');
       return;
     }
     if(result.capability_choice){
-      showCapabilityChoice(turn,reply,result.capability_choice,question,mode,files,image,code);
+      showCapabilityChoice(turn,reply,result.capability_choice,question,mode,files,image);
       notice('Choose how to continue.');
       return;
     }
     if(result.scope_missing){
       const gone=result.scope_missing.missing;
       reply.textContent=gone.length+' of the chosen files '+(gone.length===1?'is':'are')+' no longer in notes, so nothing was searched.';
-      putBack(image,code);
+      putBack(image);
       if(!el.question.value) el.question.value=question;
       showFilesProblem(scopeFiles.map(file=>({...file,state:gone.includes(file.path)?'missing':'available'})));
       notice('Choose how to continue: see the note above the chat.',true);
@@ -2040,19 +2005,17 @@ async function ask(question,mode,files=[],image=null,code=null,options={}){
     }
     if(result.needs_context){
       reply.textContent=result.needs_context;
-      putBack(image,code);
+      putBack(image);
       notice('Add a crop or a few words, then ask again.');
       return;
     }
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
-    const citations=mode==='agent'?addWorkspaceEvidence(turn,result.file_references,result.file_activity,
-      {usage:result.tool_usage}):
-      addSources(turn,result.sources,result.timing,result.searched,citationTurn);
+    const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
-    if(mode!=='agent') history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image),code:Boolean(code)});
+    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
     if(result.model) showModelState('loaded');
     online(true);
@@ -2066,7 +2029,7 @@ async function ask(question,mode,files=[],image=null,code=null,options={}){
     showModelState('');
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
-    putBack(image,code);
+    putBack(image);
     notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
@@ -2147,10 +2110,7 @@ codeForm.addEventListener('submit',async event=>{
   }
 });
 el.question.addEventListener('input',controls);
-$('codeNotes').addEventListener('change',controls);
 el.mode.addEventListener('change',()=>{
-  if((el.mode.value==='agent')===$('workspaceCard').hidden) reset();
-  if(el.mode.value!=='code') clearCodeFile();
   showPlaceholder();
   controls();
   el.question.focus();
@@ -2449,7 +2409,6 @@ $('codeWorkspacePick').addEventListener('click',async()=>{
     const result=await api('workspace-pick');
     if(!result.cancelled){
       changeCodeWorkspace(result);
-      agentWorkspace=null;
       picked=true;
       message.textContent='Selected folder: '+result.name;
     }
@@ -2464,51 +2423,22 @@ $('codeWorkspacePick').addEventListener('click',async()=>{
     }
   }
 });
-$('workspacePick').addEventListener('click',async()=>{
-  if(busy||stopped||el.mode.value!=='agent') return;
-  busy=true;
-  controls();
-  let picked=false;
-  try{
-    const result=await api('workspace-pick');
-    if(!result.cancelled){
-      agentWorkspace=result;
-      if(codeWorkspace){
-        changeCodeWorkspace(null);
-        $('codeWorkspaceMessage').textContent='Choose a folder again for Code. Chat Agent changed the active folder.';
-      }
-      picked=true;
-      reset();
-    }
-  }catch(error){notice(error.message,true)}
-  finally{
-    busy=false;
-    controls();
-    (picked?el.question:$('workspacePick')).focus();
-  }
-});
 el.question.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!el.send.disabled)el.form.requestSubmit(el.send)}});
 // Attaching an image to the next question: the paperclip's menu, Ctrl+V, or dropping a file.
 // All three go through attachImage(). attached is the image waiting in the composer.
 const MAX_DECODE_PIXELS=50e6, MAX_SIDE=1600;
 let attached=null, attachCount=0;
-let codeAttachment=null, codePickTurn=0;
 const CODE_UPLOAD_LIMIT=32*1024;
-function clearCodeFile(){
-  codePickTurn++;
-  codeAttachment=null;
-  showAttachment();
-}
 function showCodeFilename(turn,name,saved=false){
   const chip=make('span','no-image');
   chip.append(icon('code'),name+(saved?' · Reattach to use again':''));
   turn.querySelector('.bubble').prepend(chip);
 }
-// One source file, read the way Chat and the Code page both accept it: {name,text}, or an Error
-// whose message says what's wrong. The server checks the same things again.
+// One source file for a Code question: {name,text}, or an Error whose message says what's wrong.
+// The server checks the same things again.
 async function readCodeFile(file){
   const extension=file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-  if(!$('codeFile').accept.split(',').includes(extension)||file.name.length>180||/[\\/:]/.test(file.name)){
+  if(!$('codeUpload').accept.split(',').includes(extension)||file.name.length>180||/[\\/:]/.test(file.name)){
     throw new Error('Choose a supported source file, such as .py, .js, or .java.');
   }
   if(file.size>CODE_UPLOAD_LIMIT) throw new Error('The source file is over 32 KiB. Attach a smaller excerpt.');
@@ -2519,21 +2449,7 @@ async function readCodeFile(file){
   if(!text.trim()||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new Error('The source file must contain UTF-8 text.');
   return {name:file.name,text};
 }
-async function attachCodeFile(file){
-  if(!file||busy||stopped||el.mode.value!=='code') return;
-  const choice=++codePickTurn;
-  let picked;
-  try{picked=await readCodeFile(file)}
-  catch(error){
-    if(choice===codePickTurn) notice(error.message,true);
-    return;
-  }
-  if(choice!==codePickTurn||busy||stopped||el.mode.value!=='code') return;
-  codeAttachment=picked;
-  showAttachment();notice(hint);controls();el.question.focus();
-}
 // The Code page's paperclip: one source file for the next question, with or without a folder.
-$('codeUpload').accept=$('codeFile').accept;
 $('codeClip').onclick=()=>{if(!busy&&!stopped) $('codeUpload').click()};
 let codeUploadTurn=0;
 $('codeUpload').onchange=async event=>{
@@ -2557,7 +2473,6 @@ $('codeUpload').onchange=async event=>{
   }
 };
 async function attachImage(file,name=file.name){
-  if(el.mode.value==='agent') return;
   if(!file||!file.type.startsWith('image/')){notice('Only images can be attached. Try a PNG or JPEG.',true);return}
   if(file.size>25e6){notice('This image is too large to attach (over 25 MB). Try a smaller screenshot.',true);return}
   const count=++attachCount, url=URL.createObjectURL(file), img=new Image();
@@ -2591,19 +2506,7 @@ function clearImage(){
 function showAttachment(){
   const box=$('attachments');
   box.replaceChildren();
-  box.hidden=!attached&&!codeAttachment;
-  if(codeAttachment){
-    const {name}=codeAttachment;
-    const chip=make('div','chip'), label=make('span','label'), title=make('b','',name), remove=make('button','remove');
-    title.title=name;
-    label.append(title,make('small','','Code file · used for this question'));
-    remove.type='button';
-    remove.setAttribute('aria-label','Remove code file '+name);
-    remove.append(icon('x'));
-    remove.onclick=()=>{clearCodeFile();controls();el.question.focus()};
-    chip.append(icon('file'),label,remove);
-    box.append(chip);
-  }
+  box.hidden=!attached;
   if(!attached) return;
   const chip=make('div','chip'), thumb=make('img'), label=make('span','label'), title=make('b','',attached.name), remove=make('button','remove');
   thumb.src=attached.url;thumb.alt='';
@@ -2638,8 +2541,6 @@ async function shrinkImage(item){
 }
 $('attachImage').onclick=()=>{$('attachMenu').hidePopover();$('imageFile').click()};
 $('imageFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) attachImage(file)};
-$('attachCode').onclick=()=>{$('attachMenu').hidePopover();$('codeFile').click()};
-$('codeFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file) attachCodeFile(file)};
 el.question.addEventListener('paste',e=>{
   const file=[...e.clipboardData.files].find(item=>item.type.startsWith('image/'));
   if(!file) return;  // Text pastes as usual.
@@ -3175,18 +3076,19 @@ async function openChat(id){
   if(busy||stopped){notice('Wait for the current answer to finish.',true);return}
   let chat;
   try{chat=await apiWhenFree('chat',{id})}catch(error){notice(error.message,true);return}
-  if(chat.page==='code'){openCodeChat(chat);return}
+  // Chat's old Code mode moved to the Code page (C7f): a chat asked only in that mode continues there.
+  const codeTurns=chat.turns.filter(saved=>saved.mode==='code').length;
+  if(chat.page==='code'||(codeTurns&&codeTurns===chat.turns.length)){openCodeChat(chat);return}
   const group=libraries.find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
   else{showScope('','');reset();showLibraries();showHome()}
   const last=chat.turns.at(-1);
-  el.mode.value=last?.mode||'explain';
-  $('codeNotes').checked=last?.mode==='code'&&Boolean(last.searched?.label)&&last.searched.label!=='Notes search off';
-  const scopeMissing=searchesNotes()&&!known;
+  el.mode.value=last?.mode==='solve'?'solve':'explain';
+  const scopeMissing=!known;
   currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:scopeMissing};
   const chosen=(chat.scope?.files||[]).map(file=>({...file,name:file.path.split('/').pop()}));
-  if(known&&chosen.length&&searchesNotes()){
+  if(known&&chosen.length){
     if(chosen.some(file=>file.state==='missing')) showFilesProblem(chosen);
     else setScopeFiles(chosen);
   }
@@ -3200,9 +3102,10 @@ async function openChat(id){
     if(saved.model) label.textContent='Spectre Studio · '+saved.model;
     showAnswer(reply,saved.answer,citations);
   }
-  history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image),code:Boolean(saved.code_filename)}));
+  history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
   showPlaceholder();showChatTitle();showPage('chatPage');controls();
-  notice(scopeMissing?'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.':hint,scopeMissing);
+  const moved=codeTurns?'Code questions moved to the Code page. ':'';
+  notice(scopeMissing?moved+'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.':moved+hint,scopeMissing);
 }
 function askRename(chat){
   renaming=chat;
