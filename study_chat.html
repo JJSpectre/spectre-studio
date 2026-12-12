@@ -445,6 +445,34 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 /* Engine (E4) */
 .engine{display:grid;gap:16px;max-width:1270px;margin:0 auto;padding:16px 24px 24px}.engine>.files-banner{width:100%;max-width:none;margin:0}
 .engine .panel>p{margin:0 0 10px;color:var(--quiet);font-size:13.5px}
+/* Redesign D6: Knowledge Libraries. */
+#librariesPage,
+#librariesPage .bottom{background:var(--deck)}
+#librariesPage .library{
+  border-color:var(--edge);
+  background:linear-gradient(180deg,var(--instr-top),var(--instr));
+}
+#librariesPage .library.current{
+  border-color:var(--cyan);
+  box-shadow:0 0 0 1px var(--cyan);
+}
+#librariesPage .library-search input,
+#librariesPage .library-tools select,
+#librariesPage .course-chip{
+  border-color:var(--edge);
+  background:var(--well);
+}
+#librariesPage .course-chip,
+#librariesPage .library-counts,
+#librariesPage .checked{
+  font-family:var(--mono);
+  font-variant-numeric:tabular-nums;
+}
+#librariesPage .course-chip:hover:not(:disabled),
+#librariesPage .course-chip[aria-current]{border-color:var(--cyan)}
+#librariesPage .library-counts .icon,
+#librariesPage .library-head .page>.icon{color:var(--cyan)}
+
 /* Redesign D4: the Engine's role cards and model cards, and the Dashboard's strip, gauges and meters. */
 #dashboardPage,#enginePage,#dashboardPage .scroll,#enginePage .scroll{background:var(--deck)}
 #dashboardPage .scroll,#enginePage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
