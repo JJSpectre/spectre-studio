@@ -147,6 +147,18 @@ def set_proposal_state(folder, chat_id, proposal_id, state):
                 return
 
 
+def set_command_outcome(folder, chat_id, command_id, outcome):
+    """Record what happened to a proposed command: its state, exit code and seconds, never output (C9)."""
+    path = _path(folder, chat_id)
+    chat = _read(path)
+    for turn in chat["turns"]:
+        for command in turn.get("commands") or []:
+            if command.get("id") == command_id:
+                command.update({key: outcome[key] for key in ("state", "exit_code", "seconds") if key in outcome})
+                _write(path, chat)
+                return
+
+
 def delete_chat(folder, chat_id):
     path = _path(folder, chat_id)
     try:

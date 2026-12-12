@@ -144,6 +144,10 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .proposal pre span{display:block;padding:0 12px;white-space:pre}
 .proposal .del{background:#ff8f8517;color:#ffb3ac}.proposal .add{background:#4fdd6a17;color:#9df0ad}.proposal .ctx{color:var(--quiet)}
 .proposal footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px}
+.proposal .cmd{padding:10px 12px;font:13px/1.5 Consolas,"Cascadia Mono",monospace;background:var(--bg);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.run-meta{margin:0;padding:8px 12px;color:var(--quiet);font-size:12.5px;border-bottom:1px solid var(--line)}.run-meta code{color:var(--ink);overflow-wrap:anywhere}
+.proposal pre.run-out{max-height:220px;padding:10px 12px;color:var(--quiet);white-space:pre-wrap;overflow-wrap:anywhere}
+.proposal header .icon.ok{color:var(--good)}.proposal header .icon.bad{color:var(--bad)}
 .proposal footer p{flex:1 1 220px;margin:0;color:var(--quiet);font-size:12.5px}.proposal footer p.error{color:var(--bad)}
 .composer .fit-warn{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border:1px solid var(--warn);border-radius:8px}
 .fit-warn>.icon{width:18px;height:18px;color:var(--warn);flex:none}.fit-warn p{flex:1 1 260px;margin:0;font-size:13px;color:var(--ink)}
@@ -571,7 +575,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
           <select id="codePermission">
             <option value="read">Read-only</option>
             <option value="edit" disabled>Ask before editing · needs a folder and a model with tool use</option>
-            <option value="run" disabled>Ask before running · not available yet</option>
+            <option value="run" disabled>Ask before running · needs a folder and a model with tool use</option>
           </select>
           <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
         </div>
@@ -873,15 +877,17 @@ function controls(){
   const codeToolState=$('codeToolState');
   codeToolState.hidden=!codeWorkspace;
   codeToolState.textContent=!codeWorkspace?'':codeToolsEnabled()
-    ?'Workspace tools enabled · '+($('codePermission').value==='edit'?'Ask before editing':'Read-only')
+    ?'Workspace tools enabled · '+$('codePermission').selectedOptions[0].textContent
     :selectedCodeModel
       ?'Workspace tools unavailable · Select a model that reports tool support.'
       :'Select a model with tool support to use this folder.';
-  // Ask before editing needs the workspace tools; it falls back to Read-only when they go away.
+  // Editing and running need the workspace tools; they fall back to Read-only when the tools go away.
   const permission=$('codePermission'), canEdit=codeToolsEnabled();
-  permission.options[1].disabled=!canEdit;
-  permission.options[1].textContent=canEdit?'Ask before editing':'Ask before editing · needs a folder and a model with tool use';
-  if(!canEdit&&permission.value==='edit'){permission.value='read';showCodePermission()}
+  for(const [index,label] of [[1,'Ask before editing'],[2,'Ask before running']]){
+    permission.options[index].disabled=!canEdit;
+    permission.options[index].textContent=canEdit?label:label+' · needs a folder and a model with tool use';
+  }
+  if(!canEdit&&permission.value!=='read'){permission.value='read';showCodePermission()}
   permission.disabled=busy||stopped;
   $('codeModel').disabled=busy||stopped||!codeModels.length;
   codeQuestion.disabled=busy||stopped;
@@ -2007,7 +2013,11 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
       // path is null when the request named a place outside the folder; the server never shows those.
       const where=step.path==null?'a path outside the folder':step.path==='.'?'the folder root':step.path;
       let text;
-      if(step.refused){
+      if(step.tool==='propose_command'){
+        text=step.refused&&!step.command?'Refused a command: '+step.refused
+          :step.refused?'Refused “'+step.command+'”: '+step.refused
+          :'Proposed a command: “'+step.command+'” · runs only if you choose';
+      }else if(step.refused){
         text='Refused '+where+': '+step.refused;
       }else if(step.tool==='list_workspace'){
         text='Listed '+where+' · '+step.entries+(step.entries===1?' entry':' entries')+' · excluded files hidden'+
@@ -2122,7 +2132,7 @@ codeForm.addEventListener('submit',async event=>{
     const data={question};
     if(workspace) data.workspace_id=workspace.workspace_id;
     if(useTools) data.use_tools=true;
-    if(useTools&&$('codePermission').value==='edit') data.permission='edit';
+    if(useTools&&$('codePermission').value!=='read') data.permission=$('codePermission').value;
     if(attachment?.upload) data.code_file=attachment.upload;
     else if(attachment) data.ask_file=attachment.selection;
     if(notes){
@@ -2163,6 +2173,7 @@ codeForm.addEventListener('submit',async event=>{
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
     addProposals(turn,result.proposals||[]);
+    addCommands(turn,result.commands||[]);
     addReasoning(turn,result.reasoning);
   }catch(error){
     reply.textContent=error.message;
@@ -2500,6 +2511,86 @@ function addProposals(turn,proposals,saved=false){
     turn.append(card);
   }
 }
+// Commands the assistant proposed (C9): the exact command and program, then Don't run / Run once.
+// While one runs the page is busy and the card shows its output, with Stop. The output goes with the
+// next question. A reopened chat has the command and what happened, never the output, and no buttons.
+const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+function commandLook(command,saved){
+  const took=command.seconds!=null?' · '+command.seconds+' s':'';
+  switch(command.state){
+    case 'running': return ['monitor','Running…',clock(command.seconds||0)+' of 2:00','Running in '+(codeWorkspace?.name||'the folder')+'. Stop ends it and anything it started.'];
+    case 'finished': return [command.exit_code===0?'check':'alert','Ran','Exit code '+command.exit_code+took,
+      saved?'The output isn’t saved. Ask again to run it.':'Your next question in this chat includes this output.'];
+    case 'timed_out': return ['alert','Stopped after 2 minutes','time limit',saved?'The output isn’t saved.':'The output so far goes with your next question.'];
+    case 'stopped': return ['alert','Stopped',took.slice(3)||'by you',saved?'The output isn’t saved.':'The output so far goes with your next question.'];
+    case 'failed': return ['alert','Couldn’t start','',command.output||'The program couldn’t start.'];
+    case 'declined': return ['monitor','Not run','you chose Don’t run','Nothing was run.'];
+    case 'refused': return ['alert','Can’t run this','refused before asking you',command.reason||''];
+    default: return ['monitor','Run a command',saved?'not run':'in '+(codeWorkspace?.name||'the folder')+' · stops after 2 minutes',
+      saved?'Not run. Ask again to get a command you can run.':'Each command asks first. The output shows here and goes with your next question in this chat.'];
+  }
+}
+function addCommands(turn,commands,saved=false){
+  for(const command of commands){
+    const card=make('section','proposal command'), head=make('header'), foot=make('footer'), status=make('p');
+    card.setAttribute('aria-label','Command: '+command.command);
+    const line=make('div','cmd',command.command);
+    const meta=make('p','run-meta');
+    const out=make('pre','run-out');
+    status.setAttribute('role','status');
+    foot.append(status);
+    card.append(head,line,...(saved?[]:[meta,out]),foot);   // a saved card has no program or output
+    const show=current=>{
+      Object.assign(command,current);
+      const [glyph,title,detail,text]=commandLook(command,saved);
+      head.replaceChildren(icon(glyph,command.state==='finished'&&command.exit_code===0?'ok':glyph==='alert'?'bad':''),
+        make('strong','',title),make('small','',detail));
+      meta.hidden=saved||command.state!=='proposed'||!command.program;
+      if(!meta.hidden) meta.replaceChildren('Runs ',make('code','',command.program),' · one program, no shell');
+      out.hidden=saved||!command.output;
+      if(!out.hidden){out.textContent=(command.truncated?'… (earlier output not shown)\n':'')+command.output;out.scrollTop=out.scrollHeight}
+      status.className='';
+      status.textContent=text;
+      foot.querySelectorAll('button').forEach(button=>button.remove());
+      if(saved||!command.id) return;
+      const actions=command.state==='proposed'?[['decline','Don’t run',''],['run','Run once','primary']]
+        :command.state==='running'?[['stop','Stop','']]:[];
+      for(const [action,label,style] of actions){
+        const button=make('button','button '+style,label);
+        button.type='button';
+        button.onclick=()=>commandAction(action);
+        foot.append(button);
+      }
+    };
+    async function commandAction(action){
+      if(stopped||(busy&&action!=='stop')) return;
+      foot.querySelectorAll('button').forEach(item=>{item.disabled=true});
+      try{
+        const current=await apiWhenFree('code-'+action,{command_id:command.id});
+        show(current);
+        if(action==='run') await followCommand();
+      }catch(error){
+        foot.querySelectorAll('button').forEach(item=>{item.disabled=false});
+        status.textContent=error.message;
+        status.className='error';
+      }
+    }
+    async function followCommand(){
+      // One command at a time, and no questions meanwhile: its output belongs to the next one.
+      busy=true;controls();
+      try{
+        while(command.state==='running'){
+          await new Promise(resolve=>setTimeout(resolve,500));
+          show(await apiWhenFree('code-command',{command_id:command.id}));
+        }
+      }finally{
+        busy=false;controls();
+      }
+    }
+    show({});
+    turn.append(card);
+  }
+}
 // A saved Code chat, redrawn on the Code page. No folder is approved yet, so there's no Open in
 // preview; choosing the folder again keeps these answers and the next one joins the same chat.
 function openCodeChat(chat){
@@ -2526,6 +2617,7 @@ function openCodeChat(chat){
       {offset:notes.length,usage:saved.tool_usage||null});
     showAnswer(reply,saved.answer,[...notes,...files]);
     addProposals(turn,saved.proposals||[],true);
+    addCommands(turn,saved.commands||[],true);
     addReasoning(turn,saved.reasoning);
     thread.append(turn);
   }
@@ -2537,8 +2629,10 @@ $('codeActivityTab').onclick=()=>{
   $('codeActivityTitle').focus();
 };
 function showCodePermission(){
-  const edit=$('codePermission').value==='edit';
-  $('codePermissionNote').innerHTML=edit
+  const level=$('codePermission').value;
+  $('codePermissionNote').innerHTML=level==='run'
+    ?'<strong>Ask before running.</strong> The assistant can propose edits and commands. Each command shows exactly what would run and runs only when you choose Run once, for at most 2 minutes, without a shell.'
+    :level==='edit'
     ?'<strong>Ask before editing.</strong> The assistant can propose changes as diffs. Nothing is written until you apply one, and a backup of the original is kept so you can undo it.'
     :'<strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.';
 }

@@ -42,7 +42,7 @@
     await waitFor(() => !document.getElementById('codeTree').hidden, 'The folder was not chosen');
     check(!permission.options[1].disabled && permission.options[1].textContent === 'Ask before editing',
           'Ask before editing did not become available: ' + permission.options[1].textContent);
-    check(permission.options[2].disabled, 'Ask before running should still be unavailable');
+    check(!permission.options[2].disabled, 'Ask before running (C9) did not become available with the folder');
     check(permission.value === 'read', 'A new folder did not start in Read-only');
 
     async function ask(text) {

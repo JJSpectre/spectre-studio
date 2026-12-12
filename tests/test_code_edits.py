@@ -173,7 +173,7 @@ class EditRoutes(RouteCase):
         sent = self.post("/api/code-ask", {"question": "Hi", "permission": "edit"})
         self.assertEqual(sent["status"], 400)
         self.assertEqual(sent["value"]["error"], "Choose a folder and a model with tool use to propose edits.")
-        sent = self.post("/api/code-ask", {"question": "Hi", "permission": "run"})
+        sent = self.post("/api/code-ask", {"question": "Hi", "permission": "admin"})
         self.assertEqual(sent["value"]["error"], "Choose a supported permission level.")
 
     def test_at_most_three_proposals_per_answer(self):
