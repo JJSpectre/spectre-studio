@@ -53,6 +53,7 @@ PICKS = {}
 PICK_SECONDS = 600
 # Saved chats, one JSON file each. Private: kept out of Git, never sent anywhere.
 CHATS = ROOT / "saved_chats"
+GENERAL_HISTORY = ROOT / "general_history"
 # The original of every file an approved Code edit changed (C8). Private, kept out of Git.
 CODE_BACKUPS = ROOT / "code_backups"
 # What the last Update index did with each file (index_report.py). Private, kept out of Git.
@@ -3513,6 +3514,15 @@ def saved_chats(action, *args):
         raise AppError(str(error)) from None
 
 
+def general_history(action):
+    """Run a storage action for the local General conversation."""
+    from chats import ChatProblem
+    try:
+        return action(GENERAL_HISTORY)
+    except ChatProblem as error:
+        raise AppError(str(error)) from None
+
+
 def retry_skipped_pages(data):
     """Force another attempt only for the selected PDF's unresolved pages."""
     from index_report import fingerprint, load_report
@@ -3880,7 +3890,7 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
-        if self.path in ("/api/chats", "/api/chat", "/api/documents"):
+        if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
                 if self.path == "/api/documents":
@@ -3889,6 +3899,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     from chats import list_chats
                     result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
                         f"[chats] skipped {name}: {why}", flush=True))}
+                elif self.path == "/api/general-history":
+                    from chats import load_general
+                    result = {"transcript": general_history(load_general)}
                 else:
                     result = open_saved_chat(data)
                 return self.reply(200, result)
@@ -3919,6 +3932,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = choose_code_model(data)
             elif self.path == "/api/ask":
                 result = ask(data)
+            elif self.path == "/api/general-fresh":
+                from chats import start_general_fresh
+                result = {"entry": general_history(start_general_fresh)}
             elif self.path == "/api/code-ask":
                 result = answer_code_question(data)
             elif self.path in ("/api/code-apply", "/api/code-reject", "/api/code-undo"):
