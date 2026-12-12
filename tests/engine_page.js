@@ -1,0 +1,127 @@
+// Inject as /test.js on a scratch server started with FAKE_MODELS=engine: made-up models Big 27B (vision,
+// tools, loaded), Coder 14B (tools, not loaded) and Tiny 1.5B (loaded, Keep loaded), with Chat and Image
+// questions saved as Big. The fake backend records loads and ejects; /test-calls reports them and
+// /test-offline makes it stop answering. The Engine page (E4): defaults, the models table, Keep loaded,
+// ask-first Load and Eject, the sidebar's session pick, and the offline banner.
+(async () => {
+  const result = document.createElement('output');
+  result.id = 'page-test-result';
+  document.body.append(result);
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+  async function waitFor(predicate, message, seconds = 10) {
+    const deadline = performance.now() + seconds * 1000;
+    while (!predicate()) {
+      check(performance.now() < deadline, message);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  const sent = [];
+  const originalFetch = window.fetch;
+  window.fetch = async function (input, init) {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    if (/^\/api\/(engine-role|engine-keep|model-load|model-eject)$/.test(path)) sent.push([path, await request.clone().json()]);
+    return originalFetch.call(window, input, init);
+  };
+  const post = async (path, body = {}) => (await originalFetch(path, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Study-Token': token}, body: JSON.stringify(body)})).json();
+  const changes = async () => JSON.stringify((await post('/test-calls')).changes);
+  const row = name => [...document.querySelectorAll('#engineModels tbody tr')].find(item => item.textContent.includes(name));
+  const role = name => document.querySelector(`#engineRoles [data-role="${name}"]`);
+  const press = (scope, label) => [...scope.querySelectorAll('button')].find(item => item.textContent.trim() === label).click();
+
+  try {
+    // 1. Engine is last in the sidebar and opens its page.
+    const navs = [...document.querySelectorAll('nav .nav')];
+    check(navs.at(-1).id === 'navEngine' && navs.at(-1).textContent.includes('Engine'), 'Engine is not last in the sidebar');
+    navs.at(-1).click();
+    check(document.getElementById('shell').dataset.page === 'enginePage', 'The Engine page did not open');
+    await waitFor(() => row('Tiny 1.5B'), 'The models table did not fill');
+
+    // 2. Defaults: Chat and Image questions saved as Big; Code has none, so it uses Chat's model.
+    check(role('chat').querySelector('select').value === 'maker/big-27b', 'Chat default is not Big 27B');
+    check(role('code').querySelector('select').value === 'maker/big-27b', 'Code does not show Chat’s model');
+    check(role('code').textContent.includes('No default · uses Chat’s model'), 'Code does not say why it uses Big: ' + role('code').textContent);
+    const labels = [...role('chat').querySelectorAll('option')].map(option => option.textContent);
+    check(labels.some(text => text.startsWith('Big 27B · 27B')), 'Option labels lack the size: ' + labels.join(' | '));
+    check(labels.some(text => text.includes('Tiny 1.5B') && text.includes('kept loaded for another app')),
+          'The kept-loaded model is not marked: ' + labels.join(' | '));
+    const image = [...role('image').querySelectorAll('option')];
+    check(image.find(option => option.textContent.startsWith('Coder 14B')).disabled, 'Image questions offer a model without vision');
+
+    // 3. The models table.
+    const big = row('Big 27B');
+    check(big.textContent.includes('17.7 GB') && big.textContent.includes('27B · Q4_K_M') &&
+          big.textContent.includes('Context 32,768 of 262,144'), 'Big 27B row facts: ' + big.textContent);
+    check(big.textContent.includes('Chat, Image questions, Code assistant'), 'Big 27B "used for" is wrong: ' + big.textContent);
+    check(row('Tiny 1.5B').querySelector('input[type=checkbox]').checked, 'Tiny 1.5B is not marked Keep loaded');
+    check(row('Coder 14B').textContent.includes('Not loaded'), 'Coder 14B is not shown as not loaded');
+
+    // 4. A new Code default saves and loads nothing.
+    const codePick = role('code').querySelector('select');
+    codePick.value = 'maker/coder-14b';
+    codePick.dispatchEvent(new Event('change', {bubbles: true}));
+    await waitFor(() => role('code').textContent.includes('Not loaded'), 'The Code row did not update');
+    check(JSON.stringify(sent.at(-1)) === '["/api/engine-role",{"role":"code","model":"maker/coder-14b"}]', 'Sent: ' + JSON.stringify(sent.at(-1)));
+    check(await changes() === '[]', 'Choosing a default loaded or ejected a model');
+    check(role('code').textContent.includes('Saved'), 'No "Saved" confirmation');
+
+    // 5. Keep loaded saves.
+    row('Coder 14B').querySelector('input[type=checkbox]').click();
+    await waitFor(() => sent.at(-1)[0] === '/api/engine-keep', 'Keep loaded was not saved');
+    check(JSON.stringify(sent.at(-1)[1]) === '{"model":"maker/coder-14b","keep":true}', 'Keep sent: ' + JSON.stringify(sent.at(-1)[1]));
+    await waitFor(() => row('Coder 14B').querySelector('input[type=checkbox]').checked, 'Keep loaded did not stay checked');
+    row('Coder 14B').querySelector('input[type=checkbox]').click();
+    await waitFor(() => !row('Coder 14B').querySelector('input[type=checkbox]').checked, 'Keep loaded did not clear');
+
+    // 6. Eject asks first; Cancel ejects nothing.
+    const dialog = document.getElementById('ejectDialog');
+    press(row('Big 27B'), 'Eject…');
+    await waitFor(() => dialog.open, 'Eject did not ask first');
+    check(document.activeElement === dialog.querySelector('.cancel'), 'Cancel is not focused');
+    check(dialog.textContent.includes('Eject Big 27B?') && dialog.textContent.includes('Chat and Image questions use it.'),
+          'The Eject dialog does not name the model and its features: ' + dialog.textContent);
+    dialog.querySelector('.cancel').click();
+    check(!dialog.open && await changes() === '[]', 'Cancel ejected something');
+    press(row('Big 27B'), 'Eject…');
+    await waitFor(() => dialog.open, 'Eject did not ask again');
+    dialog.querySelector('[type=submit]').click();
+    await waitFor(() => row('Big 27B').textContent.includes('Not loaded'), 'Big 27B was not ejected');
+    check(await changes() === '[["eject","maker/big-27b"]]', 'Backend calls: ' + await changes());
+
+    // 7. Load… uses the ask-first Load dialog.
+    press(row('Coder 14B'), 'Load…');
+    const load = document.getElementById('loadDialog');
+    await waitFor(() => load.open, 'Load did not ask first');
+    check(document.getElementById('loadTitle').textContent === 'Load Coder 14B?', 'Load title: ' + document.getElementById('loadTitle').textContent);
+    check(document.getElementById('loadKept').textContent.includes('Tiny 1.5B'), 'The dialog does not say Tiny stays loaded');
+    load.querySelector('[type=submit]').click();
+    await waitFor(() => row('Coder 14B').textContent.includes('Loaded'), 'Coder 14B did not load');
+    check((await changes()).includes('["load","maker/coder-14b"]'), 'Backend calls: ' + await changes());
+
+    // 8. The sidebar's session pick shows on Chat's row, and a new Chat default ends it.
+    await post('/api/model', {model: 'maker/coder-14b', unload: []});
+    press(document.getElementById('enginePage'), 'Check again');
+    await waitFor(() => role('chat').textContent.includes('Picked in the sidebar for this session'), 'The session pick is not shown');
+    const chatPick = role('chat').querySelector('select');
+    chatPick.value = 'maker/tiny-1.5b';
+    chatPick.dispatchEvent(new Event('change', {bubbles: true}));
+    await waitFor(() => !role('chat').textContent.includes('picked in the sidebar'), 'The new Chat default did not end the session pick');
+
+    // 9. LM Studio offline: a banner, and the saved choices stay.
+    await post('/test-offline');
+    press(document.getElementById('enginePage'), 'Check again');
+    const banner = document.getElementById('engineOffline');
+    await waitFor(() => !banner.hidden, 'No offline banner');
+    check(banner.textContent.includes('didn’t answer'), 'Banner: ' + banner.textContent);
+
+    result.textContent = 'PASS';
+  } catch (error) {
+    result.textContent = 'FAIL: ' + error.message;
+  } finally {
+    window.fetch = originalFetch;
+  }
+})();

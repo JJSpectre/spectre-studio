@@ -313,6 +313,18 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .badge{display:inline-flex;align-items:center;gap:6px;padding:1px 9px;border:1px solid;border-radius:999px;font-size:12.5px;white-space:nowrap}.badge .icon{width:13px;height:13px}
 .b-indexed{border-color:#2e7a3d;color:var(--good)}.b-partial,.b-changed{border-color:#8a6a2a;color:var(--warn)}.b-previous,.b-unreadable{border-color:#8a3a33;color:var(--bad)}.b-new{border-color:#2a66b5;color:var(--accent)}.b-gone{border-color:var(--line);color:var(--quiet)}
 .doc-acts{display:flex;align-items:center;justify-content:flex-end;gap:6px}.doc-acts .button{padding:4px 10px;font-size:13px}
+/* Engine (E4) */
+.engine{display:grid;gap:16px;max-width:1270px;margin:0 auto;padding:16px 24px 24px}.engine>.files-banner{width:100%;max-width:none;margin:0}
+.engine .panel>p{margin:0 0 10px;color:var(--quiet);font-size:13.5px}
+.role{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(130px,.9fr) minmax(200px,1.3fr) minmax(150px,1.2fr);gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.role:first-child{border-top:0}.role>div:first-child strong{display:block}.role>div:first-child span{color:var(--quiet);font-size:13px}
+.role .pick-box select{width:100%;max-width:none;padding-left:14px}.role .state{display:flex;align-items:center;gap:7px;font-size:13.5px}.role .state small{display:block;color:var(--quiet)}
+.role-warn{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 10px;border:1px solid var(--warn);border-radius:8px;font-size:13px}.role-warn .icon{flex:none;width:16px;height:16px;margin-top:2px;color:var(--warn)}
+.keep{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}.keep input{width:16px;height:16px;accent-color:var(--accent)}
+.engine .docs small{display:block;color:var(--quiet);font-size:12.5px}.engine-extra{margin:10px 0 0;color:var(--quiet);font-size:12.5px}
+.checked-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--quiet);font-size:13px}.fixed-row{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.fixed-row span{color:var(--quiet)}
+@media(max-width:860px){.role{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.role .pick-box{grid-column:1/-1}}
+@media(max-width:720px){.engine{gap:10px;padding:10px 12px 12px}}
 @media(max-width:760px){
   .docs thead{display:none}.docs,.docs tbody{display:block}.docs tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}.docs tr:last-child{border-bottom:0}
   .docs td{display:block;padding:0;border:0}.docs td:first-child{grid-column:1}.docs td.cell-acts{grid-column:2;grid-row:1}.docs td.cell{grid-column:1;color:var(--quiet);font-size:12.5px;text-align:left}
@@ -468,6 +480,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
     <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
     <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
+    <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
   </nav>
   <section class="model-card" aria-label="Model">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><label for="model">Model</label></div>
@@ -716,6 +729,37 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
   </div>
   <div class="bottom"><div class="foot" id="docsMessage" role="status"></div></div>
 </section>
+<section class="main away" id="enginePage" aria-label="Engine">
+  <div class="scroll">
+    <header class="library-head">
+      <div class="page"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><div><h1>Engine</h1><strong>Your local AI models, and which one each feature uses</strong></div></div>
+      <div class="checked-line"><span id="engineChecked">Asking the model backend…</span><button type="button" class="button" id="engineCheck"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Check again</button></div>
+    </header>
+    <div class="engine">
+      <p class="files-banner" id="engineOffline" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span></span></p>
+      <p class="files-banner" id="engineDamaged" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>The Engine settings file couldn’t be read, so no defaults are saved. Choosing one below saves a new file.</span></p>
+      <section class="panel" aria-labelledby="engineRolesTitle">
+        <h2 id="engineRolesTitle">Default model for each feature</h2>
+        <p>Changing a default doesn’t load anything. When a feature needs a model that isn’t loaded, Spectre Studio asks first.</p>
+        <div class="roles" id="engineRoles"></div>
+      </section>
+      <section class="panel" aria-labelledby="engineModelsTitle">
+        <h2 id="engineModelsTitle">Installed models</h2>
+        <p id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</p>
+        <table class="docs" id="engineModels">
+          <thead><tr><th>Model</th><th>Capabilities</th><th class="num">Size</th><th>Build</th><th>State</th><th>Used for</th><th>Keep loaded</th><th aria-label="Actions"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="engine-extra" id="engineExtra" hidden></p>
+      </section>
+      <section class="panel" aria-labelledby="engineSearchTitle">
+        <h2 id="engineSearchTitle">Notes search</h2>
+        <div class="fixed-row" id="engineEmbedder"></div>
+      </section>
+    </div>
+  </div>
+  <div class="bottom"><div class="foot" id="engineMessage" role="status"></div></div>
+</section>
 </main>
 </div>
 </div>
@@ -807,6 +851,15 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary in-dialog">Load</button></div>
   </form>
 </dialog>
+<dialog id="ejectDialog" aria-labelledby="ejectTitle" aria-describedby="ejectText">
+  <form id="ejectForm">
+    <h2 id="ejectTitle">Eject this model?</h2>
+    <p id="ejectText"></p>
+    <p id="ejectUses"></p>
+    <p class="error" id="ejectError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Eject</button></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), token=document.querySelector('meta[name=study-token]').content;
@@ -831,7 +884,7 @@ async function api(path,data={},signal) {
 }
 function notice(text,error=false){
   el.message.textContent=text;el.message.classList.toggle('error',error);
-  for(const id of ['homeMessage','libraryMessage','chatsMessage','docsMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
+  for(const id of ['homeMessage','libraryMessage','chatsMessage','docsMessage','engineMessage']){$(id).textContent=text===hint?'':text;$(id).classList.toggle('error',error)}
 }
 // A line in the sidebar's status card. The check is only for something confirmed.
 function statusLine(line,ok,text){
@@ -1421,7 +1474,8 @@ function showPage(name){
     ['chatPage','navChat'],
     ['codePage','navCode'],
     ['chatsPage','navChats'],
-    ['documentsPage','navDocuments']
+    ['documentsPage','navDocuments'],
+    ['enginePage','navEngine']
   ]){
     const on=page===name;
     $(page).classList.toggle('away',!on);
@@ -3585,6 +3639,298 @@ $('docCourse').addEventListener('change',showDocuments);
 $('docSearch').addEventListener('input',showDocuments);
 $('docUpdate').onclick=async()=>{try{await updateIndex()}catch(_){}await loadDocuments()};
 $('docAdd').onclick=()=>{importPrefer=$('docCourse').value;$('addFile').onclick()};
+// The Engine page (E4): a default model for each feature, the installed models, Keep loaded, and
+// Load and Eject, which always ask first. Choosing a default saves it and never loads anything.
+// Labels come from what the backend reports (size, capabilities, Keep loaded), never from names.
+let engine=null, engineCheckedAt=0, engineSaved='', engineAsking=false, ejectModel=null;
+const engineRoleInfo={
+  chat:['Chat','Explain and Solve','Any chat model'],
+  image:['Image questions','Attached images in Chat','Needs vision'],
+  code:['Code assistant','The Code page','Tool use, for folders']
+};
+function engineName(){return engine?.backend?.name||backendName||'the model backend'}
+function engineMessage(text,error=false){$('engineMessage').textContent=text;$('engineMessage').classList.toggle('error',error)}
+function engineList(words){return words.length>1?words.slice(0,-1).join(', ')+' and '+words.at(-1):words[0]||''}
+function engineNumber(n){return typeof n==='number'?n.toLocaleString():''}
+// The model each feature uses now, the way answers pick it: Chat takes the sidebar's pick for this
+// session over its default, and Code without a default of its own uses Chat's model.
+function engineUses(){
+  const installed=new Set(engine.models.map(model=>model.id)), roles=engine.roles;
+  const chat=engine.chat_choice&&installed.has(engine.chat_choice)?engine.chat_choice:roles.chat.model;
+  return {chat,image:roles.image.model,code:roles.code.source==='saved'?roles.code.model:chat};
+}
+function engineUsedBy(id,uses){return ['chat','image','code'].filter(role=>uses[role]===id).map(role=>engineRoleInfo[role][0])}
+function engineLabel(model){return [model.name,model.params,model.keep_loaded?'kept loaded for another app':''].filter(Boolean).join(' · ')}
+function engineRoleState(role,model,uses){
+  if(!model) return ['','Not chosen',role==='code'?'Chat has no model either':'Choose one here'];
+  const [dot,main]=model.state==='loaded'?[' on','Loaded']:model.state==='loading'?[' load','Loading']:
+    model.state==='not-loaded'?['','Not loaded']:['','State unknown'];
+  const source=engine.roles[role].source;
+  const small=role==='chat'&&engine.chat_choice===model.id?'Picked in the sidebar for this session':
+    role==='code'&&source!=='saved'?'No default · uses Chat’s model':
+    source==='loaded'?'No default · the one loaded model':
+    role!=='chat'&&model.id===uses.chat?'Same as Chat':
+    model.state==='loaded'&&model.context?'Context '+engineNumber(model.context):
+    model.state==='not-loaded'?'Asks before loading':'';
+  return [dot,main,engineSaved===role?'Saved'+(small?' · '+small:''):small];
+}
+function engineWarnings(role,model,uses){
+  const name=engineRoleInfo[role][0], note=engine.roles[role].note, warnings=[];
+  if(note==='not-installed'||note==='no-vision'){
+    const why=note==='not-installed'?'isn’t installed in '+engineName()+' anymore':'doesn’t report vision';
+    const now=role==='code'?'The Code page uses Chat’s model until you choose another.':
+      model?name+' uses the one loaded model, '+model.name+', until you choose another.':'Choose another.';
+    warnings.push('Your saved '+name+' model '+why+'. '+now);
+  }
+  if(role==='chat'&&!model){
+    const loaded=engine.models.filter(item=>item.state==='loaded'&&!item.keep_loaded).length;
+    warnings.push(loaded>1?loaded+' models are loaded and Chat has no default, so choose one. Choosing doesn’t load or unload anything.':
+      'No model is loaded and Chat has no default. Choose one, and Chat asks before loading it.');
+  }
+  if(role==='image'&&!model&&!engine.models.some(item=>item.vision===true)){
+    warnings.push('No installed model reports vision, so Chat can’t answer from images.');
+  }
+  if(role==='code'&&model&&model.tools!==true){
+    warnings.push(model.name+(model.tools===false?' doesn’t report tool use':' doesn’t say whether it has tool use')+
+      ', so the Code page can’t read folders with it. Coding chat still works.');
+  }
+  return warnings;
+}
+function showEngineRoles(){
+  const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
+  $('engineRoles').replaceChildren(...['chat','image','code'].map(role=>{
+    const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('div','role');
+    row.dataset.role=role;
+    const head=make('div');
+    head.append(make('strong','',title),make('span','',detail));
+    const needs=make('div','caps'), chip=make('span',role==='chat'?'cap':'cap yes');
+    if(role!=='chat') chip.append(icon('check'));
+    chip.append(need);
+    needs.append(chip);
+    const box=make('div','pick-box'), pick=document.createElement('select');
+    pick.setAttribute('aria-label',title+' model');
+    if(online){
+      pick.append(...engine.models.map(item=>{
+        const blocked=role==='image'&&item.vision!==true;
+        const option=new Option(engineLabel(item)+(blocked?' · '+capWords.vision[capIndex(item.vision)]:''),item.id);
+        option.disabled=blocked;
+        return option;
+      }));
+      if(!model){
+        const none=new Option(engine.models.length?'Choose a model…':'No models installed','');
+        none.disabled=true;
+        pick.prepend(none);
+      }
+      pick.value=model?id:'';
+      pick.addEventListener('change',()=>saveEngineRole(role,pick.value));
+    }else{
+      pick.append(new Option(id||'Not chosen',id||''));
+      pick.disabled=true;
+    }
+    box.append(pick,icon('chevron','chevron'));
+    const state=make('div','state');
+    if(online){
+      const [dot,main,small]=engineRoleState(role,model,uses), words=make('div','',main);
+      if(small) words.append(make('small','',small));
+      state.append(make('span','dot'+dot),words);
+    }else{
+      const words=make('div','','Not checked');
+      words.append(make('small','',id?'Saved':'No default saved'));
+      state.append(make('span','dot'),words);
+    }
+    row.append(head,needs,box,state);
+    if(online) for(const text of engineWarnings(role,model,uses)){
+      const warn=make('p','role-warn');
+      warn.append(icon('alert'),make('span','',text));
+      row.append(warn);
+    }
+    return row;
+  }));
+}
+function engineBadge(state){
+  const [cls,mark,text]=state==='loaded'?['b-indexed','check','Loaded']:state==='loading'?['b-new','refresh','Loading']:
+    state==='not-loaded'?['b-gone','minus','Not loaded']:['b-gone','minus','State unknown'];
+  const badge=make('span','badge '+cls);
+  badge.append(icon(mark),text);
+  return badge;
+}
+function engineContext(model){
+  if(model.state==='loaded'){
+    if(model.keep_loaded) return 'Kept loaded · never unloaded for another model';
+    return model.context?'Context '+engineNumber(model.context)+(model.max_context?' of '+engineNumber(model.max_context):''):'';
+  }
+  return model.state==='not-loaded'&&model.max_context?'Context up to '+engineNumber(model.max_context):'';
+}
+function engineButton(text,action){
+  const button=make('button','button',text);
+  button.type='button';
+  button.onclick=action;
+  return button;
+}
+function showEngineModels(){
+  const uses=engineUses(), online=engine.backend.online, count=engine.models.length;
+  $('engineModels').hidden=!online||!count;
+  $('engineModelsNote').textContent=!online?'Installed models can’t be listed until '+engineName()+' answers.':
+    !count?'No chat models are installed in '+engineName()+'.':
+    'Found automatically. Capabilities are what '+engineName()+' reports for each model.';
+  $('engineModels').querySelector('tbody').replaceChildren(...engine.models.map(model=>{
+    const cell=(label,cls='cell')=>{const td=make('td',cls);if(label) td.dataset.label=label;return td};
+    const first=make('td'), name=make('div','fname'), words=make('span');
+    words.append(make('b','',model.name),make('small','',model.id));
+    name.append(icon('model'),words);
+    first.append(name);
+    const caps=cell('Capabilities'), chips=make('div','caps');
+    chips.append(...capChips(model));
+    caps.append(chips);
+    const size=cell('Size','cell num');
+    size.textContent=modelSize(model.size)||'—';
+    const build=cell('Build');
+    build.textContent=[model.params,model.quantization].filter(Boolean).join(' · ')||'—';
+    const state=cell('State'), context=engineContext(model);
+    state.append(engineBadge(model.state));
+    if(context) state.append(make('small','',context));
+    const used=cell('Used for'), roles=engineUsedBy(model.id,uses);
+    used.textContent=roles.join(', ')||'—';
+    if(!roles.length&&model.keep_loaded) used.append(make('small','','Another app, such as your editor’s autocomplete'));
+    const keep=cell(''), label=make('label','keep'), box=document.createElement('input');
+    box.type='checkbox';
+    box.checked=model.keep_loaded;
+    box.addEventListener('change',()=>saveEngineKeep(model,box));
+    label.append(box,' Keep loaded');
+    keep.append(label);
+    const acts=make('td','cell-acts'), group=make('div','doc-acts');
+    if(model.state==='loaded'||model.state==='loading') group.append(engineButton('Eject…',()=>askEject(model)));
+    else if(model.state==='not-loaded') group.append(engineButton('Load…',()=>engineLoad(model)));
+    acts.append(group);
+    const row=make('tr');
+    row.append(first,caps,size,build,state,used,keep,acts);
+    return row;
+  }));
+  const others=engine.extra?.embedding_models||0;
+  $('engineExtra').hidden=!online||!others;
+  $('engineExtra').textContent=others+' embedding model'+(others>1?'s':'')+' in '+engineName()+(others>1?' aren’t':' isn’t')+' used by Spectre Studio.';
+}
+function showEngineChecked(){
+  if(!engine) return;
+  const seconds=Math.round((Date.now()-engineCheckedAt)/1000);
+  const ago=seconds<5?'just now':seconds<60?seconds+' s ago':Math.floor(seconds/60)+' min ago';
+  $('engineChecked').textContent=engine.backend.online?engineName()+' answered '+ago:engineName()+' didn’t answer · checked '+ago;
+}
+function showEngine(out){
+  engine=out;
+  engineCheckedAt=Date.now();
+  backendName=out.backend.name||backendName;
+  const name=engineName();
+  $('engineOffline').hidden=out.backend.online;
+  $('engineOffline').querySelector('span').textContent=name+' didn’t answer. Installed models can’t be listed right now. '+
+    'Your saved choices are kept. Start '+name+'’s local server, then Check again.';
+  $('engineDamaged').hidden=!out.damaged;
+  $('engineModelsTitle').textContent='Installed in '+name;
+  showEngineRoles();
+  showEngineModels();
+  const embedder=$('engineEmbedder');
+  embedder.replaceChildren(make('strong','',out.embedder.model.split('/').at(-1)),make('span','','Runs inside Spectre Studio, not '+name),
+    make('span','','Configured embedding device: '+out.embedder.device),make('span','','Fixed: changing it would re-embed the whole index'));
+  showEngineChecked();
+}
+async function refreshEngine(clear=false){
+  if(engineAsking) return;
+  engineAsking=true;
+  engineSaved='';
+  try{
+    showEngine(await api('engine'));
+    if(clear) engineMessage('');
+  }catch(error){engineMessage(error.message,true)}
+  finally{engineAsking=false}
+}
+// Other parts of the page show which model is in use; they read it again after a change here.
+function afterEngineChange(){refreshModels();refreshCodeModels();pollModel()}
+async function saveEngineRole(role,model){
+  if(!model) return;
+  engineMessage('Saving…');
+  try{
+    const out=await api('engine-role',{role,model});
+    engineSaved=role;
+    showEngine(out);
+    engineMessage('');
+  }catch(error){
+    engineSaved='';
+    showEngine(engine);   // the picker goes back to what is saved
+    engineMessage(error.message,true);
+  }
+  afterEngineChange();
+}
+async function saveEngineKeep(model,box){
+  box.disabled=true;
+  engineSaved='';
+  try{
+    showEngine(await api('engine-keep',{model:model.id,keep:box.checked}));
+    engineMessage(box.checked?model.name+' is kept loaded. Loading another model never unloads it.':
+      model.name+' can be unloaded when another model loads.');
+  }catch(error){
+    showEngine(engine);
+    engineMessage(error.message,true);
+  }
+}
+async function engineLoad(model){
+  if(busy) return engineMessage('Wait for the current answer or load to finish.',true);
+  let plan;
+  try{plan=await api('model-plan',{model:model.id})}
+  catch(error){return engineMessage(error.message,true)}
+  openLoad(plan,false,loadFromEngine);
+}
+async function loadFromEngine(plan,unload){
+  busy=true;
+  controls();
+  engineMessage('Loading '+plan.model.name+'…');
+  try{
+    showEngine(await apiWhenFree('model-load',{model:plan.model.id,unload}));
+    engineMessage(plan.model.name+' is loaded.');
+  }catch(error){
+    engineMessage(error.message,true);
+    refreshEngine();   // shows what is really loaded now
+  }finally{
+    busy=false;
+    controls();
+    afterEngineChange();
+  }
+}
+function askEject(model){
+  if(busy) return engineMessage('Wait for the current answer or load to finish.',true);
+  ejectModel=model;
+  const uses=engineUsedBy(model.id,engineUses()), size=modelSize(model.size);
+  $('ejectTitle').textContent='Eject '+model.name+'?';
+  $('ejectText').textContent=engineName()+' will unload it'+(size?' and free about '+size+' of memory':'')+'.';
+  $('ejectUses').textContent=[uses.length?engineList(uses)+(uses.length>1?' use':' uses')+' it. '+
+    (uses.length>1?'They’ll':'It’ll')+' ask before loading it again.':'',
+    model.keep_loaded?'It’s set to Keep loaded, so another app may be using it.':''].filter(Boolean).join(' ');
+  $('ejectError').textContent='';
+  $('ejectDialog').showModal();
+  $('ejectDialog').querySelector('.cancel').focus();
+}
+$('ejectForm').onsubmit=async e=>{
+  e.preventDefault();
+  const model=ejectModel, submit=$('ejectForm').querySelector('[type=submit]');
+  busy=true;
+  controls();
+  submit.disabled=true;
+  try{
+    const out=await apiWhenFree('model-eject',{model:model.id});
+    busy=false;
+    $('ejectDialog').close();
+    showEngine(out);
+    engineMessage(model.name+' was ejected.');
+  }catch(error){$('ejectError').textContent=error.message}
+  finally{
+    busy=false;
+    submit.disabled=false;
+    controls();
+    afterEngineChange();
+  }
+};
+$('navEngine').onclick=()=>{showPage('enginePage');refreshEngine(true)};
+$('engineCheck').onclick=()=>refreshEngine(true);
+setInterval(()=>{if($('shell').dataset.page==='enginePage') showEngineChecked()},5000);
 // Choosing files within one course. Empty means all files. Citations keep what was shown;
 // this only decides what the next question searches, and it never widens by itself.
 const fileFacts=file=>({path:file.path,size:file.size,mtime:file.mtime});

@@ -333,6 +333,20 @@ class EngineChoices(EngineRoute):
                 self.assertEqual(self.choose("/api/engine-keep", **body)["status"], 400)
         self.assertFalse(self.file.exists())
 
+    def test_a_new_chat_default_ends_the_sidebars_session_choice(self):
+        # E4: saving Chat's default on the Engine page takes effect at once.
+        self.backend()
+        with mock.patch.object(study_chat, "CHAT_CHOICE", "maker/gamma-7b"):
+            self.assertEqual(study_chat.engine_status()["chat_choice"], "maker/gamma-7b")   # shown on Engine
+        for role, kept in (("code", "maker/gamma-7b"), ("image", "maker/gamma-7b"), ("chat", None)):
+            with self.subTest(role=role), mock.patch.object(study_chat, "CHAT_CHOICE", "maker/gamma-7b"):
+                sent = self.choose("/api/engine-role", role=role, model="maker/alpha-12b")
+                self.assertEqual(sent["status"], 200, sent)
+                self.assertEqual(study_chat.CHAT_CHOICE, kept)
+        with mock.patch.object(study_chat, "CHAT_CHOICE", "maker/gamma-7b"):
+            self.choose("/api/engine-role", role="chat", model="maker/removed-9b")   # refused
+            self.assertEqual(study_chat.CHAT_CHOICE, "maker/gamma-7b", "a refused choice still cleared it")
+
     def test_choices_need_the_backend(self):
         self.backend(online=False)
         sent = self.choose("/api/engine-role", role="chat", model="maker/alpha-12b")

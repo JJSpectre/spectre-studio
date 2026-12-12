@@ -200,7 +200,7 @@ SOLVE_TOOLS = (
 # The first lines of a Solve answer written without the calculator (the model doesn't report tool use).
 # E4: point the second sentence to the Engine page once it exists.
 NO_TOOLS_NOTE = ("*This answer's arithmetic wasn't checked with the calculator. "
-                 "Pick a model with tool use in the sidebar.*")
+                 "Pick a model with tool use in the sidebar, or make one Chat's default on the Engine page.*")
 # "Continue without the calculator check" approvals, issued with the Solve + image choice. Each is
 # used once and is tied to what the card was shown for. Kept in memory only.
 SOLVE_APPROVALS = {}   # token -> {"facts": ..., "expires": time.monotonic() seconds}
@@ -739,7 +739,9 @@ def engine_status():
     settings = load_engine_settings()
     result = {"backend": {"id": BACKEND.id, "name": BACKEND.name, "online": False},
               "models": [], "extra": {}, "damaged": settings["damaged"],
-              "embedder": {"model": EMBED_MODEL, "device": EMBED_DEVICE}}
+              "embedder": {"model": EMBED_MODEL, "device": EMBED_DEVICE},
+              # The sidebar's pick for this session, which Chat uses over its saved default.
+              "chat_choice": CHAT_CHOICE}
     try:
         result["models"], result["extra"] = engine_models()
         result["backend"]["online"] = True
@@ -768,6 +770,10 @@ def set_engine_role(data):
         settings = load_engine_settings()
         settings["roles"][role] = key
         save_engine_settings(settings)
+    if role == "chat":
+        # A new Chat default takes effect at once: it ends the sidebar's pick for this session (E4).
+        global CHAT_CHOICE
+        CHAT_CHOICE = None
     return engine_status()
 
 
@@ -890,7 +896,7 @@ def answer_model(role, choice=None, need_vision=False):
     key, saved_code = role_model_key(role, choice, installed, roles)
     if key is None:
         raise AppError(f"No model is chosen for {ROLE_NAMES[role]}, and there isn't exactly one model "
-                       "loaded to use instead. Pick one in the sidebar.")
+                       "loaded to use instead. Choose one on the Engine page.")
     model, used = installed[key], role
     if need_vision and model["vision"] is not True:
         image = roles["image"]["model"]
@@ -910,7 +916,7 @@ def answer_model(role, choice=None, need_vision=False):
             raise AppError(f"{BACKEND.name} didn't say whether {name} is loaded. Try again.")
         if saved_code and used == "code":
             raise AppError(f"Code assistant uses {name}, which isn't loaded. "
-                           f"Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
+                           "Pick it on the Code page to load it, or choose another Code assistant on the Engine page.")
         raise AppError(f"{name} isn't loaded. Pick it in the sidebar to load it, or load it in {BACKEND.name}.")
     try:
         loaded_instances = getattr(BACKEND, "loaded_instances", None)

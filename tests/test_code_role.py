@@ -129,7 +129,8 @@ class CodeRoleChoice(CodeRoleCase):
         with self.assertRaises(study_chat.AppError) as caught:
             self.code()
         self.assertIn("Code assistant uses Tiny Coder 1.5B, which isn't loaded", str(caught.exception))
-        self.assertIn("load it", str(caught.exception))
+        self.assertIn("Pick it on the Code page to load it, or choose another Code assistant on the Engine page.",
+                      str(caught.exception))   # E4
         self.assertEqual((self.searches, self.model.payloads), ([], []))
 
     def test_an_unloaded_chat_model_used_by_code_is_named_and_nothing_loads(self):

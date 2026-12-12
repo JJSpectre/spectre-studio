@@ -31,7 +31,7 @@ MU = model("maker/mu-7b", "Mu 7B", vision=True, tools=True)
 NU = model("maker/nu-4b", "Nu 4B", vision=True, tools=True)
 IMAGE = "data:image/png;base64,iVBORw0KGgo="
 NOTE = ("*This answer's arithmetic wasn't checked with the calculator. "
-        "Pick a model with tool use in the sidebar.*")
+        "Pick a model with tool use in the sidebar, or make one Chat's default on the Engine page.*")
 
 
 class SolveCase(SwitchCase):

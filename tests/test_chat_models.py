@@ -98,7 +98,9 @@ class LoadedModelFallback(AnswerModelCase):
 
     def test_several_loaded_models_ask_for_a_choice(self):
         self.fake(loaded=["maker/tooled-8b", "maker/seeing-9b"])
-        self.assertIn("No model is chosen for Code assistant", self.stops("code"))
+        stop = self.stops("code")
+        self.assertIn("No model is chosen for Code assistant", stop)
+        self.assertTrue(stop.endswith("Choose one on the Engine page."), stop)   # E4
 
     def test_the_code_role_has_its_own_default(self):
         self.fake(loaded=["maker/tooled-8b", "maker/seeing-9b"], roles={"code": "maker/tooled-8b"})
