@@ -13,8 +13,28 @@
   --bg:#0b1118;--side:#0f151c;--panel:#131c28;--raised:#1b2736;--line:#2b3a4d;--control:#62788f;
   --ink:#eaf2fb;--quiet:#a9bacd;--accent:#5cb3ff;--primary:#1765d1;--primary-hover:#1d70e0;
   --active:#15407a;--bubble:#0b3a7c;--good:#4fdd6a;--warn:#f2b84b;--bad:#ff8f85;
-  --shadow:0 6px 24px #0006}
-[hidden]{display:none!important}*{box-sizing:border-box}
+  --shadow:0 6px 24px #0006;
+  /* Redesign (DESIGN_SPEC "Long-term visual direction", approved 2026-12-12). Pages move over one by one. */
+  --deck:#080e17;--instr:#111d2b;--instr-top:#16263a;--edge:#233447;--cyan:#67e8f9;--muted:#94a3b8;--well:#0d1826;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,monospace}
+[hidden]{display:none!important}
+/* Instrument parts: a panel with corner brackets, its label, readout tiles, a meter, data chips and status lamps. */
+.instr{position:relative;border:1px solid var(--edge);border-radius:10px;background:linear-gradient(180deg,var(--instr-top),var(--instr));padding:12px 14px;min-width:0}
+.instr::before,.instr::after{content:"";position:absolute;width:10px;height:10px;border:1.5px solid var(--cyan);opacity:.7;pointer-events:none}
+.instr::before{top:-1px;left:-1px;border-right:0;border-bottom:0;border-top-left-radius:10px}
+.instr::after{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bottom-right-radius:10px}
+.instr>h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:inherit}.instr>h3 .icon{width:15px;height:15px;color:var(--cyan)}
+.instr>h3 .aside{margin-left:auto;color:var(--muted);font:400 11px var(--mono)}
+.instr-label{color:var(--cyan);font:600 10.5px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.mono,.readout b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.readout{padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well)}
+.readout b{display:block;font-size:17px;font-weight:500;color:var(--ink)}.readout span{color:var(--muted);font-size:11px}
+.meter{height:4px;border-radius:2px;background:#1e3048;overflow:hidden}.meter i{display:block;height:100%;background:var(--cyan)}
+.meter.hot i{background:var(--warn)}
+.data-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--edge);border-radius:999px;background:var(--well);color:var(--muted);font:11.5px var(--mono)}
+.data-chip b{color:var(--ink);font-weight:500}.data-chip .icon{width:13px;height:13px;color:var(--cyan)}
+.lamp{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 6px var(--good)}
+.lamp.off{background:none;border:1.5px solid var(--muted);box-shadow:none}.lamp.warn{background:var(--warn);box-shadow:0 0 6px var(--warn)}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 button,textarea,select,input{font:inherit}button{cursor:pointer}button:disabled,select:disabled{opacity:.55;cursor:default}
 button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
