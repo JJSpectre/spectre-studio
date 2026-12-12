@@ -73,7 +73,9 @@
     row('Coder 14B').querySelector('input[type=checkbox]').click();
     await waitFor(() => sent.at(-1)[0] === '/api/engine-keep', 'Keep loaded was not saved');
     check(JSON.stringify(sent.at(-1)[1]) === '{"model":"maker/coder-14b","keep":true}', 'Keep sent: ' + JSON.stringify(sent.at(-1)[1]));
-    await waitFor(() => row('Coder 14B').querySelector('input[type=checkbox]').checked, 'Keep loaded did not stay checked');
+    // The click checks the box at once; wait for the saved state (the box is disabled while it saves).
+    await waitFor(() => { const box = row('Coder 14B').querySelector('input[type=checkbox]'); return box.checked && !box.disabled; },
+                  'Keep loaded did not stay checked');
     row('Coder 14B').querySelector('input[type=checkbox]').click();
     await waitFor(() => !row('Coder 14B').querySelector('input[type=checkbox]').checked, 'Keep loaded did not clear');
 
