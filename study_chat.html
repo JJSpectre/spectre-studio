@@ -182,6 +182,8 @@ select{appearance:none;width:100%;min-width:130px;max-width:184px;padding:8px 34
 input:not([type=checkbox]){width:100%;min-width:0;padding:8px 12px;border:1px solid var(--control);border-radius:8px;background:var(--panel);color:var(--ink);caret-color:var(--accent)}input::placeholder{color:var(--quiet);opacity:1}input::-webkit-search-cancel-button{filter:invert(.8)}
 .dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid var(--warn)}.dot.on{border-color:var(--good);background:var(--good)}.dot.load{border-color:var(--accent)}
 .scroll{overflow:auto;min-height:0}.thread{max-width:1080px;margin:0 auto;padding:22px 24px;min-height:100%}
+/* While Code's welcome shows, its empty thread below it mustn't add a screen of blank scrolling. */
+.code-welcome:not([hidden])~.thread{min-height:0}
 .welcome h2{font-size:22px;font-weight:650;line-height:1.25;margin:0 0 4px}.welcome p{color:var(--quiet);margin:0 0 16px}
 .starters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .starter{background:linear-gradient(180deg,var(--raised),var(--panel));border:1px solid var(--control);text-align:left;color:var(--ink);padding:14px 16px;border-radius:10px}
