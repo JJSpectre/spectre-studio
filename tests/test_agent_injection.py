@@ -107,7 +107,11 @@ class AgentInjection(unittest.TestCase):
                 self.assertNotIn(marker, shown)
 
     def test_only_the_readme_counts_as_file_activity(self):
-        self.assertEqual(self.result["file_activity"], [{"tool": "read_workspace", "path": "README.md"}])
+        # Since C7c the injected requests are listed too, but only as refused (no contents).
+        done = [entry for entry in self.result["file_activity"] if "refused" not in entry]
+        self.assertEqual(done, [{"tool": "read_workspace", "path": "README.md", "start_line": 1, "end_line": 4,
+                                 "reference": 1}])
+        self.assertEqual(len(self.result["file_activity"]), 1 + len(INJECTED))
         self.assertEqual(self.result["file_references"], [{"path": "README.md", "start_line": 1, "end_line": 4}])
 
     def test_file_text_is_wrapped_as_untrusted_data(self):

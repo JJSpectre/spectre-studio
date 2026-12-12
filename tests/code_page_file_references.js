@@ -53,8 +53,9 @@
                       ...document.querySelectorAll('#codeActivity .agent-activity')].find(visible);
     check(activity && activity.querySelector('summary').textContent === 'File activity (2)',
           'Missing "File activity (2)"');
-    check([...activity.querySelectorAll('li')].every(li => li.textContent === 'Read big.py'),
-          'Unexpected activity: ' + activity.textContent);
+    const steps = [...activity.querySelectorAll('li')].map(li => li.textContent);
+    check(steps[0] === 'Read big.py · lines 10–12 [1]' && steps[1] === 'Read big.py · lines 30–31 [2]',
+          'Unexpected activity: ' + JSON.stringify(steps));
 
     // [2] moves focus to the second card.
     const links = [...turn().querySelectorAll('.answer .citation')];

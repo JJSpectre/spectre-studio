@@ -62,8 +62,9 @@
     }
     async function attachWholeFile() {
       await openTree();
-      const file = [...page.querySelectorAll('.code-tree-file')].find(b => b.textContent === 'big.py');
-      check(file, 'big.py is missing from the tree');
+      const findFile = () => [...page.querySelectorAll('.code-tree-file')].find(b => b.textContent === 'big.py');
+      await waitFor(findFile, 'big.py is missing from the tree');   // the tree loads after the folder is chosen
+      const file = findFile();
       file.click();
       await waitFor(() => document.getElementById('codePreviewStatus').textContent === 'Lines 1–400 of 1200',
                     'The preview did not show lines 1–400');

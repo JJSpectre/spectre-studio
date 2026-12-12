@@ -1201,5 +1201,71 @@ class SharedCitationNumbers(NotesCase):
         self.assertEqual(self.numbers_sent(self.payloads), [1])
 
 
+class ActivityDetails(RouteCase):
+    """file_activity says what each workspace request did, refusals included, and tool_usage gives
+    the real totals behind the limits (C7c). File contents never appear in either."""
+
+    def run_calls(self, calls):
+        workspace = self.pick(self.folder_a)
+        self.payloads.clear()
+
+        def stream(payload, started, tokens):
+            self.payloads.append(copy.deepcopy(payload))
+            if len(self.payloads) == 1:
+                return "", "", calls, "tool_calls", tokens + 1
+            return "A made-up answer [1].", "", [], "stop", tokens + 1
+
+        with mock.patch.object(study_chat, "stream_completion", side_effect=stream):
+            sent = self.post("/api/code-ask", {"question": "What is here?", "workspace_id": workspace,
+                                               "use_tools": True})
+        self.assertEqual(sent["status"], 200, sent)
+        return sent["value"]
+
+    @staticmethod
+    def call(identifier, name, **args):
+        return {"id": identifier, "name": name, "arguments": json.dumps(args)}
+
+    def test_reads_listings_and_refusals_are_all_recorded(self):
+        (self.root / "outside.py").write_text("outside-marker\n", encoding="utf-8")
+        reply = self.run_calls([
+            self.call("list", "list_workspace", path="."),
+            self.call("read", "read_workspace", path="alpha.py", start_line=1, end_line=1),
+            self.call("env", "read_workspace", path=".env"),
+            self.call("escape", "read_workspace", path="../outside.py"),
+        ])
+        entries = len(self.listing(self.pick(self.folder_a))["value"]["entries"])
+        self.assertEqual(reply["file_activity"], [
+            {"tool": "list_workspace", "path": ".", "entries": entries, "incomplete": False},
+            {"tool": "read_workspace", "path": "alpha.py", "start_line": 1, "end_line": 1, "reference": 1},
+            {"tool": "read_workspace", "path": ".env", "refused": "This file is excluded from workspace access."},
+            {"tool": "read_workspace", "path": None,
+             "refused": "Choose a relative file path inside the workspace."},
+        ])
+        tool_results = [message["content"] for message in self.payloads[-1]["messages"] if message["role"] == "tool"]
+        self.assertEqual(reply["tool_usage"], {
+            "calls": 4, "call_limit": study_chat.AGENT_TOOL_LIMIT,
+            "chars": sum(len(text) for text in tool_results if text.startswith("{")),
+            "char_limit": study_chat.AGENT_OUTPUT_LIMIT,
+        })
+        shown = json.dumps(reply)
+        for secret in ("made-up-secret", "outside-marker", str(self.root)):
+            self.assertNotIn(secret, shown)
+
+    def test_unsafe_requested_paths_are_never_shown(self):
+        for path in ("C:/Windows/win.ini", "/etc/passwd", "..\\outside.py", "x" * 201):
+            with self.subTest(path=path[:20]):
+                reply = self.run_calls([self.call("odd", "read_workspace", path=path)])
+                self.assertIsNone(reply["file_activity"][0]["path"])
+                self.assertIn("refused", reply["file_activity"][0])
+
+    def test_calls_past_the_limit_are_recorded_as_refused(self):
+        calls = [self.call(f"r{n}", "read_workspace", path="README.md") for n in range(3)]
+        with mock.patch.object(study_chat, "AGENT_TOOL_LIMIT", 2):
+            reply = self.run_calls(calls)
+        self.assertEqual(reply["file_activity"][-1],
+                         {"tool": "read_workspace", "path": "README.md", "refused": "Workspace tool limit reached."})
+        self.assertEqual((reply["tool_usage"]["calls"], reply["tool_usage"]["call_limit"]), (2, 2))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -361,6 +361,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .agent-reference:focus{outline:2px solid var(--accent);outline-offset:2px}
 .agent-reference .source-name{overflow-wrap:anywhere}
 .agent-activity{grid-column:1/-1}
+.activity-steps{list-style:none;margin:0;padding:0}.activity-steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);line-height:1.4;overflow-wrap:anywhere}
+.activity-steps .icon{flex:none;width:16px;height:16px;margin-top:2px;color:var(--good)}.activity-steps .refused .icon{color:var(--warn)}
+.tool-meter{margin:6px 0 10px;color:var(--quiet);font-size:12px}
 </style>
 </head>
 <body>
@@ -1929,7 +1932,8 @@ function putBack(image,code){
 // image is the attached image, if any. Asking again after a file choice reuses it.
 // offset: how many notes come first, so file references are numbered [offset+1] on (Code page).
 // open(reference,button), if given, adds "Open in preview" to each reference.
-function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null}={}){
+// usage: the answer's tool_usage (calls and characters against their limits), shown as a meter.
+function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null,usage=null}={}){
   const citations=[];
   citations.fileReferences=true;
   if(references.length){
@@ -1959,10 +1963,28 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
     turn.append(panel);
   }
   if(activity.length){
-    const panel=make('details','sources agent-activity'), list=make('ul');
+    const panel=make('details','sources agent-activity'), list=make('ul','activity-steps');
     panel.append(make('summary','','File activity ('+activity.length+')'),list);
-    for(const {tool,path} of activity){
-      list.append(make('li','',(tool==='read_workspace'?'Read ':'Listed ')+(path==='.'?'workspace root':path)));
+    for(const step of activity){
+      // path is null when the request named a place outside the folder; the server never shows those.
+      const where=step.path==null?'a path outside the folder':step.path==='.'?'the folder root':step.path;
+      let text;
+      if(step.refused){
+        text='Refused '+where+': '+step.refused;
+      }else if(step.tool==='list_workspace'){
+        text='Listed '+where+' · '+step.entries+(step.entries===1?' entry':' entries')+' · excluded files hidden'+
+          (step.incomplete?' · some entries not shown':'');
+      }else{
+        const {start_line:start,end_line:end}=step;
+        text='Read '+where+' · '+(start===end?'line '+start:'lines '+start+'–'+end)+' ['+step.reference+']';
+      }
+      const item=make('li',step.refused?'refused':'');
+      item.append(icon(step.refused?'alert':'check'),make('span','',text));
+      list.append(item);
+    }
+    if(usage){
+      panel.append(make('p','tool-meter',usage.calls+' of '+usage.call_limit+' tool calls · '+
+        usage.chars.toLocaleString()+' of '+usage.char_limit.toLocaleString()+' characters'));
     }
     turn.append(panel);
   }
@@ -2012,7 +2034,8 @@ async function ask(question,mode,files=[],image=null,code=null,options={}){
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
-    const citations=mode==='agent'?addWorkspaceEvidence(turn,result.file_references,result.file_activity):
+    const citations=mode==='agent'?addWorkspaceEvidence(turn,result.file_references,result.file_activity,
+      {usage:result.tool_usage}):
       addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
     showAnswer(reply,result.answer,citations);
@@ -2077,6 +2100,7 @@ codeForm.addEventListener('submit',async event=>{
     // File references are numbered after the notes, as the server numbered them for the model.
     const evidence=[result.file_references||[],result.file_activity||[],{
       offset:noteCitations.length,
+      usage:result.tool_usage||null,
       open:workspace&&((reference,button)=>{
         if(codeWorkspace===workspace) showCodePreview(workspace,reference.path,button,reference.start_line);
       })

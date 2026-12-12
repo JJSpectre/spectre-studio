@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from html import escape
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -2152,11 +2152,33 @@ def browse_workspace(kind, data):
         WORKSPACE_LOCK.release()
 
 
+def shown_workspace_path(value):
+    """A requested path as the activity list may show it: a plain relative path, otherwise None.
+
+    Absolute paths, drive letters, .. and very long values are never shown (they could name places
+    outside the folder). Only the path is shown, never anything read from it.
+    """
+    if not isinstance(value, str) or not value or len(value) > 200:
+        return None
+    path = PureWindowsPath(value)
+    if path.drive or path.anchor or ".." in path.parts:
+        return None
+    return value
+
+
 def run_agent_tool(name, args, tools):
+    """Run one workspace tool call. Every call is recorded in tools["file_activity"], refusals too."""
     from workspace_reader import list_workspace_directory, read_workspace_excerpt
 
+    def refuse(model_error, shown_reason):
+        tools["file_activity"].append({
+            "tool": name, "refused": shown_reason,
+            "path": shown_workspace_path(args.get("path", "." if name == "list_workspace" else None)),
+        })
+        return "Error: " + model_error
+
     if tools["calls"] >= AGENT_TOOL_LIMIT:
-        return "Error: workspace tool limit reached."
+        return refuse("workspace tool limit reached.", "Workspace tool limit reached.")
     tools["calls"] += 1
     with WORKSPACE_LOCK:
         folder = workspace_for(tools["workspace_id"])
@@ -2167,15 +2189,16 @@ def run_agent_tool(name, args, tools):
                 result = read_workspace_excerpt(folder, args.get("path"), args.get("start_line", 1),
                                                 args.get("end_line"))
             else:
-                return "Error: unsupported workspace tool or arguments."
+                return refuse("unsupported workspace tool or arguments.", "Unsupported workspace request.")
         except FileNotFoundError:
-            return "Error: no such file or folder in the workspace."
+            return refuse("no such file or folder in the workspace.", "No such file or folder in the workspace.")
         except ValueError as error:
             # The reader's own messages, such as the 256 KiB or 80-line limits. None include a full path.
-            return f"Error: {error}"
+            return refuse(str(error), str(error))
         except (OSError, RuntimeError):
             # Operating-system messages can include full paths from this PC, so they stay generic.
-            return "Error: the requested workspace path or range could not be accessed."
+            return refuse("the requested workspace path or range could not be accessed.",
+                          "The requested path or range could not be accessed.")
         reference = None
         if name == "read_workspace":
             reference = {key: result[key] for key in ("path", "start_line", "end_line")}
@@ -2185,12 +2208,16 @@ def run_agent_tool(name, args, tools):
                 if reference in tools["references"] else len(tools["references"]) + 1)
         output = json.dumps({"untrusted_workspace_data": result, "note": UNTRUSTED_NOTE}, ensure_ascii=True)
         if tools["output_chars"] + len(output) > AGENT_OUTPUT_LIMIT:
-            return "Error: workspace output limit reached. Request a smaller excerpt."
+            return refuse("workspace output limit reached. Request a smaller excerpt.",
+                          "Workspace output limit reached.")
         tools["output_chars"] += len(output)
         if reference is not None:
             if reference not in tools["references"]:
                 tools["references"].append(reference)
-        tools["file_activity"].append({"tool": name, "path": result["path"]})
+            tools["file_activity"].append({"tool": name, **reference, "reference": result["reference"]})
+        else:
+            tools["file_activity"].append({"tool": name, "path": result["path"],
+                                           "entries": len(result["entries"]), "incomplete": result["incomplete"]})
         return output
 
 
@@ -2664,7 +2691,9 @@ def generate_workspace_answer(identifier, question, chosen_model, *, attachment=
     add_code_notes(messages, note_sources)
     answer, reasoning, _ = generate_answer(instance, messages, label=name, tools=tools, context=context)
     result = {"answer": answer, "reasoning": reasoning, "model": name,
-              "file_references": tools["references"], "file_activity": tools["file_activity"]}
+              "file_references": tools["references"], "file_activity": tools["file_activity"],
+              "tool_usage": {"calls": tools["calls"], "call_limit": AGENT_TOOL_LIMIT,
+                             "chars": tools["output_chars"], "char_limit": AGENT_OUTPUT_LIMIT}}
     return result, tools.get("used_workspace_results", False)
 
 
