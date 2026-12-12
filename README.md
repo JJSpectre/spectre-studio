@@ -4,7 +4,7 @@
 
 I built it because hunting through a semester's worth of PDFs for one formula or definition was slow. Spectre Studio turns that into a few seconds.
 
-![Spectre Studio answering a question from the sample notes, with its source passages expanded](docs/screenshot.png)
+![An earlier version of Spectre Studio answering a question from the sample notes, with source passages expanded](docs/screenshot.png)
 
 ## What it does
 
@@ -18,7 +18,9 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 - **Fast updates.** Spectre Studio fingerprints each file and only processes notes that are new or changed, so updating the index after adding one PDF takes seconds instead of minutes.
 - **Formatted math.** LaTeX formulas in answers are drawn with [KaTeX](https://katex.org) 0.19.1 (MIT license), which is included in `vendor/katex`, so nothing loads from the internet.
 - **Bundled icons.** The interface uses [Lucide](https://lucide.dev) 1.79.0 icons (ISC license, see `vendor/lucide`), built into the page.
-- **Dashboard.** The app opens on a dashboard where you pick a library and go straight to asking or solving. It shows whether LM Studio, the notes index and OCR are ready, when the index was last checked, and how much memory each GPU is using.
+- **Dashboard.** Pick a library and go straight to asking or solving. The status strip shows the model backend, Chat model, notes index, OCR, and the last index check. GPU gauges show memory use, and library and course meters show indexed passage counts.
+- **Run details.** Chat shows how cited passages matched your question. Chat and Code show answer time, time to first word, writing speed, and token use when available. Code also shows file references, tool activity, and the read-only tool budget. At narrow widths, run details fold into the answer.
+- **Documents and saved chats.** Browse documents by course or indexing status, and search saved chat titles to reopen a conversation in Chat or Code.
 - **Engine page.** Every chat model installed in LM Studio is found automatically, with its size, build and what it reports it can do (vision, tool use). Pick a default model for Chat, Image questions and the Code assistant; picking never loads anything. Load and Eject always ask first and say what will be unloaded. Mark a model **Keep loaded** (for example your editor's autocomplete model) and loading another model never unloads it. Features check capabilities, never model names.
 - **Model controls that ask first.** Chat's **Model** field picks a model for this session, and **Make default** saves it as Chat's default. The Load dialog lists every other loaded model with a checkbox, so you choose exactly what gets unloaded. If Chat's model was unloaded, your question is kept and **Load…** sends it once the model is ready. The sidebar shows which model Chat and Code use and whether each is loaded, as LM Studio reports it, including changes you make there.
 - **Code page.** A coding assistant for any programming work. Without a folder it's a coding chat with code attachments, highlighting and Copy. Choose a folder and, with a model that reports tool use, it reads files with path and line references. The permission level is visible: **Read-only**, **Ask before editing** (a diff you Apply, with a backup and Undo) or **Ask before running** (one program at a time, never a shell, only when you click Run once).
