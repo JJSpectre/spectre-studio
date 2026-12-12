@@ -2710,6 +2710,20 @@ def finish_code_exchange(result, question, conversation_id, workspace_id, scope_
     return {**result, "conversation_id": conversation_id}
 
 
+def answer_timing(seconds, stats):
+    """Timing for a Code answer's run inspector (D5): total seconds, plus the first word, writing speed
+    and token use when the backend reported them. Nothing is guessed when it didn't."""
+    timing = {"answer": seconds}
+    if "first_word" in stats:
+        timing["first_word"] = stats["first_word"]
+        writing = seconds - stats["first_word"]
+        if "usage" in stats and writing > 0:
+            timing["tokens_per_second"] = round(stats["usage"]["answer"] / writing, 1)
+    if "usage" in stats:
+        timing["usage"] = stats["usage"]
+    return timing
+
+
 def answer_code_question(data):
     """Answer a Code page question using its selected model and optional workspace tools."""
     identifier, question = data.get("workspace_id"), data.get("question")
@@ -2767,11 +2781,12 @@ def answer_code_question(data):
     outputs = [{"command": entry["checked"]["command"], **{key: report[key] for key in (
         "state", "exit_code", "truncated")}, "output": report["output"][-COMMAND_OUTPUT_TO_MODEL:]}
                for entry, report in ran]
+    started, stats = time.monotonic(), {}
     if identifier is not None and use_tools and chosen_model["tools"] is True:
         result, used_workspace_results = generate_workspace_answer(
             identifier, question, chosen_model, attachment=attachment, context=context,
             note_sources=sources, history=history, code_file=code_file, edit=edit, run=run,
-            command_outputs=outputs,
+            command_outputs=outputs, stats=stats,
         )
     else:
         if identifier is not None:
@@ -2788,11 +2803,12 @@ def answer_code_question(data):
         add_command_outputs(messages, outputs)
         add_code_notes(messages, sources)
         answer, reasoning, _ = generate_answer(
-            chosen_model["instance"], messages, label=chosen_model["name"], context=context,
+            chosen_model["instance"], messages, label=chosen_model["name"], context=context, stats=stats,
         )
         result = {"answer": answer, "reasoning": reasoning, "model": chosen_model["name"],
                   "file_references": references, "file_activity": []}
         used_workspace_results = False
+    result["timing"] = answer_timing(round(time.monotonic() - started, 2), stats)
     for entry, _ in ran:   # each output goes with one question only
         entry["sent"] = True
     result["sources"] = sources
@@ -2825,7 +2841,8 @@ def save_code_turn(chat_id, question, result, *, library, folder, code_filename)
 
     turn = {"question": question, "mode": "code",
             **{key: result[key] for key in ("answer", "reasoning", "model", "sources", "file_references",
-                                            "file_activity", "tool_usage") if result.get(key) is not None}}
+                                            "file_activity", "tool_usage", "timing")
+                if result.get(key) is not None}}
     if folder is not None:
         turn["folder"] = folder
     if code_filename is not None:
@@ -2992,7 +3009,7 @@ def code_prompt_tokens():
 
 def generate_workspace_answer(identifier, question, chosen_model, *, attachment=None, context=None,
                               note_sources=(), history=(), code_file=None, edit=False, run=False,
-                              command_outputs=()):
+                              command_outputs=(), stats=None):
     instance, name = chosen_model["instance"], chosen_model["name"]
     with WORKSPACE_LOCK:
         workspace_for(identifier)
@@ -3013,7 +3030,8 @@ def generate_workspace_answer(identifier, question, chosen_model, *, attachment=
     add_code_file(messages, code_file)
     add_command_outputs(messages, command_outputs)
     add_code_notes(messages, note_sources)
-    answer, reasoning, _ = generate_answer(instance, messages, label=name, tools=tools, context=context)
+    answer, reasoning, _ = generate_answer(instance, messages, label=name, tools=tools, context=context,
+                                           stats=stats)
     result = {"answer": answer, "reasoning": reasoning, "model": name, "proposals": tools["proposals"],
               "commands": tools["commands"],
               "file_references": tools["references"], "file_activity": tools["file_activity"],

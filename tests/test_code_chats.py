@@ -89,7 +89,7 @@ class NoFileTextIsSaved(CodeChatCase):
         reads = [{"id": "r", "name": "read_workspace", "arguments": json.dumps({"path": "reader.py"})},
                  {"id": "e", "name": "read_workspace", "arguments": json.dumps({"path": ".env"})}]
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             if "tools" in payload and not any(m["role"] == "tool" for m in payload["messages"]):
                 return "", "", reads, "tool_calls", tokens + 1

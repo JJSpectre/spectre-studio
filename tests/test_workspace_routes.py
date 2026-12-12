@@ -49,7 +49,7 @@ class RouteCase(unittest.TestCase):
         def refuse(request, timeout=None):
             raise URLError(ConnectionRefusedError("no request leaves this test"))
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(payload)
             return "A made-up answer.", "", [], "stop", tokens + 5
 
@@ -493,7 +493,7 @@ class CodeAskAttachments(RouteCase):
     def test_workspace_switch_during_coding_chat_discards_attachment_answer(self):
         stream = study_chat.stream_completion
 
-        def switch_workspace(payload, started, tokens):
+        def switch_workspace(payload, started, tokens, stats=None):
             result = stream(payload, started, tokens)
             self.pick(self.folder_b)
             return result
@@ -546,7 +546,7 @@ class CodeAskLoadedInstance(RouteCase):
                 server = FakeServer(rows=[row], states={model_id: "loaded"})
                 backend = LMStudioBackend()
 
-                def stream(payload, started, tokens):
+                def stream(payload, started, tokens, stats=None):
                     self.payloads.append(copy.deepcopy(payload))
                     if len(self.payloads) == 1:
                         row["loaded_instances"] = [
@@ -602,7 +602,7 @@ class CodeAskAgentOverflow(RouteCase):
         self.payloads.clear()
         rounds = (calls, *later_calls)
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             index = len(self.payloads) - 1
             if index < len(rounds):
@@ -904,7 +904,7 @@ class CodeAskNotes(NotesCase):
     def test_notes_history_requires_the_same_enabled_library_and_course_scope(self):
         marker = "amber-one-marker"
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             return f"Previous notes answer: {marker}", "", [], "stop", tokens + 1
 
@@ -972,7 +972,7 @@ class CodeAskHistory(RouteCase):
     def test_follow_up_replays_only_the_last_two_completed_exchanges(self):
         answers = iter(("First answer.", "Second answer.", "Third answer.", "Follow-up answer."))
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             return next(answers), "", [], "stop", tokens + 1
 
@@ -1014,7 +1014,7 @@ class CodeAskHistory(RouteCase):
             with self.subTest(use_tools=use_tools):
                 self.payloads.clear()
 
-                def stream(payload, started, tokens):
+                def stream(payload, started, tokens, stats=None):
                     self.payloads.append(copy.deepcopy(payload))
                     if use_tools and len(self.payloads) == 1:
                         return "", "", [{
@@ -1057,7 +1057,7 @@ class CodeAskHistory(RouteCase):
         self.assertEqual(failed["status"], 400, failed)
         stream.assert_called_once()
 
-        def switch_workspace(payload, started, tokens):
+        def switch_workspace(payload, started, tokens, stats=None):
             self.assertTrue(study_chat.WORK.locked())
             self.assertFalse(study_chat.WORKSPACE_LOCK.locked())
             self.pick(self.folder_b)
@@ -1093,7 +1093,7 @@ class CodeAskHistory(RouteCase):
             with self.subTest(tool=tool):
                 self.payloads.clear()
 
-                def stream(payload, started, tokens):
+                def stream(payload, started, tokens, stats=None):
                     self.payloads.append(copy.deepcopy(payload))
                     if len(self.payloads) == 1:
                         return "", "", [{
@@ -1174,7 +1174,7 @@ class SharedCitationNumbers(NotesCase):
         reads = [{"id": f"read-{n}", "name": "read_workspace", "arguments": json.dumps({"path": path})}
                  for n, path in enumerate(("alpha.py", "README.md", "alpha.py"))]
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             if len(self.payloads) == 1:
                 return "", "", reads, "tool_calls", tokens + 1
@@ -1192,7 +1192,7 @@ class SharedCitationNumbers(NotesCase):
         self.assertEqual(sent["status"], 200, sent)
         self.assertEqual(self.numbers_sent(self.payloads), [1])
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             if len(self.payloads) == 1:
                 return "", "", [{"id": "read", "name": "read_workspace",
@@ -1286,7 +1286,7 @@ class ActivityDetails(RouteCase):
         workspace = self.pick(self.folder_a)
         self.payloads.clear()
 
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(copy.deepcopy(payload))
             if len(self.payloads) == 1:
                 return "", "", calls, "tool_calls", tokens + 1

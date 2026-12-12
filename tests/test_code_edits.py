@@ -128,7 +128,7 @@ class EditRoutes(RouteCase):
 
     def fake_model(self, calls):
         """The first round asks for these tool calls; the next round answers."""
-        def stream(payload, started, tokens):
+        def stream(payload, started, tokens, stats=None):
             self.payloads.append(json.loads(json.dumps(payload)))
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return "", "", calls, "tool_calls", tokens + 1

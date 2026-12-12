@@ -130,5 +130,37 @@ class AnswerTiming(unittest.TestCase):
         self.assertEqual(timing["usage"], {"prompt": 900, "answer": 120, "total": 1020})
 
 
+class CodeAnswerTiming(unittest.TestCase):
+    """Code answers record the same timing as Chat, for the Code page's run inspector (D5)."""
+    def test_code_answers_have_timing_and_it_is_saved(self):
+        def generate(model, messages, *, label="", tools=None, context=None, stats=None):
+            stats.update(first_word=1.0, usage={"prompt": 500, "answer": 60, "total": 560})
+            return "A made-up answer.", "", []
+        model = {"id": "m", "instance": "m", "name": "Made Up 8B", "tools": True, "vision": False}
+        saved = {}
+        clock = iter([10.0, 13.0])
+        with mock.patch.object(study_chat, "answer_model", lambda *a, **k: model), \
+                mock.patch.object(study_chat, "generate_answer", generate), \
+                mock.patch.object(study_chat, "save_code_turn",
+                                  lambda chat, asked, reply, **k: saved.update(reply) or {}), \
+                mock.patch.object(study_chat.time, "monotonic", lambda: next(clock)):
+            timing = study_chat.answer_code_question({"question": "What does len([]) return?"})["timing"]
+        self.assertEqual(timing, {"answer": 3.0, "first_word": 1.0, "tokens_per_second": 30.0,
+                                  "usage": {"prompt": 500, "answer": 60, "total": 560}})
+        self.assertEqual(saved["timing"], timing)
+
+    def test_nothing_is_made_up_when_use_is_not_reported(self):
+        def generate(model, messages, *, label="", tools=None, context=None, stats=None):
+            return "A made-up answer.", "", []
+        model = {"id": "m", "instance": "m", "name": "Made Up 8B", "tools": True, "vision": False}
+        clock = iter([10.0, 12.5])
+        with mock.patch.object(study_chat, "answer_model", lambda *a, **k: model), \
+                mock.patch.object(study_chat, "generate_answer", generate), \
+                mock.patch.object(study_chat, "save_code_turn", lambda *a, **k: {}), \
+                mock.patch.object(study_chat.time, "monotonic", lambda: next(clock)):
+            timing = study_chat.answer_code_question({"question": "Why?"})["timing"]
+        self.assertEqual(timing, {"answer": 2.5})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -235,6 +235,34 @@ dialog .unload-list.checks{padding-left:0;list-style:none}.unload-list label{dis
 .recent-code li button:hover:not(:disabled){border-color:var(--accent)}
 .recent-code li button>span{flex:1;min-width:0;overflow-wrap:anywhere}.recent-code small{display:block;color:var(--quiet);font-size:12.5px}
 .recent-code .when{flex:none;color:var(--quiet);font-size:12.5px}
+/* ---- Redesign D5 (approved mockup 2026-12-12): Code page status strip, toolbar, deck and run inspector ---- */
+#codePage{grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--deck)}
+.code-model-row{max-width:none;padding:8px 14px;border-bottom:1px solid var(--edge);background:#0a121d;align-items:center}
+.code-workspace-field>label{color:var(--muted);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#codePage .scroll{background:linear-gradient(#67e8f908 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#67e8f908 1px,transparent 1px) 0 0/32px 32px,var(--deck)}
+.code-welcome.deck{max-width:1000px;padding:20px 24px 8px}
+.code-welcome .deck-head .welcome-actions{margin:12px 0 0}
+.code-welcome .starters{grid-template-columns:1fr 1fr;gap:8px}
+.code-welcome .starter{padding:10px 12px;border-color:var(--edge);background:var(--well)}
+.code-welcome .starter>.icon{width:18px;height:18px;color:var(--cyan)}
+.code-welcome .starter strong{color:var(--cyan);font:600 11.5px var(--mono);letter-spacing:.04em}
+.recent-code.instr{margin-top:0}.recent-code h3 .link.aside{font:11px var(--mono)}
+.code-tree{background:#0a131f;border-right:1px solid var(--edge)}
+.code-tree summary{color:var(--cyan);font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+#codeTreeRoot{font-family:var(--mono);font-size:12.5px}
+#codeThread .answer{border-color:var(--edge);background:var(--instr)}
+#codeThread .answer :not(pre)>code{font-family:var(--mono);color:var(--cyan)}
+#codeThread .reply-label{font:500 11.5px var(--mono);letter-spacing:.04em;color:var(--muted)}
+.code-activity{background:#0a131f;border-left-color:var(--edge)}
+.code-activity .instr .sources-panel,.code-activity .instr .agent-activity{margin:0;padding:0;border:0;background:none}
+.code-activity .instr .sources-panel>h2{display:none}
+.tool-budget{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;padding-top:8px;border-top:1px solid var(--edge)}
+.code-activity-perm.instr{display:block;color:var(--muted)}.code-activity-perm .lamp{margin-right:8px;vertical-align:1px}
+#codeThread:empty{padding:0}   /* no blank scrolling under the welcome */
+#codePage.away{overflow:hidden;contain:paint}   /* while hidden behind a page with a taller top bar, it can't make the window scroll */
+@media(max-width:720px){.code-welcome .starters{grid-template-columns:minmax(0,1fr)}}
+/* Small windows keep the room for the conversation; the toolbar below shows the same choices. */
+@media(max-width:720px),(max-height:700px){.code-strip{display:none}#codePage{grid-template-rows:auto minmax(0,1fr) auto}}
 /* A proposed edit (C8). Removed lines red, added lines green, with - and + so color isn't the only cue. */
 .proposal{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
 .proposal header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -737,6 +765,13 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 </section>
 <section class="main away" id="codePage" aria-label="Code">
   <h1 class="sr">Code</h1>
+  <div class="chat-strip code-strip" id="codeStrip" aria-label="Code status">
+    <div><span class="instr-label">Model</span><div class="val" id="codeStripModel">Checking…</div><div class="sub" id="codeStripModelSub"></div></div>
+    <div><span class="instr-label">Context</span><div class="val" id="codeStripContext"></div><div class="sub" id="codeStripContextSub"></div></div>
+    <div><span class="instr-label">Folder</span><div class="val" id="codeStripFolder"></div><div class="sub" id="codeStripFolderSub"></div></div>
+    <div class="wide-only"><span class="instr-label">Permission</span><div class="val" id="codeStripPermission"></div><div class="sub" id="codeStripPermissionSub"></div></div>
+    <div class="wide-only"><span class="instr-label">Tool budget</span><div class="val" id="codeStripBudget"></div><div class="sub" id="codeStripBudgetSub"></div></div>
+  </div>
   <div class="code-model-row">
     <div>
       <div class="field wide">
@@ -788,26 +823,41 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     </details>
     <div class="scroll">
       <!-- Shown while the thread is empty (CSS); nothing here sends a question. -->
-      <section class="welcome code-welcome" id="codeWelcome" aria-labelledby="codeWelcomeTitle">
-        <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code assistant · runs on this PC</span>
-        <h2 id="codeWelcomeTitle">What are you working on?</h2>
-        <p>Ask any programming question, attach a source file, or choose a project folder so the assistant can read it. It can’t change anything in Read-only.</p>
-        <div class="welcome-actions">
-          <button type="button" class="button primary" id="codeWelcomeFolder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Choose folder…</span></button>
-          <button type="button" class="button" id="codeWelcomeAttach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg><span>Attach a code file</span></button>
+      <section class="welcome deck code-welcome" id="codeWelcome" aria-labelledby="codeWelcomeTitle">
+        <div class="deck-head">
+          <span class="instr-label">Code assistant · runs on this PC</span>
+          <h2 id="codeWelcomeTitle">What are you working on?</h2>
+          <p>Ask any programming question, attach a source file, or choose a project folder so the assistant can read it. It can’t change anything in Read-only.</p>
+          <div class="welcome-actions">
+            <button type="button" class="button primary" id="codeWelcomeFolder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Choose folder…</span></button>
+            <button type="button" class="button" id="codeWelcomeAttach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg><span>Attach a code file</span></button>
+          </div>
         </div>
-        <div class="starters" id="codeStarters"></div>
-        <div class="recent-code" id="codeRecent" hidden>
-          <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Recent Code chats<button type="button" class="link" id="codeRecentAll">All saved chats</button></h3>
-          <ul id="codeRecentList"></ul>
-        </div>
+        <section class="instr deck-pipe" aria-label="How Code works">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="instr-label">How Code works</span><span class="aside">with a folder chosen</span></h3>
+          <div class="pipe">
+            <div class="stage lit"><b>Question</b><span>typed, or with a file attached</span></div><i class="link" aria-hidden="true"></i>
+            <div class="stage"><b>Model</b><span id="codeStageModel">the model you chose</span></div><i class="link" aria-hidden="true"></i>
+            <div class="stage"><b>Tool calls</b><span>list and read files, a few per answer</span></div><i class="link" aria-hidden="true"></i>
+            <div class="stage"><b>You approve</b><span>edits and commands, one at a time</span></div><i class="link" aria-hidden="true"></i>
+            <div class="stage"><b>Answer</b><span>[1] [2] … each opens the lines it read</span></div>
+          </div>
+        </section>
+        <section class="instr" aria-label="Starters">
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label">Starters</span><span class="aside">fills the box, sends nothing</span></h3>
+          <div class="starters" id="codeStarters"></div>
+        </section>
+        <section class="instr recent-code" id="codeRecent" aria-label="Recent Code chats" hidden>
+          <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label">Recent Code chats</span><button type="button" class="link aside" id="codeRecentAll">All saved chats</button></h3>
+          <ul class="recent-list" id="codeRecentList"></ul>
+        </section>
       </section>
       <div class="thread" id="codeThread"></div>
     </div>
     <aside class="code-activity" id="codeActivity" aria-labelledby="codeActivityTitle" hidden>
       <h2><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span id="codeActivityTitle" tabindex="-1">Activity</span><span class="badge">Latest answer</span></h2>
       <div id="codeActivityBody"><p class="code-tree-note">File reads and references for the latest answer show here.</p></div>
-      <p class="code-activity-perm" id="codePermissionNote"><strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.</p>
+      <p class="code-activity-perm instr" id="codePermissionNote"><strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.</p>
     </aside>
     <aside class="code-preview" id="codePreview" aria-labelledby="codePreviewTitle" hidden>
       <div class="code-preview-tabs" role="tablist" aria-label="Right panel">
@@ -1099,6 +1149,35 @@ function showChatInfo(out){
   showModelCard();
   showChatDeck();
 }
+// Redesign D5: the Code page's status strip. Every value is read, never guessed; a missing one stays blank.
+let codeLastUsage=null, codeModelLoaded=null;
+function showCodeStrip(){
+  const model=codeModels.find(item=>item.id===selectedCodeModel)||null, number=n=>n.toLocaleString();
+  const stripModel=$('codeStripModel');
+  if(!model) stripModel.textContent=codeModels.length?'No model chosen':'Checking…';
+  else{
+    // The route reports whether the chosen model is loaded (true, false, or null when unknown).
+    const lamp=make('span','lamp'+(codeModelLoaded===true?'':' off'));
+    lamp.title=codeModelLoaded===true?'Loaded':codeModelLoaded===false?'Not loaded':'Load state unknown';
+    stripModel.replaceChildren(lamp,model.name);
+  }
+  $('codeStripModelSub').textContent=model?[codeModelLoaded===true?'loaded':codeModelLoaded===false?'not loaded':'',
+    model.vision===true?'vision':'',model.tools===true?'tools':model.tools===false?'no tool use':''].filter(Boolean).join(' · '):'';
+  $('codeStageModel').textContent=model?model.name:'the model you chose';
+  $('codeStripContext').textContent=typeof codeContext==='number'?number(codeContext)+' tokens':'';
+  $('codeStripContextSub').textContent=typeof codeContext==='number'?'loaded context':'';
+  $('codeStripFolder').textContent=codeWorkspace?.name||'None chosen';
+  $('codeStripFolderSub').textContent=!codeWorkspace?'attach a file, or choose a folder'
+    :codeToolsEnabled()?'workspace tools on':'workspace tools off';
+  const permission=$('codePermission'), level=permission.value, lamp=make('span','lamp'+(level==='read'?'':' warn'));
+  $('codeStripPermission').replaceChildren(lamp,permission.selectedOptions[0].textContent.split(' · ')[0]);
+  $('codeStripPermissionSub').textContent=level==='read'?'lists and reads only':'edits and commands wait for you';
+  // The tool budget is per answer, so it shows the latest answer's use against its limits.
+  const usage=codeLastUsage;
+  $('codeStripBudget').textContent=usage?usage.calls+' of '+usage.call_limit+' calls':'per answer';
+  $('codeStripBudgetSub').textContent=usage?number(usage.chars)+' of '+number(usage.char_limit)+' chars read'
+    :'shown after a folder answer';
+}
 function codeToolsEnabled(){
   return Boolean(codeWorkspace)&&
     codeModels.some(model=>model.id===selectedCodeModel&&model.tools===true);
@@ -1158,6 +1237,7 @@ function controls(){
   for(const button of document.querySelectorAll('.manage')) button.disabled=busy||stopped||library!=='ready'||Boolean(libraryProblem);
   $('librarySave').disabled=busy||stopped||draft?.stale;
   for(const id of ['homeAsk','homeSolve']) $(id).disabled=busy||stopped||!homeReady();
+  showCodeStrip();
 }
 // What a model reports: yes, no, or unknown when the backend doesn't say. Unknown is never shown as no.
 const capWords={vision:['vision','no vision','vision unknown'],tools:['tool use','no tool use','tool use unknown']};
@@ -2589,6 +2669,7 @@ codeForm.addEventListener('submit',async event=>{
     const evidence=[result.file_references||[],result.file_activity||[],{
       offset:noteCitations.length,
       usage:result.tool_usage||null,
+      timing:result.timing||null,
       open:workspace&&((reference,button)=>{
         if(codeWorkspace===workspace) showCodePreview(workspace,reference.path,button,reference.start_line);
       })
@@ -2603,6 +2684,9 @@ codeForm.addEventListener('submit',async event=>{
       return link;
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
+    const chips=codeRunChips(result.file_references||[],result.tool_usage||null,result.timing||null);
+    if(chips) reply.after(chips);
+    if(result.tool_usage){codeLastUsage=result.tool_usage;showCodeStrip()}
     addProposals(turn,result.proposals||[]);
     addCommands(turn,result.commands||[]);
     addReasoning(turn,result.reasoning);
@@ -2832,11 +2916,61 @@ function showCodeActivity(turn,references=[],activity=[],options={}){
   turn.classList.add('code-latest');
   if(!references.length&&!activity.length){
     body.append(make('p','code-tree-note','No files were read for the latest answer.'));
+    codeInspectorPanels(body,options);
     return [];
   }
   const citations=addWorkspaceEvidence(body,references,activity,options);
   body.querySelector('.agent-activity')?.setAttribute('open','');
+  codeInspectorPanels(body,options);
   return citations;
+}
+// Redesign D5: the Activity column as a run inspector. The references and the tool calls go into
+// instrument panels, with meters for the tool budget, then the answer's timing.
+function codeInspectorPanels(body,{usage=null,timing=null}={}){
+  const panel=(iconName,label,aside,content)=>{
+    const box=make('section','instr'), head=make('h3');
+    head.append(icon(iconName),make('span','instr-label',label));
+    if(aside) head.append(make('span','aside',aside));
+    box.append(head,...content);
+    body.append(box);
+  };
+  const references=body.querySelector('.agent-references'), steps=body.querySelector('.agent-activity');
+  if(references) panel('layers','File references','rank · lines',[references]);
+  if(steps||usage){
+    const content=steps?[steps]:[];
+    if(usage){
+      const budget=make('div','tool-budget');
+      for(const [label,used,limit] of [['Calls',usage.calls,usage.call_limit],['Read',usage.chars,usage.char_limit]]){
+        const bar=make('div','meter'+(used>=limit?' hot':'')), fill=make('i');
+        fill.style.width=Math.min(100,limit>0?used/limit*100:0).toFixed(1)+'%';
+        bar.append(fill);
+        bar.setAttribute('aria-hidden','true');
+        budget.append(make('span','instr-label',label),bar);
+      }
+      content.push(budget);
+    }
+    panel('wrench','Tool calls','in order',content);
+  }
+  const grid=make('div','run-timing');
+  const readout=(value,label)=>{const tile=make('div','readout');tile.append(make('b','',value),make('span','',label));grid.append(tile)};
+  if(typeof timing?.first_word==='number') readout(timing.first_word.toFixed(1)+' s','first word');
+  if(typeof timing?.tokens_per_second==='number') readout(timing.tokens_per_second+' tok/s','writing speed');
+  if(typeof timing?.answer==='number') readout(timing.answer.toFixed(1)+' s','total');
+  panel('clock','Timing','',[grid.childElementCount?grid:make('p','run-note','No timing was recorded for this answer.')]);
+}
+// Run chips under a Code answer (D5): references, tool calls, total time and writing speed.
+function codeRunChips(references,usage,timing){
+  const row=make('div','run-chips'), chip=(name,strong,rest)=>{
+    const item=make('span','data-chip');
+    if(name) item.append(icon(name));
+    item.append(make('b','',strong),rest);
+    row.append(item);
+  };
+  if(references.length) chip('layers',String(references.length),' reference'+(references.length===1?'':'s'));
+  if(usage) chip('wrench',String(usage.calls),' tool call'+(usage.calls===1?'':'s'));
+  if(typeof timing?.answer==='number') chip('clock',timing.answer.toFixed(1)+' s',' total');
+  if(typeof timing?.tokens_per_second==='number') chip('',String(timing.tokens_per_second),' tok/s');
+  return row.childElementCount?row:null;
 }
 $('codeNewChat').onclick=()=>{
   if(busy||stopped) return;
@@ -3066,6 +3200,8 @@ function showCodePermission(){
     :level==='edit'
     ?'<strong>Ask before editing.</strong> The assistant can propose changes as diffs. Nothing is written until you apply one, and a backup of the original is kept so you can undo it.'
     :'<strong>Read-only.</strong> The assistant can list and read files in this folder. It can’t edit, delete or run anything. Choose Ask before editing to let it propose changes for you to approve.';
+  // D5: a lamp, amber when edits or commands can be proposed.
+  $('codePermissionNote').prepend(make('span','lamp'+(level==='read'?'':' warn')));
 }
 $('codePermission').addEventListener('change',()=>{showCodePermission();controls()});
 function changeCodeWorkspace(workspace){
@@ -3309,6 +3445,7 @@ function showCodeModels(out){
   codeModels=out.models;
   selectedCodeModel=out.model||'';
   codeContext=out.context??null;
+  codeModelLoaded=out.loaded??null;
   codePromptTokens=out.prompt_tokens||0;
   picker.replaceChildren(...codeModels.map(model=>new Option(capText(model),model.id)));
   if(!codeModels.some(model=>model.id===selectedCodeModel)){
