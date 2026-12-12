@@ -776,7 +776,9 @@ class CodeAskAgentOverflow(RouteCase):
             self.assertEqual(executed, [])
 
 
-class CodeAskNotes(RouteCase):
+class NotesCase(RouteCase):
+    """Made-up notes in two libraries, retrieved without an index."""
+
     def setUp(self):
         super().setUp()
         self.workspace = self.pick(self.folder_a)
@@ -825,6 +827,8 @@ class CodeAskNotes(RouteCase):
             request["workspace_id"] = self.workspace
         return self.post("/api/code-ask", request)
 
+
+class CodeAskNotes(NotesCase):
     def test_selected_library_alone_supplies_untrusted_notes(self):
         for library_id, expected_courses, excluded in (
             ("amber", ("Amber One", "Amber Two"), "indigo-marker"),
@@ -1130,6 +1134,71 @@ class CodeAskHistory(RouteCase):
             self.assertEqual(self.payloads[-1]["messages"][1:], [
                 {"role": "user", "content": "Try the evicted conversation."},
             ])
+
+
+class SharedCitationNumbers(NotesCase):
+    """Notes are [1]..[n], so file excerpts in the same answer continue from n + 1 (C7a)."""
+
+    def numbers_sent(self, payloads):
+        """The reference numbers on every workspace excerpt the model was given, in order."""
+        found = []
+        for payload in payloads:
+            for message in payload["messages"]:
+                content = message.get("content") or ""
+                if message["role"] == "user" and "Attached workspace excerpt:\n" in content:
+                    wrapped = content.split("Attached workspace excerpt:\n", 1)[1].split("\n\nRetrieved notes:\n")[0]
+                    found.append(json.loads(wrapped)["untrusted_workspace_data"]["reference"])
+                elif message["role"] == "tool" and content.startswith("{"):
+                    data = json.loads(content)["untrusted_workspace_data"]
+                    if "reference" in data:
+                        found.append(data["reference"])
+        return sorted(set(found))
+
+    def test_an_attached_excerpt_is_numbered_after_the_notes(self):
+        for use_tools in (False, True):
+            with self.subTest(use_tools=use_tools):
+                sent = self.code_ask(search_notes=True, library_id="amber", use_tools=use_tools,
+                                     workspace_id=self.workspace,
+                                     ask_file={"workspace_id": self.workspace, "path": "alpha.py",
+                                               "start": 1, "end": 1})
+                self.assertEqual(sent["status"], 200, sent)
+                self.assertEqual(len(sent["value"]["sources"]), 2)
+                self.assertEqual(self.numbers_sent(self.payloads), [3])
+
+    def test_files_the_model_reads_are_numbered_after_the_notes(self):
+        reads = [{"id": f"read-{n}", "name": "read_workspace", "arguments": json.dumps({"path": path})}
+                 for n, path in enumerate(("alpha.py", "README.md", "alpha.py"))]
+
+        def stream(payload, started, tokens):
+            self.payloads.append(copy.deepcopy(payload))
+            if len(self.payloads) == 1:
+                return "", "", reads, "tool_calls", tokens + 1
+            return "A made-up answer [3] [4].", "", [], "stop", tokens + 1
+
+        with mock.patch.object(study_chat, "stream_completion", side_effect=stream):
+            sent = self.code_ask(search_notes=True, library_id="amber", use_tools=True)
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual([item["path"] for item in sent["value"]["file_references"]], ["alpha.py", "README.md"])
+        self.assertEqual(self.numbers_sent(self.payloads), [3, 4])
+
+    def test_without_notes_file_excerpts_still_start_at_one(self):
+        sent = self.code_ask(workspace_id=self.workspace,
+                             ask_file={"workspace_id": self.workspace, "path": "alpha.py", "start": 1, "end": 1})
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(self.numbers_sent(self.payloads), [1])
+
+        def stream(payload, started, tokens):
+            self.payloads.append(copy.deepcopy(payload))
+            if len(self.payloads) == 1:
+                return "", "", [{"id": "read", "name": "read_workspace",
+                                 "arguments": json.dumps({"path": "alpha.py"})}], "tool_calls", tokens + 1
+            return "A made-up answer [1].", "", [], "stop", tokens + 1
+
+        self.payloads.clear()
+        with mock.patch.object(study_chat, "stream_completion", side_effect=stream):
+            sent = self.ask(self.workspace)   # Chat's Agent never sends notes
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(self.numbers_sent(self.payloads), [1])
 
 
 if __name__ == "__main__":

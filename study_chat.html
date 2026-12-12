@@ -1734,7 +1734,7 @@ function appendAnswerInline(target,text,citations,formulas,finished,depth=0){
       if(!openSource){target.append(document.createTextNode(value));continue}
       const button=make('button','citation','['+number+']');
       button.type='button';
-      button.setAttribute('aria-label',(citations.fileReferences?'Show file reference ':'Show retrieved passage ')+number);
+      button.setAttribute('aria-label',(openSource.fileReference?'Show file reference ':'Show retrieved passage ')+number);
       button.addEventListener('click',openSource);
       target.append(button);
     }else{
@@ -1903,23 +1903,34 @@ function putBack(image,code){
 }
 // files are the student's choices, if a file name in the question could mean several files.
 // image is the attached image, if any. Asking again after a file choice reuses it.
-function addWorkspaceEvidence(turn,references=[],activity=[]){
+// offset: how many notes come first, so file references are numbered [offset+1] on (Code page).
+// open(reference,button), if given, adds "Open in preview" to each reference.
+function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null}={}){
   const citations=[];
   citations.fileReferences=true;
   if(references.length){
     const panel=make('section','sources-panel agent-references'), heading=make('h2');
     heading.append(icon('layers'),'File references ('+references.length+')');
     panel.append(heading);
-    references.forEach(({path,start_line:start,end_line:end},index)=>{
+    references.forEach((reference,index)=>{
+      const {path,start_line:start,end_line:end}=reference;
       const row=make('div','source agent-reference');
       row.tabIndex=-1;
-      row.append(make('span','source-number','['+(index+1)+']'),make('strong','source-name',path),
+      row.append(make('span','source-number','['+(offset+index+1)+']'),make('strong','source-name',path),
         make('span','',start===end?'Line '+start:'Lines '+start+'–'+end));
+      if(open){
+        const button=make('button','button','Open in preview');
+        button.type='button';
+        button.onclick=()=>open(reference,button);
+        row.append(button);
+      }
       panel.append(row);
-      citations.push(()=>{
+      const show=()=>{
         row.focus({preventScroll:true});
         row.scrollIntoView({block:'nearest'});
-      });
+      };
+      show.fileReference=true;
+      citations.push(show);
     });
     turn.append(panel);
   }
@@ -2036,10 +2047,17 @@ codeForm.addEventListener('submit',async event=>{
     codeQuestion.value='';
     setCodeAttachment(null);
     if(result.model) label.textContent='Spectre Studio · '+result.model;
-    const citations=notes?addSources(turn,result.sources||[],null,{
+    const noteCitations=notes?addSources(turn,result.sources||[],null,{
       files:[],label:notes.textContent+' library (all courses)'
     }):[];
-    showAnswer(reply,result.answer,citations);
+    // File references are numbered after the notes, as the server numbered them for the model.
+    const fileCitations=addWorkspaceEvidence(turn,result.file_references||[],result.file_activity||[],{
+      offset:noteCitations.length,
+      open:workspace&&((reference,button)=>{
+        if(codeWorkspace===workspace) showCodePreview(workspace,reference.path,button,reference.start_line);
+      })
+    });
+    showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
     addReasoning(turn,result.reasoning);
   }catch(error){
     reply.textContent=error.message;

@@ -2179,8 +2179,10 @@ def run_agent_tool(name, args, tools):
         reference = None
         if name == "read_workspace":
             reference = {key: result[key] for key in ("path", "start_line", "end_line")}
-            result["reference"] = (tools["references"].index(reference) + 1
-                                   if reference in tools["references"] else len(tools["references"]) + 1)
+            # Numbered after any notes, which are [1]..[reference_offset].
+            result["reference"] = tools.get("reference_offset", 0) + (
+                tools["references"].index(reference) + 1
+                if reference in tools["references"] else len(tools["references"]) + 1)
         output = json.dumps({"untrusted_workspace_data": result, "note": UNTRUSTED_NOTE}, ensure_ascii=True)
         if tools["output_chars"] + len(output) > AGENT_OUTPUT_LIMIT:
             return "Error: workspace output limit reached. Request a smaller excerpt."
@@ -2483,13 +2485,16 @@ def read_code_attachment(identifier, selection):
             raise AppError("That part of the workspace couldn't be read.") from None
 
 
-def workspace_attachment_context(question, attachment):
-    """Return the current question with its excerpt, plus references without file text."""
+def workspace_attachment_context(question, attachment, offset=0):
+    """Return the current question with its excerpt, plus references without file text.
+
+    offset is how many notes come first: notes are [1]..[offset], so the excerpt is [offset + 1].
+    """
     if attachment is None:
         return question, []
     reference = {key: attachment[key] for key in ("path", "start_line", "end_line")}
     wrapped = json.dumps({
-        "untrusted_workspace_data": {**attachment, "reference": 1},
+        "untrusted_workspace_data": {**attachment, "reference": offset + 1},
         "note": UNTRUSTED_NOTE,
     }, ensure_ascii=True)
     return f"{question}\n\nAttached workspace excerpt:\n{wrapped}", [reference]
@@ -2577,7 +2582,7 @@ def answer_code_question(data):
         if identifier is not None:
             with WORKSPACE_LOCK:
                 workspace_for(identifier)
-        content, references = workspace_attachment_context(question, attachment)
+        content, references = workspace_attachment_context(question, attachment, len(sources))
         prompt = CODE_PROMPT + (" " + UNTRUSTED_NOTE if attachment is not None else "")
         messages = [
             {"role": "system", "content": prompt},
@@ -2645,8 +2650,8 @@ def generate_workspace_answer(identifier, question, chosen_model, *, attachment=
     instance, name = chosen_model["instance"], chosen_model["name"]
     with WORKSPACE_LOCK:
         workspace_for(identifier)
-    content, references = workspace_attachment_context(question, attachment)
-    tools = {"workspace_id": identifier, "calls": 0, "output_chars": 0,
+    content, references = workspace_attachment_context(question, attachment, len(note_sources))
+    tools = {"workspace_id": identifier, "calls": 0, "output_chars": 0, "reference_offset": len(note_sources),
              "references": references, "file_activity": []}
     evidence = "the attached excerpt and the read-only tools" if attachment is not None else "only the read-only tools"
     if note_sources:
