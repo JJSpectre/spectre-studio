@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import memories
+import projects
 from model_backends import BackendError, LMStudioBackend
 
 ROOT = Path(__file__).resolve().parent
@@ -3958,6 +3959,20 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
+        if self.path in ("/api/projects", "/api/project-create", "/api/project-open"):
+            # Project metadata has its own transactional store, independent of model work.
+            try:
+                if self.path == "/api/projects":
+                    result = {"projects": projects.list_projects()}
+                elif self.path == "/api/project-create":
+                    result = {"project": projects.create_project(data.get("name"))}
+                else:
+                    result = {"project": projects.open_project(data.get("id"))}
+                return self.reply(200, result)
+            except projects.ProjectNotFound as error:
+                return self.reply(404, {"error": str(error)})
+            except projects.ProjectProblem as error:
+                return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
