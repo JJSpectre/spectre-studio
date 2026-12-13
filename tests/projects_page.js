@@ -79,6 +79,8 @@
       'The saved projects were missing after navigating back');
 
     for (const project of [first, second]) {
+      await waitFor(() => projectButton(project.name)?.matches(':enabled'),
+        'The saved project button did not become available');
       const start = requests.length;
       projectButton(project.name).click();
       await waitFor(() => requests.slice(start).some(request =>

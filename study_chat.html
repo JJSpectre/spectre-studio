@@ -716,8 +716,14 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .projects-sections{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 12px}
 .projects-sections a{color:var(--quiet)}
 .projects-detail{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(210px,1fr);gap:16px}
-.projects-detail h2{margin:0 0 8px;font-size:15px}
-.projects-detail p{margin:0;color:var(--muted)}
+.projects-detail section>h2{margin:0 0 8px;font-size:15px}
+.projects-detail section>p{margin:0;color:var(--muted)}
+.project-thread .turn{grid-template-columns:minmax(0,1fr);margin:0 0 18px}
+.project-thread .turn>*{grid-column:1}
+.project-thread .bubble{max-width:100%}
+.project-thread .answer{min-width:0}
+#projectConversationForm{box-shadow:none;margin-top:12px}
+#projectConversationStatus{margin-top:8px}
 @media(max-width:760px){.projects-detail{grid-template-columns:minmax(0,1fr)}.projects-content{padding-top:16px}}
 </style>
 </head>
@@ -988,7 +994,13 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
         <div class="projects-detail">
           <section class="instr" id="projectConversation" aria-labelledby="projectConversationTitle">
             <h2 id="projectConversationTitle">Conversation</h2>
-            <p>No conversation yet.</p>
+            <div class="project-thread" id="projectThread" role="log" aria-label="Project conversation"></div>
+            <p id="projectConversationEmpty" hidden>No conversation yet.</p>
+            <form class="composer" id="projectConversationForm">
+              <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
+              <button type="submit" class="send primary" id="projectSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </form>
+            <p class="projects-status" id="projectConversationStatus" role="status"></p>
           </section>
           <section class="instr" id="projectResources" aria-labelledby="projectResourcesTitle">
             <h2 id="projectResourcesTitle">Files and notes</h2>
@@ -4145,16 +4157,20 @@ $('generalForm').addEventListener('submit',event=>{
 {
   const form=$('projectCreateForm'), name=$('projectName'), create=$('projectCreate');
   const list=$('projectsList'), status=$('projectsStatus');
-  let activeId=null, ready=false, pending=false;
+  const conversationForm=$('projectConversationForm'), question=$('projectQuestion'), send=$('projectSend');
+  const thread=$('projectThread'), empty=$('projectConversationEmpty'), conversationStatus=$('projectConversationStatus');
+  let activeId=null, ready=false, conversationReady=false, pending=false;
 
-  function setStatus(message,error=false){
-    status.textContent=message;
-    status.classList.toggle('error',error);
+  function setStatus(message,error=false,target=status){
+    target.textContent=message;
+    target.classList.toggle('error',error);
   }
 
   function controls(){
     name.disabled=!ready||pending;
     create.disabled=name.disabled||!name.value.trim();
+    question.disabled=!conversationReady||pending;
+    send.disabled=question.disabled||!question.value.trim();
     for(const button of list.querySelectorAll('button')) button.disabled=pending;
   }
 
@@ -4168,15 +4184,37 @@ $('generalForm').addEventListener('submit',event=>{
     }
   }
 
-  async function run(operation,errorSuffix=''){
+  function appendTurn(entry,model){
+    const {turn,reply,label}=makeTurn(entry.question,null,'');
+    if(model) label.textContent='Spectre Studio · '+model;
+    showAnswer(reply,entry.answer,[]);
+    thread.append(turn);
+    empty.hidden=true;
+  }
+
+  async function openConversation(project){
+    if(project?.id!==activeId) question.value='';
+    select(project);
+    conversationReady=false;
+    thread.replaceChildren();
+    empty.hidden=true;
+    setStatus('',false,conversationStatus);
+    if(!project) return;
+    const {transcript}=await api('project-history',{id:project.id});
+    for(const entry of transcript) appendTurn(entry);
+    empty.hidden=transcript.length>0;
+    conversationReady=true;
+  }
+
+  async function run(operation,errorSuffix='',feedback=status){
     if(pending) return;
     pending=true;
     controls();
-    setStatus('');
+    setStatus('',false,feedback);
     try{
       await operation();
     }catch(error){
-      setStatus(error.message+errorSuffix,true);
+      setStatus(error.message+errorSuffix,true,feedback);
     }finally{
       pending=false;
       controls();
@@ -4186,10 +4224,11 @@ $('generalForm').addEventListener('submit',event=>{
   function append(project){
     const row=make('li'), button=make('button','button',project.name);
     button.type='button';
+    button.disabled=pending;
     button.dataset.projectId=project.id;
     button.onclick=()=>run(async()=>{
       const {project:opened}=await api('project-open',{id:project.id});
-      select(opened);
+      await openConversation(opened);
     });
     row.append(button);
     list.append(row);
@@ -4204,8 +4243,8 @@ $('generalForm').addEventListener('submit',event=>{
       setStatus('Loading projects…');
       const {projects}=await api('projects');
       for(const project of projects) append(project);
-      select(projects.find(project=>project.id===activeId));
       ready=true;
+      await openConversation(projects.find(project=>project.id===activeId));
       setStatus(projects.length?'':'No saved projects yet.');
     },' Select Projects to retry.');
   };
@@ -4219,9 +4258,30 @@ $('generalForm').addEventListener('submit',event=>{
       const {project}=await api('project-create',{name:value});
       name.value='';
       append(project);
-      select(project);
+      await openConversation(project);
       setStatus('Project created.');
     });
+  });
+
+  question.addEventListener('input',controls);
+  question.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'||event.shiftKey||event.isComposing) return;
+    event.preventDefault();
+    if(!send.disabled) conversationForm.requestSubmit(send);
+  });
+  conversationForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(send.disabled) return;
+    const value=question.value.trim();
+    const id=activeId;
+    await run(async()=>{
+      setStatus('Asking the local model…',false,conversationStatus);
+      const {entry,model}=await apiWhenFree('project-ask',{id,question:value});
+      appendTurn(entry,model);
+      question.value='';
+      setStatus('',false,conversationStatus);
+    },'',conversationStatus);
+    if($('shell').dataset.page==='projectsPage') question.focus();
   });
 }
 $('navDashboard').onclick=()=>showPage('dashboardPage');
