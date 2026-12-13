@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+import study_chat
+
 from test_workspace_routes import RouteCase
 
 
@@ -11,6 +13,9 @@ class ProjectRouteTests(RouteCase):
         profile = patch.dict("os.environ", {"LOCALAPPDATA": str(self.profile)})
         profile.start()
         self.addCleanup(profile.stop)
+        general = patch.object(study_chat, "GENERAL_HISTORY", self.root / "general_history")
+        general.start()
+        self.addCleanup(general.stop)
 
     def create_project(self, name):
         reply = self.post("/api/project-create", {"name": name})
@@ -56,11 +61,67 @@ class ProjectRouteTests(RouteCase):
         self.assertEqual(self.post("/api/projects"),
                          {"status": 200, "value": {"projects": []}})
 
+    def test_project_conversations_are_saved_and_isolated(self):
+        first = self.create_project("Study Planner")
+        second = self.create_project("Lab Report")
+        first_id, second_id = first["id"], second["id"]
+        original = "Plan a study session using the maple checklist."
+        follow_up = "How should I begin?"
+        general = "Suggest a weekend activity."
+
+        history = self.post("/api/project-history", {"id": first_id})
+        self.assertEqual(history, {"status": 200, "value": {"transcript": []}})
+
+        answered = self.post("/api/project-ask", {"id": first_id, "question": original})
+        self.assertEqual(answered["status"], 200, answered)
+        first_entry = answered["value"]["entry"]
+        self.assertEqual(first_entry["question"], original)
+        self.assertEqual(first_entry["answer"], "A made-up answer.")
+
+        other = self.post("/api/project-ask", {"id": second_id, "question": "Explain the lab."})
+        self.assertEqual(other["status"], 200, other)
+        other_entry = other["value"]["entry"]
+        self.assertFalse(any(original in message["content"]
+                             for message in self.payloads[-1]["messages"]))
+
+        answered = self.post("/api/project-ask", {"id": first_id, "question": follow_up})
+        self.assertEqual(answered["status"], 200, answered)
+        self.assertEqual(self.payloads[-1]["messages"][-3:], [
+            {"role": "user", "content": original},
+            {"role": "assistant", "content": first_entry["answer"]},
+            {"role": "user", "content": follow_up},
+        ])
+        self.assertEqual(self.post("/api/project-history", {"id": first_id}),
+                         {"status": 200, "value": {"transcript": [first_entry, answered["value"]["entry"]]}})
+        self.assertEqual(self.post("/api/project-history", {"id": second_id}),
+                         {"status": 200, "value": {"transcript": [other_entry]}})
+
+        self.assertEqual(self.post("/api/general-history"),
+                         {"status": 200, "value": {"transcript": []}})
+        reply = self.post("/api/general-ask", {"question": general})
+        self.assertEqual(reply["status"], 200, reply)
+        self.assertFalse(any(original in message["content"]
+                             for message in self.payloads[-1]["messages"]))
+
+    def test_other_profile_cannot_read_or_ask_in_a_project(self):
+        project = self.create_project("Study Planner")
+        data = {"id": project["id"]}
+        history = self.post("/api/project-history", data)
+        self.assertEqual(history, {"status": 200, "value": {"transcript": []}})
+
+        with patch.dict("os.environ", {"LOCALAPPDATA": str(self.other_profile)}):
+            self.assertEqual(self.post("/api/project-history", data)["status"], 404)
+            self.assertEqual(self.post("/api/project-ask", {**data, "question": "Hello"})["status"], 404)
+        self.assertEqual(self.payloads, [])
+        self.assertEqual(self.post("/api/project-history", data), history)
+
     def test_project_routes_require_local_token_and_origin(self):
         for path, body in (
             ("/api/projects", {}),
             ("/api/project-create", {"name": "Study Planner"}),
             ("/api/project-open", {"id": "missing-project"}),
+            ("/api/project-history", {"id": "missing-project"}),
+            ("/api/project-ask", {"id": "missing-project", "question": "Hello"}),
         ):
             for headers in ({"X-Study-Token": None}, {"Origin": "https://example.invalid"}):
                 with self.subTest(path=path, headers=headers):

@@ -1,4 +1,4 @@
-"""Local project metadata for the current Windows user."""
+"""Local projects and their conversations for the current Windows user."""
 import os
 import sqlite3
 from contextlib import closing, contextmanager
@@ -28,8 +28,14 @@ def _catalog():
         folder.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(folder / "projects.sqlite3")) as db, db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
             db.execute("CREATE TABLE IF NOT EXISTS projects "
                        "(id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS project_turns (id INTEGER PRIMARY KEY, "
+                       "project_id TEXT NOT NULL REFERENCES projects(id), "
+                       "question TEXT NOT NULL, answer TEXT NOT NULL)")
+            db.execute("CREATE INDEX IF NOT EXISTS project_turns_by_project "
+                       "ON project_turns (project_id, id)")
             yield db
     except (OSError, sqlite3.Error):
         raise ProjectProblem("Local project storage couldn't be accessed.") from None
@@ -60,10 +66,34 @@ def list_projects():
         return [dict(row) for row in db.execute("SELECT id, name FROM projects ORDER BY rowid")]
 
 
-def open_project(project_id):
+def _project_row(db, project_id):
     if isinstance(project_id, str) and ID.fullmatch(project_id):
-        with _catalog() as db:
-            row = db.execute("SELECT id, name FROM projects WHERE id = ?", (project_id,)).fetchone()
-            if row is not None:
-                return dict(row)
+        row = db.execute("SELECT id, name FROM projects WHERE id = ?", (project_id,)).fetchone()
+        if row is not None:
+            return row
     raise ProjectNotFound("That project wasn't found.")
+
+
+def open_project(project_id):
+    with _catalog() as db:
+        return dict(_project_row(db, project_id))
+
+
+def load_conversation(project_id):
+    with _catalog() as db:
+        _project_row(db, project_id)
+        rows = db.execute(
+            "SELECT id, question, answer FROM project_turns WHERE project_id = ? ORDER BY id",
+            (project_id,),
+        )
+        return [dict(row) for row in rows]
+
+
+def save_turn(project_id, question, answer):
+    with _catalog() as db:
+        _project_row(db, project_id)
+        inserted = db.execute(
+            "INSERT INTO project_turns (project_id, question, answer) VALUES (?, ?, ?)",
+            (project_id, question, answer),
+        )
+        return {"id": inserted.lastrowid, "question": question, "answer": answer}

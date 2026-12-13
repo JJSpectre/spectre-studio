@@ -2610,6 +2610,23 @@ def generate_answer(model_id, messages, *, label="", tools=None, context=None, s
     return answer, reasoning, tool_log
 
 
+def conversation_messages(turns, system, current, budget):
+    """Keep the latest complete exchanges that fit the model input budget."""
+    history = []
+    for turn in reversed(turns[-8:]):
+        candidate = [
+            {"role": "user", "content": turn["question"]},
+            {"role": "assistant", "content": turn["answer"]},
+            *history,
+        ]
+        if budget is not None and estimated_model_input_tokens(
+            {"messages": [system, *candidate, current]}
+        ) > budget:
+            break
+        history = candidate
+    return [system, *history, current]
+
+
 def answer_general_question(data):
     """Answer from saved memories and General turns after the latest boundary."""
     from chats import general_context, load_general, save_general_turn
@@ -2618,7 +2635,7 @@ def answer_general_question(data):
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
         raise AppError("Enter a question of up to 4,000 characters.")
     question = question.strip()
-    turns = general_context(general_history(load_general))[-8:]
+    turns = general_context(general_history(load_general))
     chosen = answer_model("chat", CHAT_CHOICE)
     context = chosen.get("context")
     budget = None if context is None else context - (context + 3) // 4
@@ -2650,22 +2667,31 @@ def answer_general_question(data):
             if estimated_model_input_tokens({"messages": [candidate, current]}) <= memory_budget:
                 selected = texts
                 system = candidate
-    history = []
-    for turn in reversed(turns):
-        candidate = [
-            {"role": "user", "content": turn["question"]},
-            {"role": "assistant", "content": turn["answer"]},
-            *history,
-        ]
-        if budget is not None and estimated_model_input_tokens(
-            {"messages": [system, *candidate, current]}
-        ) > budget:
-            break
-        history = candidate
+    messages = conversation_messages(turns, system, current, budget)
     answer, _, _ = generate_answer(
-        chosen["instance"], [system, *history, current], label=chosen["name"], context=context
+        chosen["instance"], messages, label=chosen["name"], context=context
     )
     entry = general_history(lambda folder: save_general_turn(folder, question, answer))
+    return {"entry": entry, "model": chosen["name"]}
+
+
+def answer_project_question(data):
+    """Reply using only the selected project's conversation."""
+    question = data.get("question")
+    if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
+        raise AppError("Enter a question of up to 4,000 characters.")
+    question = question.strip()
+    project_id = data.get("id")
+    turns = projects.load_conversation(project_id)
+    chosen = answer_model("chat", CHAT_CHOICE)
+    context = chosen.get("context")
+    budget = None if context is None else context - (context + 3) // 4
+    system = {"role": "system", "content": "You are Spectre Studio's project assistant. "
+              "Answer clearly and say when you are unsure."}
+    current = {"role": "user", "content": question}
+    messages = conversation_messages(turns, system, current, budget)
+    answer, _, _ = generate_answer(chosen["instance"], messages, label=chosen["name"], context=context)
+    entry = projects.save_turn(project_id, question, answer)
     return {"entry": entry, "model": chosen["name"]}
 
 
@@ -3959,15 +3985,17 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
-        if self.path in ("/api/projects", "/api/project-create", "/api/project-open"):
+        if self.path in ("/api/projects", "/api/project-create", "/api/project-open", "/api/project-history"):
             # Project metadata has its own transactional store, independent of model work.
             try:
                 if self.path == "/api/projects":
                     result = {"projects": projects.list_projects()}
                 elif self.path == "/api/project-create":
                     result = {"project": projects.create_project(data.get("name"))}
-                else:
+                elif self.path == "/api/project-open":
                     result = {"project": projects.open_project(data.get("id"))}
+                else:
+                    result = {"transcript": projects.load_conversation(data.get("id"))}
                 return self.reply(200, result)
             except projects.ProjectNotFound as error:
                 return self.reply(404, {"error": str(error)})
@@ -4029,6 +4057,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = {"ok": True}
             elif self.path == "/api/general-ask":
                 result = answer_general_question(data)
+            elif self.path == "/api/project-ask":
+                result = answer_project_question(data)
             elif self.path == "/api/code-ask":
                 result = answer_code_question(data)
             elif self.path in ("/api/code-apply", "/api/code-reject", "/api/code-undo"):
@@ -4075,7 +4105,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             return self.reply(200, result)
         except ModelNotLoaded as error:
             return self.reply(400, {"error": str(error), "load": error.model})
-        except (AppError, SystemExit) as error:
+        except projects.ProjectNotFound as error:
+            return self.reply(404, {"error": str(error)})
+        except (AppError, projects.ProjectProblem, SystemExit) as error:
             return self.reply(400, {"error": str(error)})
         except Exception:
             traceback.print_exc()
