@@ -29,6 +29,8 @@ from urllib.request import Request, urlopen
 
 import memories
 import projects
+import searxng_docker
+import web_search
 from model_backends import BackendError, LMStudioBackend
 
 ROOT = Path(__file__).resolve().parent
@@ -3786,6 +3788,72 @@ def profile_memory(action, *args):
         raise AppError(str(error)) from None
 
 
+SEARXNG_ADDRESS = "http://127.0.0.1:8888"  # shown on the Engine page
+SEARXNG_START_WAIT = 30  # seconds to wait for SearXNG to answer after starting it
+WEB_TEST_PHRASE = "SearXNG test search"
+
+
+def web_settings(save=None):
+    """Load, or save, web search settings in the current Windows profile."""
+    try:
+        folder = web_search.profile_folder()
+        return web_search.load_settings(folder) if save is None else web_search.save_settings(folder, save)
+    except web_search.WebSearchProblem as error:
+        raise AppError(str(error)) from None
+
+
+def web_search_state(current=None):
+    """Docker and SearXNG state. A running container counts as running only once SearXNG answers."""
+    current = current or searxng_docker.state()
+    searxng = current["searxng"]
+    if searxng == "running" and web_search.status(web_search.SEARXNG_URL) != "running":
+        searxng = "starting"
+    return {"docker": current["docker"], "searxng": searxng}
+
+
+def web_search_status():
+    return {"settings": web_settings(), **web_search_state(), "address": SEARXNG_ADDRESS,
+            "image": {"name": searxng_docker.IMAGE, "mb": searxng_docker.IMAGE_MB}}
+
+
+def start_searxng():
+    """Start the SearXNG container if needed, and wait until it answers."""
+    try:
+        searxng_docker.start()
+    except searxng_docker.DockerProblem as error:
+        raise AppError(str(error)) from None
+    deadline = time.monotonic() + SEARXNG_START_WAIT
+    while web_search.status(web_search.SEARXNG_URL) != "running":
+        if time.monotonic() >= deadline:
+            raise AppError("SearXNG started but isn’t answering yet. Try again in a moment.")
+        time.sleep(0.5)
+    return {"docker": "running", "searxng": "running"}
+
+
+def web_search_action(path, data):
+    """The Engine page's web search buttons: settings, set up, start, stop, Docker Desktop, test search."""
+    try:
+        if path == "/api/web-search-settings":
+            return {"settings": web_settings(save=data)}
+        if path == "/api/web-search-setup":
+            # The page shows the image and its size and asks first; it sends the image name as the OK.
+            if data.get("download") != searxng_docker.IMAGE:
+                raise AppError("Confirm the SearXNG download first.")
+            folder = web_search.profile_folder().parent / "searxng"
+            return web_search_state(searxng_docker.setup(folder))
+        if path == "/api/web-search-start":
+            return start_searxng()
+        if path == "/api/web-search-stop":
+            return web_search_state(searxng_docker.stop())
+        if path == "/api/web-search-docker":
+            searxng_docker.open_docker_desktop()
+            return {"ok": True}
+        found = web_search.search(WEB_TEST_PHRASE, web_search.SEARXNG_URL)
+        return {"results": len(found["results"]), "engines": found["engines"], "unresponsive": found["unresponsive"]}
+    except (searxng_docker.DockerProblem, web_search.WebSearchProblem) as error:
+        raise AppError(str(error)) from None
+
+
 def retry_skipped_pages(data):
     """Force another attempt only for the selected PDF's unresolved pages."""
     from index_report import fingerprint, load_report
@@ -4175,10 +4243,13 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(404, {"error": str(error)})
             except (projects.ProjectProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
-        if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories"):
+        if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
+                         "/api/web-search"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
-                if self.path == "/api/documents":
+                if self.path == "/api/web-search":
+                    result = web_search_status()
+                elif self.path == "/api/documents":
                     result = documents()
                 elif self.path == "/api/chats":
                     from chats import list_chats
@@ -4231,6 +4302,9 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = {"ok": True}
             elif self.path == "/api/general-ask":
                 result = answer_general_question(data)
+            elif self.path in ("/api/web-search-settings", "/api/web-search-setup", "/api/web-search-start",
+                               "/api/web-search-stop", "/api/web-search-docker", "/api/web-search-test"):
+                result = web_search_action(self.path, data)
             elif self.path == "/api/project-ask":
                 result = answer_project_question(data)
             elif self.path == "/api/project-file-preview":
