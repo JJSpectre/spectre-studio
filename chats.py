@@ -99,9 +99,15 @@ def _append_general(folder, entry):
         return record
 
 
-def save_general_turn(folder, question, answer):
-    """Save one completed exchange in the General conversation."""
-    return _append_general(folder, {"kind": "turn", "question": question, "answer": answer})
+def save_general_turn(folder, question, answer, web=None):
+    """Save one completed exchange in the General conversation.
+
+    web is None, or the search behind the answer: {"phrase", "results": [{"title", "url"}], "engines"}.
+    """
+    entry = {"kind": "turn", "question": question, "answer": answer}
+    if web is not None:
+        entry["web"] = web
+    return _append_general(folder, entry)
 
 
 def start_general_fresh(folder):
