@@ -92,6 +92,19 @@ def load_conversation(project_id):
         return [dict(row) for row in rows]
 
 
+def load_turn(project_id, turn_id):
+    with _catalog() as db:
+        _project_row(db, project_id)
+        if type(turn_id) is int and 0 < turn_id < 2**63:
+            row = db.execute(
+                "SELECT id, question, answer FROM project_turns WHERE project_id = ? AND id = ?",
+                (project_id, turn_id),
+            ).fetchone()
+            if row is not None:
+                return dict(row)
+    raise ProjectNotFound("That project reply wasn't found.")
+
+
 def save_turn(project_id, question, answer):
     with _catalog() as db:
         _project_row(db, project_id)

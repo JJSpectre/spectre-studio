@@ -156,6 +156,72 @@ class ProjectRouteTests(RouteCase):
             self.assertEqual(self.post("/api/project-resource-set", data)["status"], 400)
         self.assertEqual(self.post("/api/project-resources", {"id": project})["value"]["resources"], {})
 
+    def test_file_preview_is_read_only_and_create_cannot_replace_a_late_file(self):
+        project = self.create_project("Study Planner")["id"]
+        with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(self.folder_a)):
+            saved = self.post("/api/project-resource-set", {"id": project, "kind": "output_folder", "action": "pick"})
+            self.assertEqual(saved["status"], 200, saved)
+        turn = self.post("/api/project-ask", {"id": project, "question": "Draft a checklist."})["value"]["entry"]
+        body = {"id": project, "name": "checklist.md", "turn_id": turn["id"]}
+        target = self.folder_a / "checklist.md"
+        preview = self.post("/api/project-file-preview", body)
+        self.assertEqual(preview["status"], 200, preview)
+        self.assertEqual(preview["value"]["mode"], "create")
+        self.assertEqual(preview["value"]["text"], turn["answer"])
+        self.assertEqual(preview["value"]["destination"], str(target))
+        self.assertFalse(target.exists())
+
+        target.write_text("An existing file", encoding="utf-8")
+        apply = {"id": project, "preview_id": preview["value"]["preview_id"], "mode": "create"}
+        self.assertEqual(self.post("/api/project-file-apply", apply)["status"], 400)
+        self.assertEqual(target.read_text(encoding="utf-8"), "An existing file")
+
+        replacement = self.post("/api/project-file-preview", body)
+        self.assertEqual(replacement["status"], 200, replacement)
+        self.assertEqual(replacement["value"]["mode"], "replace")
+        apply["preview_id"] = replacement["value"]["preview_id"]
+        self.assertEqual(self.post("/api/project-file-apply", apply)["status"], 400)
+        self.assertEqual(target.read_text(encoding="utf-8"), "An existing file")
+        apply["mode"] = "replace"
+        done = self.post("/api/project-file-apply", apply)
+        self.assertEqual(done["status"], 200, done)
+        self.assertEqual(target.read_text(encoding="utf-8"), turn["answer"])
+        backup = self.profile / "Spectre Studio" / "projects" / "file-backups" / apply["preview_id"] / target.name
+        self.assertEqual(backup.read_text(encoding="utf-8"), "An existing file")
+        self.assertEqual(self.post("/api/project-file-apply", apply)["status"], 400)
+
+    def test_file_creation_stays_in_the_previewed_project_and_folder(self):
+        project = self.create_project("Study Planner")["id"]
+        other = self.create_project("Lab Report")["id"]
+        with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(self.folder_a)):
+            for key in (project, other):
+                saved = self.post("/api/project-resource-set", {"id": key, "kind": "output_folder", "action": "pick"})
+                self.assertEqual(saved["status"], 200, saved)
+        turn = self.post("/api/project-ask", {"id": project, "question": "Draft a checklist."})["value"]["entry"]
+        body = {"id": project, "name": "new.txt", "turn_id": turn["id"]}
+        self.assertEqual(self.post("/api/project-file-preview", {**body, "id": other})["status"], 404)
+        for name in ("../outside.md", "NUL.txt", "secrets.txt", "payload.py"):
+            with self.subTest(name=name):
+                self.assertEqual(self.post("/api/project-file-preview", {**body, "name": name})["status"], 400)
+
+        preview = self.post("/api/project-file-preview", body)
+        self.assertEqual(preview["status"], 200, preview)
+        apply = {"id": project, "preview_id": preview["value"]["preview_id"], "mode": "create"}
+        self.assertEqual(self.post("/api/project-file-apply", {**apply, "id": other})["status"], 400)
+        with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(self.folder_b)):
+            self.assertEqual(self.post("/api/project-resource-set",
+                                      {"id": project, "kind": "output_folder", "action": "pick"})["status"], 200)
+        self.assertEqual(self.post("/api/project-file-apply", apply)["status"], 400)
+        self.assertFalse((self.folder_a / "new.txt").exists())
+        self.assertFalse((self.folder_b / "new.txt").exists())
+
+        preview = self.post("/api/project-file-preview", body)
+        self.assertEqual(preview["status"], 200, preview)
+        apply["preview_id"] = preview["value"]["preview_id"]
+        done = self.post("/api/project-file-apply", apply)
+        self.assertEqual(done["status"], 200, done)
+        self.assertEqual((self.folder_b / "new.txt").read_text(encoding="utf-8"), turn["answer"])
+
     def test_project_routes_require_local_token_and_origin(self):
         for path, body in (
             ("/api/projects", {}),
@@ -163,6 +229,8 @@ class ProjectRouteTests(RouteCase):
             ("/api/project-open", {"id": "missing-project"}),
             ("/api/project-resources", {"id": "missing-project"}),
             ("/api/project-resource-set", {"id": "missing-project", "kind": "read_folder", "action": "clear"}),
+            ("/api/project-file-preview", {"id": "missing-project", "turn_id": 1, "name": "draft.md"}),
+            ("/api/project-file-apply", {"id": "missing-project", "preview_id": "missing"}),
             ("/api/project-history", {"id": "missing-project"}),
             ("/api/project-ask", {"id": "missing-project", "question": "Hello"}),
         ):

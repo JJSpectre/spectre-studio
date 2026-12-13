@@ -733,6 +733,9 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .project-resource-actions .button{max-width:100%;white-space:normal;text-align:left}
 #projectLibrary{width:100%;min-width:0}
 #projectResourceStatus{margin-top:8px}
+.project-file-save{justify-self:start;margin-top:6px}
+#projectFileContents{max-height:38dvh;overflow:auto;margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--well);border:1px solid var(--edge);border-radius:8px}
+#projectFileWarning{color:var(--warn)}
 </style>
 </head>
 <body>
@@ -1038,6 +1041,24 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
           </section>
         </div>
       </div>
+      <dialog id="projectFileDialog" aria-labelledby="projectFileTitle">
+        <form id="projectFileForm">
+          <h2 id="projectFileTitle">Save project reply</h2>
+          <div class="pick">
+            <label for="projectFileName">Filename</label>
+            <input id="projectFileName" type="text" maxlength="100" placeholder="checklist.md" required>
+          </div>
+          <p id="projectFileDestination"></p>
+          <p id="projectFileWarning" hidden>A file already exists at this destination. Replacing it keeps a backup.</p>
+          <pre id="projectFileContents" hidden></pre>
+          <p class="projects-status" id="projectFileStatus" role="status"></p>
+          <div class="dialog-buttons">
+            <button type="button" class="button cancel" id="projectFileCancel">Cancel</button>
+            <button type="submit" class="button" id="projectFilePreview">Preview file</button>
+            <button type="button" class="button primary" id="projectFileConfirm" hidden disabled>Create file</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   </div>
 </section>
@@ -4191,6 +4212,9 @@ $('generalForm').addEventListener('submit',event=>{
   const thread=$('projectThread'), empty=$('projectConversationEmpty'), conversationStatus=$('projectConversationStatus');
   const resourceFields=$('projectResourceFields'), library=$('projectLibrary'), resourceStatus=$('projectResourceStatus');
   const desktop='__WORKSPACE_DESKTOP__'==='1';
+  const fileDialog=$('projectFileDialog'), fileForm=$('projectFileForm'), fileName=$('projectFileName');
+  const fileStatus=$('projectFileStatus'), fileConfirm=$('projectFileConfirm');
+  let outputAvailable=false, fileEntry=null, filePreview=null;
   let resourcesReady=false, savedLibrary='';
   $('projectPickRead').disabled=$('projectPickOutput').disabled=!desktop;
   if(!desktop){
@@ -4207,6 +4231,11 @@ $('generalForm').addEventListener('submit',event=>{
     name.disabled=!ready||pending;
     create.disabled=name.disabled||!name.value.trim();
     resourceFields.disabled=!resourcesReady||pending;
+    for(const button of thread.querySelectorAll('.project-file-save')){
+      button.disabled=pending||!outputAvailable;
+    }
+    fileName.disabled=$('projectFilePreview').disabled=$('projectFileCancel').disabled=pending;
+    fileConfirm.disabled=pending||!filePreview;
     question.disabled=!conversationReady||pending;
     send.disabled=question.disabled||!question.value.trim();
     for(const button of list.querySelectorAll('button')) button.disabled=pending;
@@ -4226,12 +4255,24 @@ $('generalForm').addEventListener('submit',event=>{
     const {turn,reply,label}=makeTurn(entry.question,null,'');
     if(model) label.textContent='Spectre Studio · '+model;
     showAnswer(reply,entry.answer,[]);
+    const save=make('button','button project-file-save','Save as file');
+    save.type='button';
+    save.disabled=pending||!outputAvailable;
+    save.title='Choose an output folder in Files and notes to save a reply.';
+    save.onclick=()=>{
+      fileEntry=entry.id;
+      fileName.value='draft.md';
+      resetFilePreview();
+      fileDialog.showModal();
+      fileName.select();
+    };
+    turn.append(save);
     thread.append(turn);
     empty.hidden=true;
   }
 
   function resetResources(){
-    resourcesReady=false;
+    resourcesReady=outputAvailable=false;
     $('projectReadFolder').textContent='No folder selected.';
     $('projectOutputFolder').textContent='No folder selected.';
     $('projectClearRead').hidden=true;
@@ -4251,6 +4292,7 @@ $('generalForm').addEventListener('submit',event=>{
       library.add(new Option('Saved library unavailable',resources.library));
     }
     savedLibrary=library.value=resources.library||'';
+    outputAvailable=Boolean(resources.output_folder);
     resourcesReady=true;
   }
 
@@ -4351,6 +4393,47 @@ $('generalForm').addEventListener('submit',event=>{
   $('projectPickOutput').onclick=()=>changeResource('output_folder','pick');
   $('projectClearOutput').onclick=()=>changeResource('output_folder','clear');
   library.onchange=()=>changeResource('library',library.value?'select':'clear',library.value);
+
+  function resetFilePreview(){
+    filePreview=null;
+    fileConfirm.disabled=fileConfirm.hidden=true;
+    $('projectFileContents').hidden=true;
+    $('projectFileContents').textContent='';
+    $('projectFileDestination').textContent='';
+    $('projectFileWarning').hidden=true;
+    setStatus('',false,fileStatus);
+  }
+
+  fileName.addEventListener('input',resetFilePreview);
+  fileDialog.addEventListener('cancel',event=>{if(pending) event.preventDefault()});
+  fileForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(pending) return;
+    resetFilePreview();
+    run(async()=>{
+      filePreview=await api('project-file-preview',{
+        id:activeId, turn_id:fileEntry, name:fileName.value.trim(),
+      });
+      $('projectFileDestination').textContent=filePreview.destination;
+      $('projectFileContents').textContent=filePreview.text;
+      $('projectFileContents').hidden=false;
+      $('projectFileWarning').hidden=filePreview.mode!=='replace';
+      fileConfirm.textContent=filePreview.mode==='replace'?'Replace file':'Create file';
+      fileConfirm.hidden=false;
+    },'',fileStatus);
+  });
+
+  fileConfirm.onclick=()=>{
+    if(!filePreview||pending) return;
+    run(async()=>{
+      const saved=await api('project-file-apply',{
+        id:activeId, preview_id:filePreview.preview_id, mode:filePreview.mode,
+      });
+      fileDialog.close();
+      resetFilePreview();
+      setStatus('Saved to '+saved.destination,false,conversationStatus);
+    },'',fileStatus);
+  };
 
   question.addEventListener('input',controls);
   question.addEventListener('keydown',event=>{

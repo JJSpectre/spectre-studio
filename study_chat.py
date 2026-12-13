@@ -45,6 +45,7 @@ IMPORT_BACKUPS = ROOT / ".import_backups"
 PICK_FILE = None
 PICK_WORKSPACE = None
 WORKSPACE_LOCK = threading.Lock()
+PROJECT_FILE_LOCK = threading.Lock()
 WORKSPACE_WAIT = 2   # seconds the folder routes wait while the folder dialog holds WORKSPACE_LOCK
 ACTIVE_WORKSPACE = None
 OPEN_PDF_WINDOW = None
@@ -3448,6 +3449,28 @@ def pick_workspace():
         WORKSPACE_LOCK.release()
 
 
+def project_file_request(data, apply=False):
+    from project_files import ProjectFileProblem, apply as apply_file, preview
+    from workspace_reader import WorkspaceRefusal
+
+    project_id = data.get("id")
+    with PROJECT_FILE_LOCK:
+        path = projects.load_resources(project_id).get("output_folder")
+        profile = Path(os.environ["LOCALAPPDATA"])
+        owner = (profile, project_id)
+        if not apply:
+            text = projects.load_turn(project_id, data.get("turn_id"))["answer"]
+        try:
+            if apply:
+                backup_root = profile / "Spectre Studio" / "projects" / "file-backups"
+                return apply_file(owner, path, data.get("preview_id"), data.get("mode"), backup_root)
+            return preview(owner, path, data.get("name"), text)
+        except (ProjectFileProblem, WorkspaceRefusal, ValueError) as error:
+            raise AppError(str(error)) from None
+        except (OSError, RuntimeError):
+            raise AppError("The project file couldn't be accessed. Check the output folder and try again.") from None
+
+
 def project_resource_settings(project_id):
     """Only expose the selected project's settings and the available library labels."""
     return {
@@ -4046,7 +4069,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 elif self.path == "/api/project-resources":
                     result = project_resource_settings(data.get("id"))
                 else:
-                    result = update_project_resource(data)
+                    with PROJECT_FILE_LOCK:
+                        result = update_project_resource(data)
                 return self.reply(200, result)
             except projects.ProjectNotFound as error:
                 return self.reply(404, {"error": str(error)})
@@ -4110,6 +4134,10 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = answer_general_question(data)
             elif self.path == "/api/project-ask":
                 result = answer_project_question(data)
+            elif self.path == "/api/project-file-preview":
+                result = project_file_request(data)
+            elif self.path == "/api/project-file-apply":
+                result = project_file_request(data, apply=True)
             elif self.path == "/api/code-ask":
                 result = answer_code_question(data)
             elif self.path in ("/api/code-apply", "/api/code-reject", "/api/code-undo"):
