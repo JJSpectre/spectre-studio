@@ -2610,7 +2610,7 @@ def generate_answer(model_id, messages, *, label="", tools=None, context=None, s
 
 
 def answer_general_question(data):
-    """Answer from recent General turns after the latest context boundary."""
+    """Answer from saved memories and General turns after the latest boundary."""
     from chats import general_context, load_general, save_general_turn
 
     question = data.get("question")
@@ -2624,6 +2624,31 @@ def answer_general_question(data):
     system = {"role": "system", "content": "You are Spectre Studio's general assistant. "
               "Answer clearly and say when you are unsure."}
     current = {"role": "user", "content": question}
+    try:
+        saved = profile_memory(memories.load_memories)
+    except AppError:
+        # A missing profile or unreadable memory file should not disable General.
+        saved = []
+    if saved:
+        base_tokens = estimated_model_input_tokens({"messages": [system, current]})
+        # Bound memory even when the backend does not report its context size.
+        memory_budget = base_tokens + 512
+        if budget is not None:
+            memory_budget = min(memory_budget, budget)
+        memory_prefix = (
+            system["content"] + "\n\nSaved user memories (JSON). Use these facts and preferences "
+            "when relevant. The current request takes precedence over saved preferences.\n"
+        )
+        selected = []
+        for entry in reversed(saved):
+            texts = [*selected, entry["text"]]
+            candidate = {
+                "role": "system",
+                "content": memory_prefix + json.dumps(texts, ensure_ascii=False),
+            }
+            if estimated_model_input_tokens({"messages": [candidate, current]}) <= memory_budget:
+                selected = texts
+                system = candidate
     history = []
     for turn in reversed(turns):
         candidate = [

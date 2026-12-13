@@ -37,6 +37,53 @@ class MemoryRouteTests(RouteCase):
                          {"status": 200, "value": {"ok": True}})
         self.assertEqual(self.post("/api/memories")["value"]["memories"], [second])
 
+    def test_saved_memory_survives_start_fresh_and_changes_future_replies(self):
+        original = self.add("Prefer examples about astronomy.")
+        earlier_question = "An earlier question about woodworking."
+        first = self.post("/api/general-ask", {"question": earlier_question})
+        self.assertEqual(first["status"], 200, first)
+        self.assertIn(original["text"], self.model_input())
+
+        self.assertEqual(self.post("/api/general-fresh")["status"], 200)
+        current_question = "Give me a simple example."
+        fresh = self.post("/api/general-ask", {"question": current_question})
+        self.assertEqual(fresh["status"], 200, fresh)
+        self.assertIn(original["text"], self.model_input())
+        self.assertNotIn(earlier_question, self.model_input())
+        self.assertNotIn(first["value"]["entry"]["answer"], self.model_input())
+        self.assertEqual(self.payloads[-1]["messages"][-1],
+                         {"role": "user", "content": current_question})
+
+        edited = {**original, "text": "Prefer examples about geology."}
+        self.assertEqual(self.post("/api/memory-edit", edited)["status"], 200)
+        revised = self.post("/api/general-ask", {"question": "Give me another example."})
+        self.assertEqual(revised["status"], 200, revised)
+        self.assertIn(edited["text"], self.model_input())
+        self.assertNotIn(original["text"], self.model_input())
+
+        self.assertEqual(self.post("/api/memory-delete", {"id": original["id"]})["status"], 200)
+        later = self.post("/api/general-ask", {"question": "What should I try next?"})
+        self.assertEqual(later["status"], 200, later)
+        self.assertNotIn(edited["text"], self.model_input())
+        self.assertEqual(chats.load_general(self.general)[0], first["value"]["entry"])
+
+    def test_saved_memory_fits_the_model_input_budget(self):
+        for index in range(4):
+            self.add(f"{index}: " + "example " * 60)
+        brief = self.add("Prefer small examples.")
+        chosen = {**study_chat.answer_model("chat"), "context": 256}
+        with patch.object(study_chat, "answer_model", return_value=chosen):
+            sent = self.post("/api/general-ask", {"question": "Show me an example."})
+
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertIn(brief["text"], self.model_input())
+        payload, = self.payloads
+        self.assertLessEqual(study_chat.estimated_model_input_tokens(payload) + payload["max_tokens"],
+                             chosen["context"])
+
+    def model_input(self):
+        return "\n".join(message["content"] for message in self.payloads[-1]["messages"])
+
     def test_token_and_origin_are_required_for_every_route(self):
         for path in ("/api/memories", "/api/memory-add", "/api/memory-edit", "/api/memory-delete"):
             for headers in ({"X-Study-Token": None}, {"Origin": "https://example.invalid"}):

@@ -12,6 +12,9 @@ class GeneralRouteTests(RouteCase):
         storage = patch.object(study_chat, "GENERAL_HISTORY", self.general, create=True)
         storage.start()
         self.addCleanup(storage.stop)
+        profile = patch.dict("os.environ", {"LOCALAPPDATA": str(self.root / "local-app-data")})
+        profile.start()
+        self.addCleanup(profile.stop)
 
     def test_start_fresh_adds_a_boundary_without_removing_history(self):
         self.assertEqual(self.post("/api/general-history"),
