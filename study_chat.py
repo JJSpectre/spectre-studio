@@ -2649,6 +2649,26 @@ def propose_search_phrase(chosen, question):
         return " ".join(question.split())[:web_search.MAX_PHRASE].strip()
 
 
+def open_general_source(data):
+    """Open one saved web source of a General answer in the default browser. Only saved addresses open."""
+    from urllib.parse import urlsplit
+
+    from chats import load_general
+    index = data.get("index")
+    entry = next((entry for entry in general_history(load_general)
+                  if entry["kind"] == "turn" and entry["id"] == data.get("id")), None)
+    web = entry.get("web") if entry else None
+    results = web.get("results") if isinstance(web, dict) else None
+    if (not isinstance(results, list) or not isinstance(index, int) or isinstance(index, bool)
+            or not 0 <= index < len(results)):
+        raise AppError("That web source wasn’t found.")
+    url = results[index].get("url") if isinstance(results[index], dict) else None
+    if not isinstance(url, str) or urlsplit(url).scheme not in ("http", "https"):
+        raise AppError("That web source wasn’t found.")
+    webbrowser.open(url)
+    return {"ok": True}
+
+
 def run_web_search(phrase):
     """Search for an approved phrase, starting SearXNG first if needed."""
     try:
@@ -4304,11 +4324,13 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except (projects.ProjectProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
-                         "/api/web-search"):
+                         "/api/web-search", "/api/general-open-web"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
                 if self.path == "/api/web-search":
                     result = web_search_status()
+                elif self.path == "/api/general-open-web":
+                    result = open_general_source(data)
                 elif self.path == "/api/documents":
                     result = documents()
                 elif self.path == "/api/chats":

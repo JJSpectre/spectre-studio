@@ -137,6 +137,21 @@ class GeneralWebSearch(WebSearchRouteCase):
         self.assertEqual(sent["status"], 400, sent)
         self.assertEqual(self.searches(), [])
 
+    def test_open_in_browser_opens_only_a_saved_source(self):
+        entry = self.ask(phrase="python")["value"]["entry"]
+        plain = self.post("/api/general-ask", {"question": "Hello"})["value"]["entry"]
+        with patch.object(study_chat.webbrowser, "open") as opened:
+            sent = self.post("/api/general-open-web", {"id": entry["id"], "index": 1})
+            self.assertEqual(sent, {"status": 200, "value": {"ok": True}})
+            opened.assert_called_once_with("https://example.org/notes")
+            for data in ({"id": entry["id"], "index": 2}, {"id": entry["id"], "index": -1},
+                         {"id": entry["id"], "index": True}, {"id": entry["id"], "index": "0"},
+                         {"id": plain["id"], "index": 0}, {"id": "0123456789abcdef", "index": 0},
+                         {"id": entry["id"], "url": "https://evil.example/"}):
+                with self.subTest(data=data):
+                    self.assertEqual(self.post("/api/general-open-web", data)["status"], 400)
+            opened.assert_called_once()
+
     def test_plain_general_questions_are_unchanged(self):
         sent = self.post("/api/general-ask", {"question": "Hello"})
         self.assertEqual(sent["status"], 200, sent)
