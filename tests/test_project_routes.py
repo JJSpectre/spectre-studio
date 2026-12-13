@@ -115,11 +115,54 @@ class ProjectRouteTests(RouteCase):
         self.assertEqual(self.payloads, [])
         self.assertEqual(self.post("/api/project-history", data), history)
 
+    def test_resources_stay_with_the_project_and_cancel_keeps_the_saved_folder(self):
+        first = self.create_project("Study Planner")["id"]
+        second = self.create_project("Lab Report")["id"]
+        original_workspace = study_chat.ACTIVE_WORKSPACE
+        available = [{"id": "stats", "name": "Statistics"}]
+        with patch.object(study_chat, "LIBRARIES", available):
+            self.assertEqual(self.post("/api/project-resources", {"id": first}),
+                             {"status": 200, "value": {"resources": {}, "libraries": available}})
+            for kind, folder in (("read_folder", self.folder_a), ("output_folder", self.folder_b)):
+                data = {"id": first, "kind": kind, "action": "pick", "value": str(self.root)}
+                with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(folder)):
+                    saved = self.post("/api/project-resource-set", data)
+                self.assertEqual(saved["status"], 200, saved)
+                self.assertEqual(saved["value"]["resources"][kind], str(folder))
+                with patch.object(study_chat, "PICK_WORKSPACE", return_value=None):
+                    self.assertEqual(self.post("/api/project-resource-set", data),
+                                     {"status": 200, "value": {"cancelled": True}})
+            library = {"id": first, "kind": "library", "action": "select", "value": "stats"}
+            self.assertEqual(self.post("/api/project-resource-set", library)["status"], 200)
+            reopened = self.post("/api/project-resources", {"id": first})
+            self.assertEqual(reopened["value"]["resources"], {
+                "read_folder": str(self.folder_a), "output_folder": str(self.folder_b), "library": "stats",
+            })
+            self.assertEqual(self.post("/api/project-resources", {"id": second})["value"]["resources"], {})
+            self.assertEqual(self.post("/api/project-resource-set", {**library, "value": "missing"})["status"], 400)
+            removed = self.post("/api/project-resource-set", {"id": first, "kind": "read_folder", "action": "clear"})
+            self.assertEqual(removed["value"]["resources"], {"output_folder": str(self.folder_b), "library": "stats"})
+        self.assertEqual(study_chat.ACTIVE_WORKSPACE, original_workspace)
+
+    def test_resource_routes_reject_foreign_projects_and_broad_folders(self):
+        project = self.create_project("Study Planner")["id"]
+        data = {"id": project, "kind": "output_folder", "action": "pick"}
+        with patch.dict("os.environ", {"LOCALAPPDATA": str(self.other_profile)}):
+            self.assertEqual(self.post("/api/project-resources", {"id": project})["status"], 404)
+            with patch.object(study_chat, "PICK_WORKSPACE") as picker:
+                self.assertEqual(self.post("/api/project-resource-set", data)["status"], 404)
+                picker.assert_not_called()
+        with patch.object(study_chat, "PICK_WORKSPACE", return_value=self.root.anchor):
+            self.assertEqual(self.post("/api/project-resource-set", data)["status"], 400)
+        self.assertEqual(self.post("/api/project-resources", {"id": project})["value"]["resources"], {})
+
     def test_project_routes_require_local_token_and_origin(self):
         for path, body in (
             ("/api/projects", {}),
             ("/api/project-create", {"name": "Study Planner"}),
             ("/api/project-open", {"id": "missing-project"}),
+            ("/api/project-resources", {"id": "missing-project"}),
+            ("/api/project-resource-set", {"id": "missing-project", "kind": "read_folder", "action": "clear"}),
             ("/api/project-history", {"id": "missing-project"}),
             ("/api/project-ask", {"id": "missing-project", "question": "Hello"}),
         ):

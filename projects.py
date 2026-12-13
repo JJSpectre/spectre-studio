@@ -36,6 +36,9 @@ def _catalog():
                        "question TEXT NOT NULL, answer TEXT NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS project_turns_by_project "
                        "ON project_turns (project_id, id)")
+            db.execute("CREATE TABLE IF NOT EXISTS project_resources ("
+                       "project_id TEXT NOT NULL REFERENCES projects(id), "
+                       "kind TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (project_id, kind))")
             yield db
     except (OSError, sqlite3.Error):
         raise ProjectProblem("Local project storage couldn't be accessed.") from None
@@ -97,3 +100,23 @@ def save_turn(project_id, question, answer):
             (project_id, question, answer),
         )
         return {"id": inserted.lastrowid, "question": question, "answer": answer}
+
+
+def load_resources(project_id):
+    with _catalog() as db:
+        _project_row(db, project_id)
+        rows = db.execute("SELECT kind, value FROM project_resources WHERE project_id = ?", (project_id,))
+        return {row["kind"]: row["value"] for row in rows}
+
+
+def save_resource(project_id, kind, value):
+    with _catalog() as db:
+        _project_row(db, project_id)
+        if value is None:
+            db.execute("DELETE FROM project_resources WHERE project_id = ? AND kind = ?", (project_id, kind))
+        else:
+            db.execute(
+                "INSERT INTO project_resources (project_id, kind, value) VALUES (?, ?, ?) "
+                "ON CONFLICT(project_id, kind) DO UPDATE SET value = excluded.value",
+                (project_id, kind, value),
+            )

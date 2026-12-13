@@ -3409,10 +3409,28 @@ def rebuild(progress_callback=None, *, retry_path=None):
     return result
 
 
+def selected_workspace_folder():
+    """Validate the native selection while the caller holds WORKSPACE_LOCK."""
+    from workspace_reader import broad_workspace_reason
+
+    chosen = PICK_WORKSPACE()
+    if not chosen:
+        return None
+    try:
+        folder = Path(chosen).resolve(strict=True)
+        if not folder.is_dir():
+            raise AppError("Choose an existing workspace folder.")
+        reason = broad_workspace_reason(folder)
+        if reason:
+            raise AppError(reason)
+    except (OSError, RuntimeError):
+        raise AppError("Could not open the selected workspace folder.") from None
+    return folder
+
+
 def pick_workspace():
     """Approve one native folder selection for this server session."""
     global ACTIVE_WORKSPACE
-    from workspace_reader import broad_workspace_reason
 
     if PICK_WORKSPACE is None:
         raise AppError("Choosing a workspace requires the Spectre Studio desktop app.")
@@ -3420,23 +3438,51 @@ def pick_workspace():
     if not WORKSPACE_LOCK.acquire(timeout=WORKSPACE_WAIT):
         raise AppError("A workspace picker is already open.")
     try:
-        chosen = PICK_WORKSPACE()
-        if not chosen:
+        folder = selected_workspace_folder()
+        if folder is None:
             return {"cancelled": True}
-        try:
-            folder = Path(chosen).resolve(strict=True)
-            if not folder.is_dir():
-                raise AppError("Choose an existing workspace folder.")
-            reason = broad_workspace_reason(folder)
-            if reason:
-                raise AppError(reason)
-        except (OSError, RuntimeError):
-            raise AppError("Could not open the selected workspace folder.") from None
         identifier = secrets.token_urlsafe(24)
         ACTIVE_WORKSPACE = (identifier, folder, folder.lstat())
         return {"workspace_id": identifier, "name": folder.name or folder.anchor}
     finally:
         WORKSPACE_LOCK.release()
+
+
+def project_resource_settings(project_id):
+    """Only expose the selected project's settings and the available library labels."""
+    return {
+        "resources": projects.load_resources(project_id),
+        "libraries": [{"id": library["id"], "name": library["name"]} for library in LIBRARIES],
+    }
+
+
+def update_project_resource(data):
+    project_id, kind, action = data.get("id"), data.get("kind"), data.get("action")
+    projects.open_project(project_id)
+    if kind not in ("read_folder", "output_folder", "library"):
+        raise AppError("Choose a project resource to change.")
+    if action == "clear":
+        value = None
+    elif kind == "library" and action == "select":
+        value = data.get("value")
+        if not isinstance(value, str) or not any(value == library["id"] for library in LIBRARIES):
+            raise AppError("Choose an available notes library.")
+    elif kind != "library" and action == "pick":
+        if PICK_WORKSPACE is None:
+            raise AppError("Choosing folders requires the Spectre Studio desktop app.")
+        if not WORKSPACE_LOCK.acquire(timeout=WORKSPACE_WAIT):
+            raise AppError("A workspace picker is already open.")
+        try:
+            folder = selected_workspace_folder()
+        finally:
+            WORKSPACE_LOCK.release()
+        if folder is None:
+            return {"cancelled": True}
+        value = str(folder)
+    else:
+        raise AppError("Choose a valid way to change this project resource.")
+    projects.save_resource(project_id, kind, value)
+    return project_resource_settings(project_id)
 
 
 def import_pick():
@@ -3985,7 +4031,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except Exception:
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
-        if self.path in ("/api/projects", "/api/project-create", "/api/project-open", "/api/project-history"):
+        if self.path in ("/api/projects", "/api/project-create", "/api/project-open", "/api/project-history",
+                         "/api/project-resources", "/api/project-resource-set"):
             # Project metadata has its own transactional store, independent of model work.
             try:
                 if self.path == "/api/projects":
@@ -3994,12 +4041,16 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     result = {"project": projects.create_project(data.get("name"))}
                 elif self.path == "/api/project-open":
                     result = {"project": projects.open_project(data.get("id"))}
-                else:
+                elif self.path == "/api/project-history":
                     result = {"transcript": projects.load_conversation(data.get("id"))}
+                elif self.path == "/api/project-resources":
+                    result = project_resource_settings(data.get("id"))
+                else:
+                    result = update_project_resource(data)
                 return self.reply(200, result)
             except projects.ProjectNotFound as error:
                 return self.reply(404, {"error": str(error)})
-            except projects.ProjectProblem as error:
+            except (projects.ProjectProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories"):
             # Read-only: these only read files, so they don't wait for other work.

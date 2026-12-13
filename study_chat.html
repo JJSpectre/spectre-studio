@@ -725,6 +725,14 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 #projectConversationForm{box-shadow:none;margin-top:12px}
 #projectConversationStatus{margin-top:8px}
 @media(max-width:760px){.projects-detail{grid-template-columns:minmax(0,1fr)}.projects-content{padding-top:16px}}
+.project-resource-fields{min-width:0;border:0;padding:0;margin:0;display:grid;gap:12px}
+.project-resource{display:grid;gap:6px}
+.project-resource h3,.project-resource label{margin:0;font-size:13px;font-weight:600}
+.project-resource-path{font-family:var(--mono);overflow-wrap:anywhere}
+.project-resource-actions{display:flex;flex-wrap:wrap;gap:6px}
+.project-resource-actions .button{max-width:100%;white-space:normal;text-align:left}
+#projectLibrary{width:100%;min-width:0}
+#projectResourceStatus{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1004,7 +1012,29 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
           </section>
           <section class="instr" id="projectResources" aria-labelledby="projectResourcesTitle">
             <h2 id="projectResourcesTitle">Files and notes</h2>
-            <p>No files or notes connected.</p>
+            <fieldset class="project-resource-fields" id="projectResourceFields" disabled>
+              <div class="project-resource">
+                <h3>Read folder</h3>
+                <p class="project-resource-path" id="projectReadFolder">No folder selected.</p>
+                <div class="project-resource-actions">
+                  <button class="button" type="button" id="projectPickRead">Choose read folder…</button>
+                  <button class="button" type="button" id="projectClearRead" hidden>Remove read folder</button>
+                </div>
+              </div>
+              <div class="project-resource">
+                <label for="projectLibrary">Notes library</label>
+                <select id="projectLibrary"></select>
+              </div>
+              <div class="project-resource">
+                <h3>Output folder</h3>
+                <p class="project-resource-path" id="projectOutputFolder">No folder selected.</p>
+                <div class="project-resource-actions">
+                  <button class="button" type="button" id="projectPickOutput">Choose output folder…</button>
+                  <button class="button" type="button" id="projectClearOutput" hidden>Remove output folder</button>
+                </div>
+              </div>
+            </fieldset>
+            <p class="projects-status" id="projectResourceStatus" role="status"></p>
           </section>
         </div>
       </div>
@@ -4159,6 +4189,13 @@ $('generalForm').addEventListener('submit',event=>{
   const list=$('projectsList'), status=$('projectsStatus');
   const conversationForm=$('projectConversationForm'), question=$('projectQuestion'), send=$('projectSend');
   const thread=$('projectThread'), empty=$('projectConversationEmpty'), conversationStatus=$('projectConversationStatus');
+  const resourceFields=$('projectResourceFields'), library=$('projectLibrary'), resourceStatus=$('projectResourceStatus');
+  const desktop='__WORKSPACE_DESKTOP__'==='1';
+  let resourcesReady=false, savedLibrary='';
+  $('projectPickRead').disabled=$('projectPickOutput').disabled=!desktop;
+  if(!desktop){
+    $('projectPickRead').title=$('projectPickOutput').title='Choose folders in the Spectre Studio desktop app.';
+  }
   let activeId=null, ready=false, conversationReady=false, pending=false;
 
   function setStatus(message,error=false,target=status){
@@ -4169,6 +4206,7 @@ $('generalForm').addEventListener('submit',event=>{
   function controls(){
     name.disabled=!ready||pending;
     create.disabled=name.disabled||!name.value.trim();
+    resourceFields.disabled=!resourcesReady||pending;
     question.disabled=!conversationReady||pending;
     send.disabled=question.disabled||!question.value.trim();
     for(const button of list.querySelectorAll('button')) button.disabled=pending;
@@ -4192,6 +4230,43 @@ $('generalForm').addEventListener('submit',event=>{
     empty.hidden=true;
   }
 
+  function resetResources(){
+    resourcesReady=false;
+    $('projectReadFolder').textContent='No folder selected.';
+    $('projectOutputFolder').textContent='No folder selected.';
+    $('projectClearRead').hidden=true;
+    $('projectClearOutput').hidden=true;
+    library.replaceChildren(new Option('No notes library',''));
+    savedLibrary='';
+  }
+
+  function showResources({resources,libraries}){
+    $('projectReadFolder').textContent=resources.read_folder||'No folder selected.';
+    $('projectOutputFolder').textContent=resources.output_folder||'No folder selected.';
+    $('projectClearRead').hidden=!resources.read_folder;
+    $('projectClearOutput').hidden=!resources.output_folder;
+    library.replaceChildren(new Option('No notes library',''));
+    for(const choice of libraries) library.add(new Option(choice.name,choice.id));
+    if(resources.library&&!libraries.some(choice=>choice.id===resources.library)){
+      library.add(new Option('Saved library unavailable',resources.library));
+    }
+    savedLibrary=library.value=resources.library||'';
+    resourcesReady=true;
+  }
+
+  function changeResource(kind,action,value){
+    if(!resourcesReady||pending) return;
+    run(async()=>{
+      try{
+        const settings=await api('project-resource-set',{id:activeId,kind,action,value});
+        if(!settings.cancelled) showResources(settings);
+      }catch(error){
+        library.value=savedLibrary;
+        throw error;
+      }
+    },'',resourceStatus);
+  }
+
   async function openConversation(project){
     if(project?.id!==activeId) question.value='';
     select(project);
@@ -4199,8 +4274,16 @@ $('generalForm').addEventListener('submit',event=>{
     thread.replaceChildren();
     empty.hidden=true;
     setStatus('',false,conversationStatus);
+    resetResources();
+    setStatus('',false,resourceStatus);
     if(!project) return;
-    const {transcript}=await api('project-history',{id:project.id});
+    const settings=api('project-resources',{id:project.id});
+    const history=api('project-history',{id:project.id});
+    const [resourcesResult,historyResult]=await Promise.allSettled([settings,history]);
+    if(resourcesResult.status==='fulfilled') showResources(resourcesResult.value);
+    else setStatus(resourcesResult.reason.message,true,resourceStatus);
+    if(historyResult.status==='rejected') throw historyResult.reason;
+    const {transcript}=historyResult.value;
     for(const entry of transcript) appendTurn(entry);
     empty.hidden=transcript.length>0;
     conversationReady=true;
@@ -4262,6 +4345,12 @@ $('generalForm').addEventListener('submit',event=>{
       setStatus('Project created.');
     });
   });
+
+  $('projectPickRead').onclick=()=>changeResource('read_folder','pick');
+  $('projectClearRead').onclick=()=>changeResource('read_folder','clear');
+  $('projectPickOutput').onclick=()=>changeResource('output_folder','pick');
+  $('projectClearOutput').onclick=()=>changeResource('output_folder','clear');
+  library.onchange=()=>changeResource('library',library.value?'select':'clear',library.value);
 
   question.addEventListener('input',controls);
   question.addEventListener('keydown',event=>{
