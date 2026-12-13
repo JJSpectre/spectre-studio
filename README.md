@@ -133,6 +133,6 @@ I designed Spectre Studio, tested it on my own hardware, and directed every chan
 
 ## Development checkpoint · Private Memory
 
-General is available on `main`. On `codex/private-memory`, the storage module and local routes can list, add, edit and delete explicitly saved memories in the current Windows user's local app data. The backend checkpoint is `5467344`. All 405 Python tests passed, including tests that use temporary profiles to verify memory access and separation from chat history.
+General is available on `main`. On `codex/private-memory`, General's **Memory** panel lets you explicitly save, edit and delete memories in the current Windows user's local app data. General uses a bounded amount of saved memory in replies. **Start fresh** starts a new conversation context and keeps saved memories available.
 
-Next, connect the approved **Memory** panel to those routes and verify **Remember this**, **Edit** and **Delete** on a scratch copy at desktop and minimum window sizes. Then wire a bounded amount of saved memory into General replies and verify that **Start fresh** clears earlier conversation context while keeping saved memories available. The panel and use of memories in replies are pending.
+At `a4ffdb1`, all 407 Python tests passed. The General and Memory browser tests passed in scratch Edge at 1360×860 and 690×510 with a fake model and temporary profiles. Desktop and live LM Studio verification remain pending.
