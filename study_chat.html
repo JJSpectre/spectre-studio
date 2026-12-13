@@ -589,6 +589,19 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .engine .docs small{display:block;color:var(--quiet);font-size:12.5px}.engine-extra{margin:10px 0 0;color:var(--quiet);font-size:12.5px}
 .checked-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--quiet);font-size:13px}.fixed-row{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.fixed-row span{color:var(--quiet)}
 @media(max-width:720px){.engine{gap:10px;padding:10px 12px 12px}}
+/* Web search W5: the Engine page's web search group (approved mockup-web-search.html). */
+.web-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.web-switches{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
+.web-switches label{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}.web-switches input{flex:none;width:16px;height:16px;accent-color:var(--accent)}
+.web-switches small{display:block;margin:2px 0 0 24px;color:var(--muted);font-size:12px}
+.web-fine{display:flex;gap:8px;align-items:flex-start;margin:0;padding-top:8px;border-top:1px solid var(--edge);color:var(--muted);font-size:12px}.web-fine .icon{flex:none;width:14px;height:14px;color:var(--good)}
+.web-card h3 .aside{display:flex;align-items:center;gap:6px;color:var(--ink)}
+.web-card .mid{overflow-wrap:anywhere}
+.web-card .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.web-note{margin:0 0 10px;color:var(--muted);font-size:12.5px}.web-note.error{color:var(--bad)}.web-note:empty{display:none}
+.web-buttons{display:flex;flex-wrap:wrap;gap:8px}.web-buttons .button{padding:4px 10px;font-size:12px}
+dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
+@media(max-width:1119px){.web-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){
   .docs thead{display:none}.docs,.docs tbody{display:block}.docs tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}.docs tr:last-child{border-bottom:0}
   .docs td{display:block;padding:0;border:0}.docs td:first-child{grid-column:1}.docs td.cell-acts{grid-column:2;grid-row:1}.docs td.cell{grid-column:1;color:var(--quiet);font-size:12.5px;text-align:left}
@@ -1294,6 +1307,35 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
         <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="engineSearchTitle">Notes search</span></h3>
         <div class="fixed-row" id="engineEmbedder"></div>
       </section>
+      <!-- Web search W5: SearXNG on this PC, the one thing on this page that goes online. -->
+      <section class="engine-group" aria-labelledby="webTitle">
+        <h2 class="engine-h2"><span class="instr-label" id="webTitle">Web search · optional</span><span>The one thing on this page that goes online. Nothing is sent unless you turn it on here.</span></h2>
+        <div class="web-grid">
+          <section class="instr" aria-labelledby="webAccessTitle">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span class="instr-label" id="webAccessTitle">Web search</span><span class="aside">off until you turn it on</span></h3>
+            <ul class="web-switches">
+              <li><label><input type="checkbox" id="webAllowed" disabled> <b>Allow web search</b></label><small>Adds a Web search checkbox to General. It works with any model.</small></li>
+              <li><label><input type="checkbox" id="webAskFirst" checked disabled> <b>Ask before each search</b></label><small>You see the search phrase and can edit it or say no. Turned off, the phrase is searched right away and shown under the answer.</small></li>
+              <li><label><input type="checkbox" checked disabled> <b>Send only the search phrase</b></label><small>Always. Your question, the conversation, your notes and memories never leave this PC.</small></li>
+            </ul>
+            <p class="web-fine"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>No account, no key, no monthly limit. Models still run only on this PC.</span></p>
+          </section>
+          <article class="instr model-panel web-card" aria-labelledby="webCardTitle">
+            <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="name" id="webCardTitle">SearXNG</span><span class="aside"><span class="lamp off" id="webLamp"></span><span id="webState" role="status">Checking…</span></span></h3>
+            <div class="mid">Local search engine · <span id="webAddress">http://127.0.0.1:8888</span> · only this PC can reach it</div>
+            <p class="web-note" id="webNote"></p>
+            <div class="chips" id="webEngines" hidden></div>
+            <div class="web-buttons">
+              <button type="button" class="button primary" id="webSetup" hidden>Set up SearXNG…</button>
+              <button type="button" class="button" id="webDocker" hidden>Open Docker Desktop</button>
+              <button type="button" class="button" id="webStart" hidden>Start</button>
+              <button type="button" class="button" id="webStop" hidden>Stop</button>
+              <button type="button" class="button" id="webTest" hidden>Test search</button>
+              <button type="button" class="button" id="webCheck"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Check again</button>
+            </div>
+          </article>
+        </div>
+      </section>
     </div>
   </div>
   <div class="bottom"><div class="foot" id="engineMessage" role="status"></div></div>
@@ -1319,6 +1361,15 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <p id="libraryFormNote" role="status"></p>
     <p class="error" id="libraryFormError" role="alert"></p>
     <div class="dialog-buttons"><button type="button" class="button in-dialog" id="libraryReload" hidden>Reload libraries</button><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button primary" id="librarySave">Save</button></div>
+  </form>
+</dialog>
+<dialog id="webSetupDialog" aria-labelledby="webSetupTitle">
+  <form id="webSetupForm">
+    <h2 id="webSetupTitle">Set up SearXNG?</h2>
+    <p>Spectre Studio downloads the official SearXNG image from Docker Hub, about <span id="webSetupSize">101</span> MB, once. It then creates a container that only this PC can reach. Its settings are kept in your Windows profile.</p>
+    <p class="web-image" id="webSetupImage"></p>
+    <p class="error" id="webSetupError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button in-dialog cancel" id="webSetupCancel" autofocus>Cancel</button><button type="submit" class="button primary" id="webSetupGo">Download and set up</button></div>
   </form>
 </dialog>
 <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteText">
@@ -5330,8 +5381,106 @@ $('ejectForm').onsubmit=async e=>{
     afterEngineChange();
   }
 };
-$('navEngine').onclick=()=>{showPage('enginePage');refreshEngine(true)};
+$('navEngine').onclick=()=>{showPage('enginePage');refreshEngine(true);refreshWeb()};
 $('engineCheck').onclick=()=>refreshEngine(true);
+// Web search W5: the Engine page's web search settings and SearXNG card, from /api/web-search.
+// webBusy is false, or the label shown while an action runs.
+let webInfo=null,webBusy=false,webTested=null;
+const WEB_STATES={
+  missing:['off','Docker not installed','SearXNG runs in Docker Desktop. Install Docker Desktop, then check again.'],
+  docker_stopped:['warn','Docker isn’t running','Open Docker Desktop and wait until it says it’s running.'],
+  not_set_up:['off','Not set up','Set up downloads SearXNG once. After that it starts on its own when a search needs it.'],
+  stopped:['off','Stopped','It starts on its own when a search needs it.'],
+  starting:['warn','Starting…','SearXNG is starting. Check again in a moment.'],
+  running:['','Running','It starts on its own when a search needs it. You can stop it here.'],
+};
+function webKey(info){
+  if(info.docker==='missing') return 'missing';
+  if(info.docker!=='running') return 'docker_stopped';
+  return WEB_STATES[info.searxng]?info.searxng:'stopped';
+}
+function showWeb(info,problem=''){
+  if(info) webInfo=info;
+  const key=webInfo?webKey(webInfo):null;
+  const [lamp,label,note]=key?WEB_STATES[key]:['off','Unavailable',''];
+  $('webLamp').className='lamp'+(lamp?' '+lamp:'');
+  $('webState').textContent=webBusy||label;
+  let text=problem||note;
+  if(!problem&&webTested&&key==='running'){
+    text='Last test: '+webTested.results+' result'+(webTested.results===1?'':'s')+'.'+
+      (webTested.unresponsive.length?' Didn’t answer: '+webTested.unresponsive.join(', ')+'.':'');
+  }
+  $('webNote').textContent=text;
+  $('webNote').classList.toggle('error',!!problem);
+  $('webEngines').hidden=!(webTested&&key==='running'&&webTested.engines.length);
+  $('webEngines').replaceChildren(...(webTested?.engines||[]).map(name=>make('span','data-chip',name)));
+  $('webSetup').hidden=key!=='not_set_up';
+  $('webDocker').hidden=key!=='docker_stopped';
+  $('webStart').hidden=key!=='stopped';
+  $('webStop').hidden=!(key==='running'||key==='starting');
+  $('webTest').hidden=key!=='running';
+  for(const id of ['webSetup','webDocker','webStart','webStop','webTest','webCheck']) $(id).disabled=!!webBusy;
+  $('webAllowed').disabled=$('webAskFirst').disabled=!webInfo||!!webBusy;
+  if(webInfo){
+    $('webAllowed').checked=webInfo.settings.allowed;
+    $('webAskFirst').checked=webInfo.settings.ask_first;
+    $('webAddress').textContent=webInfo.address;
+  }
+}
+async function refreshWeb(){
+  try{showWeb(await api('web-search'))}catch(error){showWeb(null,error.message)}
+}
+// Runs one button's action. A button that hides itself hands focus to the first button still shown.
+async function webAction(path,doing,data={}){
+  if(webBusy) return null;
+  const from=document.activeElement;
+  webBusy=doing;showWeb();
+  let out=null;
+  try{out=await apiWhenFree(path,data);webBusy=false;await refreshWeb()}
+  catch(error){webBusy=false;showWeb(null,error.message)}
+  if(from?.closest?.('.web-buttons')&&from.hidden)
+    [...document.querySelectorAll('.web-buttons button')].find(button=>!button.hidden)?.focus();
+  return out;
+}
+async function saveWebSettings(){
+  if(!webInfo) return;
+  const before=webInfo.settings,wanted={allowed:$('webAllowed').checked,ask_first:$('webAskFirst').checked};
+  webInfo.settings=wanted;
+  try{webInfo.settings=(await apiWhenFree('web-search-settings',wanted)).settings;showWeb()}
+  catch(error){webInfo.settings=before;showWeb(null,error.message)}
+}
+$('webAllowed').onchange=$('webAskFirst').onchange=saveWebSettings;
+$('webStart').onclick=()=>webAction('web-search-start','Starting…');
+$('webStop').onclick=()=>webAction('web-search-stop','Stopping…');
+$('webDocker').onclick=()=>webAction('web-search-docker','Opening Docker Desktop…');
+$('webCheck').onclick=refreshWeb;
+$('webTest').onclick=async()=>{
+  const out=await webAction('web-search-test','Searching…');
+  if(out){webTested=out;showWeb()}
+};
+$('webSetup').onclick=()=>{
+  if(!webInfo) return;
+  $('webSetupSize').textContent=webInfo.image.mb;
+  $('webSetupImage').textContent=webInfo.image.name;
+  $('webSetupError').textContent='';
+  $('webSetupDialog').showModal();
+  $('webSetupCancel').focus();
+};
+$('webSetupForm').onsubmit=async event=>{
+  event.preventDefault();
+  if(busy||webBusy) return;
+  busy=true;controls();
+  $('webSetupGo').disabled=$('webSetupCancel').disabled=true;
+  webBusy='Setting up…';showWeb();
+  try{
+    await apiWhenFree('web-search-setup',{download:webInfo.image.name});
+    webBusy=false;
+    $('webSetupDialog').close();
+    await refreshWeb();
+    [...document.querySelectorAll('.web-buttons button')].find(button=>!button.hidden)?.focus();
+  }catch(error){webBusy=false;$('webSetupError').textContent=error.message;showWeb()}
+  finally{busy=false;$('webSetupGo').disabled=$('webSetupCancel').disabled=false;controls()}
+};
 setInterval(()=>{if($('shell').dataset.page==='enginePage') showEngineChecked()},5000);
 // Choosing files within one course. Empty means all files. Citations keep what was shown;
 // this only decides what the next question searches, and it never widens by itself.
