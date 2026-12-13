@@ -678,6 +678,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .general-head h1{margin:0;font-size:20px}
 .general-head p,.general-help{margin:0;color:var(--quiet);font-size:13px}
 .general-actions{display:flex;flex-wrap:wrap;gap:8px}
+.general-memory-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 0}
+.general-memory-fields{display:grid;gap:10px}
+.general-memory-fields h3{margin:8px 0 0;font-size:14px}
+.general-memory-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.general-memory-list li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
 .general-body{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:0;position:relative}
 #generalThread{min-height:0}
 .general-history{min-width:0;overflow:auto;padding:16px;border-left:1px solid var(--edge);background:var(--side)}
@@ -893,6 +898,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     <div><h1 id="generalTitle">General</h1><p>One conversation · <span id="generalModel">Local model</span></p></div>
     <div class="general-actions">
       <button type="button" class="button" id="generalSearchToggle" aria-controls="generalHistory" aria-expanded="false">Search history</button>
+      <button type="button" class="button" id="generalMemory" aria-haspopup="dialog" aria-controls="generalMemoryDialog">Memory</button>
       <button type="button" class="button" id="generalFresh" disabled>Start fresh</button>
     </div>
   </header>
@@ -916,6 +922,25 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
     </form>
     <p class="foot" id="generalStatus" role="status">Start fresh keeps searchable history and starts a new context.</p>
   </div>
+  <dialog id="generalMemoryDialog" aria-labelledby="generalMemoryTitle">
+    <header class="general-memory-head">
+      <div><h2 id="generalMemoryTitle">Memory</h2><p>Stored on this device</p></div>
+      <button type="button" class="button cancel" id="generalMemoryDone">Done</button>
+    </header>
+    <form id="generalMemoryForm">
+      <fieldset class="general-memory-fields" id="generalMemoryFields" disabled>
+        <label for="generalMemoryText" id="generalMemoryLabel">Remember this</label>
+        <textarea id="generalMemoryText" rows="2" maxlength="500" placeholder="Enter a fact or preference…" autofocus></textarea>
+        <div class="dialog-buttons">
+          <button type="button" class="button" id="generalMemoryCancel" hidden>Cancel edit</button>
+          <button type="submit" class="button primary" id="generalMemorySave" disabled>Save memory</button>
+        </div>
+        <h3>Saved memories</h3>
+        <ul class="general-memory-list" id="generalMemoryList"></ul>
+      </fieldset>
+      <p id="generalMemoryStatus" role="status"></p>
+    </form>
+  </dialog>
 </section>
 <section class="main away" id="codePage" aria-label="Code">
   <h1 class="sr">Code</h1>
@@ -3951,6 +3976,114 @@ $('generalForm').addEventListener('submit',event=>{
   const question=generalQuestion.value.trim();
   if(!busy&&!stopped&&generalReady&&question) updateGeneral('general-ask',{question},'Asking the local model…');
 });
+{
+  const button=$('generalMemory'), dialog=$('generalMemoryDialog'), done=$('generalMemoryDone');
+  const fields=$('generalMemoryFields'), text=$('generalMemoryText'), save=$('generalMemorySave');
+  const list=$('generalMemoryList'), cancel=$('generalMemoryCancel'), status=$('generalMemoryStatus');
+  let entries=[], editing=null, pending=false;
+
+  function setStatus(message,error=false){
+    status.textContent=message;
+    status.classList.toggle('error',error);
+  }
+
+  function edit(entry=null){
+    editing=entry?.id??null;
+    text.value=entry?.text??'';
+    $('generalMemoryLabel').textContent=entry?'Edit memory':'Remember this';
+    save.textContent=entry?'Save changes':'Save memory';
+    save.disabled=!text.value.trim();
+    cancel.hidden=!entry;
+  }
+
+  function render(){
+    list.replaceChildren();
+    for(const entry of entries){
+      const row=make('li');
+      const actions=make('div','dialog-buttons');
+      const change=make('button','button','Edit'), remove=make('button','button','Delete');
+      change.type=remove.type='button';
+      change.onclick=()=>{
+        edit(entry);
+        setStatus('');
+        text.focus();
+      };
+      remove.onclick=async()=>{
+        if(!window.confirm('Delete this memory?')) return;
+        if(await run(async()=>{
+          await api('memory-delete',{id:entry.id});
+          entries=entries.filter(item=>item.id!==entry.id);
+          if(editing===entry.id) edit();
+          render();
+          setStatus('Memory deleted.');
+        })) text.focus();
+        else remove.focus();
+      };
+      actions.append(change,remove);
+      row.append(make('p','',entry.text),actions);
+      list.append(row);
+    }
+    if(!entries.length) list.append(make('li','','No saved memories yet.'));
+  }
+
+  async function run(operation){
+    if(pending) return;
+    pending=fields.disabled=done.disabled=true;
+    setStatus('');
+    try{
+      await operation();
+    }catch(error){
+      setStatus(error.message,true);
+      return false;
+    }finally{
+      pending=fields.disabled=done.disabled=false;
+    }
+    return true;
+  }
+
+  button.onclick=async()=>{
+    edit();
+    list.replaceChildren();
+    dialog.showModal();
+    const loaded=await run(async()=>{
+      setStatus('Loading saved memories…');
+      ({memories:entries}=await api('memories'));
+      render();
+      setStatus('');
+    });
+    fields.disabled=!loaded;
+    (loaded?text:done).focus();
+  };
+
+  dialog.addEventListener('cancel',event=>{
+    if(pending) event.preventDefault();
+  });
+  dialog.addEventListener('close',()=>button.focus());
+  cancel.onclick=()=>{
+    edit();
+    setStatus('');
+    text.focus();
+  };
+  text.addEventListener('input',()=>{save.disabled=!text.value.trim()});
+  $('generalMemoryForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const value=text.value.trim();
+    if(!value||fields.disabled) return;
+    await run(async()=>{
+      if(editing){
+        const {entry}=await api('memory-edit',{id:editing,text:value});
+        entries=entries.map(item=>item.id===entry.id?entry:item);
+      }else{
+        const {entry}=await api('memory-add',{text:value});
+        entries.push(entry);
+      }
+      edit();
+      render();
+      setStatus('Memory saved.');
+    });
+    text.focus();
+  });
+}
 $('navDashboard').onclick=()=>showPage('dashboardPage');
 $('navChat').onclick=()=>{showPage('chatPage');el.question.focus()};
 $('navCode').onclick=()=>{
