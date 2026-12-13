@@ -1,4 +1,5 @@
 """Local projects and their conversations for the current Windows user."""
+import json
 import os
 import sqlite3
 from contextlib import closing, contextmanager
@@ -39,6 +40,8 @@ def _catalog():
             db.execute("CREATE TABLE IF NOT EXISTS project_resources ("
                        "project_id TEXT NOT NULL REFERENCES projects(id), "
                        "kind TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (project_id, kind))")
+            db.execute("CREATE TABLE IF NOT EXISTS project_turn_sources ("
+                       "turn_id INTEGER PRIMARY KEY REFERENCES project_turns(id), sources TEXT NOT NULL)")
             yield db
     except (OSError, sqlite3.Error):
         raise ProjectProblem("Local project storage couldn't be accessed.") from None
@@ -86,10 +89,18 @@ def load_conversation(project_id):
     with _catalog() as db:
         _project_row(db, project_id)
         rows = db.execute(
-            "SELECT id, question, answer FROM project_turns WHERE project_id = ? ORDER BY id",
-            (project_id,),
+            "SELECT turn.id, turn.question, turn.answer, ref.sources FROM project_turns AS turn "
+            "LEFT JOIN project_turn_sources AS ref ON ref.turn_id = turn.id "
+            "WHERE turn.project_id = ? ORDER BY turn.id", (project_id,),
         )
-        return [dict(row) for row in rows]
+        transcript = []
+        for row in rows:
+            entry = dict(row)
+            sources = entry.pop("sources")
+            if sources is not None:
+                entry["sources"] = json.loads(sources)
+            transcript.append(entry)
+        return transcript
 
 
 def load_turn(project_id, turn_id):
@@ -105,14 +116,19 @@ def load_turn(project_id, turn_id):
     raise ProjectNotFound("That project reply wasn't found.")
 
 
-def save_turn(project_id, question, answer):
+def save_turn(project_id, question, answer, *, sources=()):
     with _catalog() as db:
         _project_row(db, project_id)
         inserted = db.execute(
             "INSERT INTO project_turns (project_id, question, answer) VALUES (?, ?, ?)",
             (project_id, question, answer),
         )
-        return {"id": inserted.lastrowid, "question": question, "answer": answer}
+        entry = {"id": inserted.lastrowid, "question": question, "answer": answer}
+        if sources:
+            db.execute("INSERT INTO project_turn_sources (turn_id, sources) VALUES (?, ?)",
+                       (entry["id"], json.dumps(sources, ensure_ascii=False)))
+            entry["sources"] = sources
+        return entry
 
 
 def load_resources(project_id):
@@ -122,14 +138,18 @@ def load_resources(project_id):
         return {row["kind"]: row["value"] for row in rows}
 
 
-def save_resource(project_id, kind, value):
+def save_resource(project_id, kind, value, identity=None):
     with _catalog() as db:
         _project_row(db, project_id)
-        if value is None:
-            db.execute("DELETE FROM project_resources WHERE project_id = ? AND kind = ?", (project_id, kind))
-        else:
-            db.execute(
-                "INSERT INTO project_resources (project_id, kind, value) VALUES (?, ?, ?) "
-                "ON CONFLICT(project_id, kind) DO UPDATE SET value = excluded.value",
-                (project_id, kind, value),
-            )
+        changes = [(kind, value)]
+        if kind == "read_folder":
+            changes.append(("read_folder_identity", identity))
+        for key, setting in changes:
+            if setting is None:
+                db.execute("DELETE FROM project_resources WHERE project_id = ? AND kind = ?", (project_id, key))
+            else:
+                db.execute(
+                    "INSERT INTO project_resources (project_id, kind, value) VALUES (?, ?, ?) "
+                    "ON CONFLICT(project_id, kind) DO UPDATE SET value = excluded.value",
+                    (project_id, key, setting),
+                )

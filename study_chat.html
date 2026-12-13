@@ -736,6 +736,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .project-file-save{justify-self:start;margin-top:6px}
 #projectFileContents{max-height:38dvh;overflow:auto;margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--well);border:1px solid var(--edge);border-radius:8px}
 #projectFileWarning{color:var(--warn)}
+.project-grounding{flex-basis:100%;min-width:0;display:grid;gap:8px}
+.project-grounding label{display:block;color:var(--quiet);font-size:13px}
+.project-grounding input[type=text]{display:block;width:100%;margin-top:4px}
+.project-grounding small{display:block;margin-top:3px;color:var(--muted)}
+.project-turn-sources{margin:6px 0;padding-left:22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1008,6 +1013,13 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
             <div class="project-thread" id="projectThread" role="log" aria-label="Project conversation"></div>
             <p id="projectConversationEmpty" hidden>No conversation yet.</p>
             <form class="composer" id="projectConversationForm">
+              <div class="project-grounding" id="projectGrounding" hidden>
+                <label id="projectUseNotesChoice" hidden><input type="checkbox" id="projectUseNotes"> Use project notes for this reply</label>
+                <label id="projectFileChoice" hidden>File from the read folder
+                  <input type="text" id="projectReadPath" maxlength="240" placeholder="e.g. notes/week-1.md" aria-describedby="projectReadHint">
+                  <small id="projectReadHint">Optional. Uses an excerpt from the first 40 lines.</small>
+                </label>
+              </div>
               <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
               <button type="submit" class="send primary" id="projectSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
             </form>
@@ -4209,6 +4221,8 @@ $('generalForm').addEventListener('submit',event=>{
   const form=$('projectCreateForm'), name=$('projectName'), create=$('projectCreate');
   const list=$('projectsList'), status=$('projectsStatus');
   const conversationForm=$('projectConversationForm'), question=$('projectQuestion'), send=$('projectSend');
+  const useNotes=$('projectUseNotes'), readPath=$('projectReadPath');
+  const notesChoice=$('projectUseNotesChoice'), fileChoice=$('projectFileChoice');
   const thread=$('projectThread'), empty=$('projectConversationEmpty'), conversationStatus=$('projectConversationStatus');
   const resourceFields=$('projectResourceFields'), library=$('projectLibrary'), resourceStatus=$('projectResourceStatus');
   const desktop='__WORKSPACE_DESKTOP__'==='1';
@@ -4237,6 +4251,7 @@ $('generalForm').addEventListener('submit',event=>{
     fileName.disabled=$('projectFilePreview').disabled=$('projectFileCancel').disabled=pending;
     fileConfirm.disabled=pending||!filePreview;
     question.disabled=!conversationReady||pending;
+    useNotes.disabled=readPath.disabled=question.disabled;
     send.disabled=question.disabled||!question.value.trim();
     for(const button of list.querySelectorAll('button')) button.disabled=pending;
   }
@@ -4255,6 +4270,16 @@ $('generalForm').addEventListener('submit',event=>{
     const {turn,reply,label}=makeTurn(entry.question,null,'');
     if(model) label.textContent='Spectre Studio · '+model;
     showAnswer(reply,entry.answer,[]);
+    if(entry.sources?.length){
+      const references=make('ol','project-turn-sources');
+      references.setAttribute('aria-label','Sources');
+      for(const source of entry.sources){
+        const loc=source.start_line ? ' · lines '+source.start_line+'–'+source.end_line :
+          source.page_start ? ' · p. '+source.page_start+(source.page_end&&source.page_end!==source.page_start?'–'+source.page_end:'') : '';
+        references.append(make('li','',source.name+loc));
+      }
+      turn.append(references);
+    }
     const save=make('button','button project-file-save','Save as file');
     save.type='button';
     save.disabled=pending||!outputAvailable;
@@ -4272,6 +4297,9 @@ $('generalForm').addEventListener('submit',event=>{
   }
 
   function resetResources(){
+    notesChoice.hidden=fileChoice.hidden=$('projectGrounding').hidden=true;
+    useNotes.checked=false;
+    readPath.value='';
     resourcesReady=outputAvailable=false;
     $('projectReadFolder').textContent='No folder selected.';
     $('projectOutputFolder').textContent='No folder selected.';
@@ -4292,6 +4320,11 @@ $('generalForm').addEventListener('submit',event=>{
       library.add(new Option('Saved library unavailable',resources.library));
     }
     savedLibrary=library.value=resources.library||'';
+    notesChoice.hidden=!libraries.some(choice=>choice.id===resources.library);
+    fileChoice.hidden=!resources.read_folder;
+    $('projectGrounding').hidden=notesChoice.hidden&&fileChoice.hidden;
+    if(notesChoice.hidden) useNotes.checked=false;
+    if(fileChoice.hidden) readPath.value='';
     outputAvailable=Boolean(resources.output_folder);
     resourcesReady=true;
   }
@@ -4448,7 +4481,12 @@ $('generalForm').addEventListener('submit',event=>{
     const id=activeId;
     await run(async()=>{
       setStatus('Asking the local model…',false,conversationStatus);
-      const {entry,model}=await apiWhenFree('project-ask',{id,question:value});
+      const {entry,model}=await apiWhenFree('project-ask',{
+        id,question:value,use_notes:!notesChoice.hidden&&useNotes.checked,
+        file:fileChoice.hidden?null:readPath.value.trim()||null,
+      });
+      useNotes.checked=false;
+      readPath.value='';
       appendTurn(entry,model);
       question.value='';
       setStatus('',false,conversationStatus);

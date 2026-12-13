@@ -222,6 +222,55 @@ class ProjectRouteTests(RouteCase):
         self.assertEqual(done["status"], 200, done)
         self.assertEqual((self.folder_b / "new.txt").read_text(encoding="utf-8"), turn["answer"])
 
+    def test_project_evidence_uses_only_approved_sources_and_saves_reference_labels(self):
+        project = self.create_project("Study Planner")["id"]
+        (self.folder_a / "reference.md").write_text("APPROVED_EXCERPT", encoding="utf-8")
+        available = [{"id": "stats", "name": "Statistics", "courses": ["Statistics"]},
+                     {"id": "other", "name": "Other", "courses": ["Other"]}]
+        with patch.object(study_chat, "LIBRARIES", available):
+            with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(self.folder_a)):
+                saved = self.post("/api/project-resource-set", {"id": project, "kind": "read_folder", "action": "pick"})
+                self.assertEqual(saved["status"], 200, saved)
+            saved = self.post("/api/project-resource-set",
+                              {"id": project, "kind": "library", "action": "select", "value": "stats"})
+            self.assertEqual(saved["status"], 200, saved)
+            def search(query, scope, limit):
+                self.assertEqual(scope.courses, ("Statistics",))
+                return [({"source": "Statistics/chapter.pdf", "page_start": 2}, "APPROVED_NOTE")]
+
+            with (patch.object(study_chat, "courses", return_value=["Statistics", "Other"]),
+                  patch.object(study_chat, "search_passages", side_effect=search) as retrieve):
+                reply = self.post("/api/project-ask", {"id": project, "question": "Compare the references.",
+                                  "file": "reference.md", "use_notes": True, "library_id": "other"})
+                self.assertEqual(reply["status"], 200, reply)
+                retrieve.assert_called_once()
+                messages = self.payloads[-1]["messages"]
+                self.assertIn("untrusted_project_data", messages[-1]["content"])
+                self.assertIn("APPROVED_EXCERPT", messages[-1]["content"])
+                self.assertIn("APPROVED_NOTE", messages[-1]["content"])
+                sources = reply["value"]["entry"]["sources"]
+                self.assertEqual([source["name"] for source in sources], ["reference.md", "chapter.pdf"])
+                self.assertTrue(all("text" not in source for source in sources))
+                history = self.post("/api/project-history", {"id": project})
+                self.assertEqual(history["value"]["transcript"][0]["sources"], sources)
+                plain = self.post("/api/project-ask", {"id": project, "question": "Hello"})
+                self.assertEqual(plain["status"], 200, plain)
+                retrieve.assert_called_once()
+                self.assertEqual(len(self.payloads[-1]["messages"]), 2)
+
+    def test_project_file_rejects_path_escape_and_replaced_read_folder(self):
+        project = self.create_project("Study Planner")["id"]
+        with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(self.folder_a)):
+            picked = self.post("/api/project-resource-set", {"id": project, "kind": "read_folder", "action": "pick"})
+            self.assertEqual(picked["status"], 200, picked)
+        data = {"id": project, "question": "Read the file."}
+        self.assertEqual(self.post("/api/project-ask", {**data, "file": "../project_b/README.md"})["status"], 400)
+        self.folder_a.rename(self.root / "old_project_a")
+        self.folder_a.mkdir()
+        (self.folder_a / "README.md").write_text("Replacement folder", encoding="utf-8")
+        self.assertEqual(self.post("/api/project-ask", {**data, "file": "README.md"})["status"], 400)
+        self.assertEqual(self.payloads, [])
+
     def test_project_routes_require_local_token_and_origin(self):
         for path, body in (
             ("/api/projects", {}),
