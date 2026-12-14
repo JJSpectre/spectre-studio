@@ -74,11 +74,17 @@ class LoadsWhenAutomatic(AutoCase):
         self.assertEqual(fake.changes(), [("load", "maker/inkling")])
         self.assertIn("Loading Inkling for Chat", fake.said[0]["detail"])
 
-    def test_a_loaded_listed_model_is_used_with_no_loading(self):
+    def test_a_loaded_first_choice_is_used_with_no_loading(self):
+        fake = self.fake(loaded=["maker/inkling", "maker/gemma"], roles={"chat": "auto"},
+                         preferred={"chat": ["maker/inkling", "maker/gemma"]})
+        self.assertEqual(study_chat.answer_model("chat")["id"], "maker/inkling")
+        self.assertEqual(fake.changes(), [])
+
+    def test_the_first_choice_is_loaded_even_when_a_lower_one_is_loaded(self):
         fake = self.fake(loaded=["maker/gemma"], roles={"chat": "auto"},
                          preferred={"chat": ["maker/inkling", "maker/gemma"]})
-        self.assertEqual(study_chat.answer_model("chat")["id"], "maker/gemma")
-        self.assertEqual(fake.changes(), [])
+        self.assertEqual(study_chat.answer_model("chat")["id"], "maker/inkling")
+        self.assertEqual(fake.changes(), [("load", "maker/inkling")])   # 6 + 18 fits in 32: Gemma stays
 
     def test_it_unloads_only_what_is_needed_and_never_a_keep_loaded_model(self):
         fake = self.fake(loaded=["maker/flint", "maker/coder", "maker/gemma"], roles={"chat": "auto"},

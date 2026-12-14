@@ -5515,12 +5515,12 @@ const engineRoleInfo={
   hard:['Hard questions','Think harder','For Think harder']
 };
 const engineRoleOrder=Object.keys(engineRoleInfo);
-// Automatic (M6): the model a role's preferred order gives now, the way the server picks it: a loaded model
-// from the list first, otherwise the first one that can do the job. "Keep loaded" models are never used.
+// Automatic (M6): the model a role's preferred order gives now: the first one in the list that can do the
+// job. The server also skips one that can't fit; the page can't tell that ahead. "Keep loaded" models are
+// never used.
 function engineAutoPick(role){
   const list=(engine.preferred?.[role]||[]).map(id=>engine.models.find(model=>model.id===id)).filter(model=>model&&!model.keep_loaded);
-  const able=model=>role!=='image'||model.vision===true;
-  return list.find(model=>model.state==='loaded'&&able(model))||list.find(able)||null;
+  return list.find(model=>role!=='image'||model.vision===true)||null;
 }
 function engineName(){return engine?.backend?.name||backendName||'the model backend'}
 function engineMessage(text,error=false){$('engineMessage').textContent=text;$('engineMessage').classList.toggle('error',error)}

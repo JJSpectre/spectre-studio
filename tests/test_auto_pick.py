@@ -28,9 +28,18 @@ class Pick(unittest.TestCase):
     def pick(self, role, models, preferred, memory=32 * GB, **need):
         return study_chat.pick_model(role, models, preferred, memory=memory, **need)
 
-    def test_a_loaded_model_that_can_do_the_job_is_used_with_no_wait(self):
+    def test_the_first_model_in_the_list_is_used_with_no_wait_when_loaded(self):
+        chosen = self.pick("chat", [loaded(INKLING), QWEN, CODER], ["inkling", "qwen"])
+        self.assertEqual(chosen, {"model": "inkling", "load": False, "unload": []})
+
+    def test_the_order_wins_over_a_loaded_model_lower_in_the_list(self):
+        # Live check 2026-12-14: Hard questions kept using a loaded Inkling (second in its list) and never
+        # loaded Qwen4 (first). The order is the user's say: a lower model is used only when the ones above
+        # can't do the job or can't fit.
         chosen = self.pick("chat", [loaded(QWEN), INKLING, CODER], ["inkling", "qwen"])
-        self.assertEqual(chosen, {"model": "qwen", "load": False, "unload": []})
+        self.assertEqual(chosen, {"model": "inkling", "load": True, "unload": ["qwen"]})
+        chosen = self.pick("hard", [loaded(INKLING), BIG, CODER], ["big", "inkling"], memory=48 * GB)
+        self.assertEqual(chosen, {"model": "big", "load": True, "unload": ["inkling"]})
 
     def test_among_loaded_models_the_preferred_order_wins(self):
         chosen = self.pick("chat", [loaded(GEMMA), loaded(INKLING)], ["inkling", "gemma"])
@@ -44,8 +53,13 @@ class Pick(unittest.TestCase):
         # Inkling is loaded but not in the Planner list, so Gemma loads beside it.
         chosen = self.pick("planner", [loaded(INKLING), GEMMA, CODER], ["gemma"])
         self.assertEqual(chosen, {"model": "gemma", "load": True, "unload": []})
-        # In the list, the loaded Inkling is used with no wait, even though Gemma is listed first.
-        chosen = self.pick("planner", [loaded(INKLING), GEMMA, CODER], ["gemma", "inkling"])
+        # Also when Inkling is in the list below Gemma: Gemma fits beside it, so Gemma loads.
+        chosen = self.pick("planner", [loaded(INKLING), GEMMA, CODER], ["gemma", "inkling"], background=True)
+        self.assertEqual(chosen, {"model": "gemma", "load": True, "unload": []})
+
+    def test_background_work_falls_back_to_a_loaded_model_lower_in_the_list(self):
+        # No room for Gemma without unloading, so the background check uses the loaded Inkling.
+        chosen = self.pick("planner", [loaded(INKLING), loaded(QWEN), GEMMA], ["gemma", "inkling"], background=True)
         self.assertEqual(chosen, {"model": "inkling", "load": False, "unload": []})
 
     def test_a_loaded_model_outside_the_list_is_not_used(self):

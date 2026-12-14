@@ -819,23 +819,21 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
     models are engine_models() entries; preferred is the role's order of model ids; memory is the bytes the
     models may use together (None when unknown). Image questions always need vision. Returns
     {"model", "load", "unload"}; raises AppError with what to do when nothing can be used.
-      1. A loaded model from the list that can do the job: no wait. The list's order breaks ties.
-      2. Otherwise the first model in the list that can do the job and fits, unloading only what's needed,
-         largest first. "Keep loaded" models are never picked or unloaded, and background work unloads nothing.
-    Only models in the list are used: the list is the user's say over which models do this job.
+    The list's order wins: the first model in it that can do the job and is loaded, or can be loaded, is
+    used. A loaded one is used with no wait; otherwise it's loaded, unloading only what's needed, largest
+    first. A model lower in the list is used only when the ones above it lack what the job needs or can't
+    fit (live check 2026-12-14: with "a loaded model from the list first", Hard questions kept using the
+    loaded Chat model, second in its list, and never loaded its first). "Keep loaded" models are never
+    picked or unloaded, and background work unloads
+    nothing. Only models in the list are used: the list is the user's say over which models do this job.
     """
     name = ROLE_NAMES[role]
     vision = vision or role == "image"
-    rank = {key: n for n, key in enumerate(preferred)}
 
     def able(entry):
         return (not vision or entry["vision"] is True) and (not tools or entry["tools"] is True)
 
     usable = [entry for entry in models if not entry["keep_loaded"]]
-    ready = sorted((entry for entry in usable if entry["state"] == "loaded" and able(entry) and entry["id"] in rank),
-                   key=lambda entry: rank[entry["id"]])
-    if ready:
-        return {"model": ready[0]["id"], "load": False, "unload": []}
     installed = {entry["id"]: entry for entry in usable}
     listed = [installed[key] for key in preferred if key in installed]
     if not listed:
@@ -847,6 +845,8 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
     for entry in listed:
         if not able(entry):
             continue
+        if entry["state"] == "loaded":
+            return {"model": entry["id"], "load": False, "unload": []}
         if entry["state"] == "loading":
             return {"model": entry["id"], "load": True, "unload": []}
         others = sorted((other for other in loaded if not other["keep_loaded"]),
