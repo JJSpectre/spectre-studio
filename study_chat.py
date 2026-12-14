@@ -812,6 +812,62 @@ def set_engine_role(data):
     return engine_status()
 
 
+def pick_model(role, models, preferred, *, memory, vision=False, tools=False, background=False):
+    """Which model a role set to Automatic uses, and what that would load and unload. Only decides.
+
+    models are engine_models() entries; preferred is the role's order of model ids; memory is the bytes the
+    models may use together (None when unknown). Image questions always need vision. Returns
+    {"model", "load", "unload"}; raises AppError with what to do when nothing can be used.
+      1. A loaded model from the list that can do the job: no wait. The list's order breaks ties.
+      2. Otherwise the first model in the list that can do the job and fits, unloading only what's needed,
+         largest first. "Keep loaded" models are never picked or unloaded, and background work unloads nothing.
+    Only models in the list are used: the list is the user's say over which models do this job.
+    """
+    name = ROLE_NAMES[role]
+    vision = vision or role == "image"
+    rank = {key: n for n, key in enumerate(preferred)}
+
+    def able(entry):
+        return (not vision or entry["vision"] is True) and (not tools or entry["tools"] is True)
+
+    usable = [entry for entry in models if not entry["keep_loaded"]]
+    ready = sorted((entry for entry in usable if entry["state"] == "loaded" and able(entry) and entry["id"] in rank),
+                   key=lambda entry: rank[entry["id"]])
+    if ready:
+        return {"model": ready[0]["id"], "load": False, "unload": []}
+    installed = {entry["id"]: entry for entry in usable}
+    listed = [installed[key] for key in preferred if key in installed]
+    if not listed:
+        raise AppError(f"Add models to the {name} list on the Engine page, so Automatic has one to pick.")
+    if not any(able(entry) for entry in listed):
+        need = "can read images" if vision else "uses tools"
+        raise AppError(f"No model in your {name} list {need}. Add one on the Engine page.")
+    loaded = [entry for entry in models if entry["state"] == "loaded"]
+    for entry in listed:
+        if not able(entry):
+            continue
+        if entry["state"] == "loading":
+            return {"model": entry["id"], "load": True, "unload": []}
+        others = sorted((other for other in loaded if not other["keep_loaded"]),
+                        key=lambda other: -(other["size"] or 0))
+        if memory is None:
+            # Memory unknown: one large model at a time, as before Automatic. Background work waits instead.
+            if background and others:
+                continue
+            return {"model": entry["id"], "load": True, "unload": [other["id"] for other in others]}
+        free = memory - sum(other["size"] or 0 for other in loaded)
+        unload = []
+        while (entry["size"] or 0) > free and others and not background:
+            gone = others.pop(0)
+            unload.append(gone["id"])
+            free += gone["size"] or 0
+        if (entry["size"] or 0) <= free:
+            return {"model": entry["id"], "load": True, "unload": unload}
+    if background:
+        raise AppError(f"There's no room to load a {name} model next to what's loaded, so it waits.")
+    raise AppError(f"No model in your {name} list fits in memory. Add a smaller one on the Engine page.")
+
+
 def set_engine_preferred(data):
     """Save the order Automatic tries models in for one role. Loads and unloads nothing."""
     role, keys = data.get("role"), data.get("models")
