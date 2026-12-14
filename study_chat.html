@@ -162,7 +162,7 @@ dialog .unload-list.checks{padding-left:0;list-style:none}.unload-list label{dis
 #codeWorkspacePick{display:inline-flex;align-items:center;gap:6px;max-width:220px}
 #codeWorkspacePick span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .code-notes-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.code-notes-field label{display:flex;align-items:center;gap:6px}
+.code-notes-field label{display:flex;align-items:center;gap:6px}.code-notes-field label[hidden]{display:none}
 .code-notes-field .pick-box{flex:1 1 155px;min-width:0;max-width:260px}
 .code-workspace-field{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .code-workspace-field .button{max-width:100%;overflow-wrap:anywhere}
@@ -1154,6 +1154,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     </div>
     <div class="code-notes-field">
       <label><input type="checkbox" id="codeUseNotes">Use my notes</label>
+      <!-- Web search P4: shown once web search is allowed on the Engine page. -->
+      <label id="codeWebToggle" hidden><input type="checkbox" id="codeWeb">Web search</label>
       <div class="pick-box" id="codeNotesLibrary" hidden>
         <select id="codeLibrary" aria-label="Library to search" disabled>
           <option value="">Choose a library…</option>
@@ -1480,6 +1482,8 @@ let codeConversationId=null;
 // The saved chat Code answers go to (C7e). codeReopened: a saved chat was reopened and has no new
 // answer yet, so choosing a folder keeps it on screen instead of starting over.
 let codeChat=null, codeReopened=false;
+// Web search P4: true while the search-phrase card or the problem card waits for a choice.
+let codeWebPending=false;
 let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
@@ -1600,11 +1604,11 @@ function controls(){
   $('codeModel').disabled=busy||stopped||!codeModels.length;
   codeQuestion.disabled=busy||stopped;
   const useCodeNotes=$('codeUseNotes').checked, codeLibrary=$('codeLibrary');
-  $('codeUseNotes').disabled=busy||stopped;
+  $('codeUseNotes').disabled=$('codeWeb').disabled=busy||stopped||codeWebPending;
   $('codeNotesLibrary').hidden=!useCodeNotes;
   codeLibrary.disabled=busy||stopped||!useCodeNotes||codeLibrary.options.length<2;
   showCodeFit();
-  codeSend.disabled=busy||stopped||!codeQuestion.value.trim()||(useCodeNotes&&!codeLibrary.value)||
+  codeSend.disabled=busy||stopped||codeWebPending||!codeQuestion.value.trim()||(useCodeNotes&&!codeLibrary.value)||
     codeFit()==='too-large';
   // Chat's Explain and Solve always search notes; an attached image counts as a question.
   const hasInput=el.question.value.trim()||!$('attachments').hidden;
@@ -3012,25 +3016,32 @@ codeQuestion.addEventListener('keydown',event=>{
     if(!codeSend.disabled) codeForm.requestSubmit(codeSend);
   }
 });
-codeForm.addEventListener('submit',async event=>{
+codeForm.addEventListener('submit',event=>{
   event.preventDefault();
   const question=codeQuestion.value.trim();
-  const notes=$('codeUseNotes').checked?$('codeLibrary').selectedOptions[0]:null;
   if(codeSend.disabled||!question) return;
-  const attachment=codeWorkspaceAttachment;
-  const useTools=codeToolsEnabled();
-  const workspace=useTools||attachment?.selection?codeWorkspace:null;
+  const useTools=codeToolsEnabled(), attachment=codeWorkspaceAttachment;
+  const web=!$('codeWebToggle').hidden&&$('codeWeb').checked;
+  askCode({question,notes:$('codeUseNotes').checked?$('codeLibrary').selectedOptions[0]:null,attachment,useTools,
+    workspace:useTools||attachment?.selection?codeWorkspace:null,permission:$('codePermission').value},web?{web:true}:{});
+});
+// One question. With web search, the first reply may be a proposed phrase to approve (the phrase card);
+// the same notes, folder and attachment choices go with the second step.
+async function askCode(base,extra){
+  const {question,notes,attachment,useTools,workspace,permission}=base;
   busy=true;
   controls();
-  const {turn,reply,label}=makeTurn(question,null,'Asking the Code assistant…');
+  const {turn,reply,label}=makeTurn(question,null,extra.phrase?'Searching the web, then asking the Code assistant…':
+    extra.web?'Writing a search phrase…':'Asking the Code assistant…');
   if(attachment?.upload) showCodeFilename(turn,attachment.upload.name);
   $('codeThread').append(turn);
   turn.scrollIntoView({block:'nearest'});
+  let next=null;
   try{
-    const data={question};
+    const data={question,...extra};
     if(workspace) data.workspace_id=workspace.workspace_id;
     if(useTools) data.use_tools=true;
-    if(useTools&&$('codePermission').value!=='read') data.permission=$('codePermission').value;
+    if(useTools&&permission!=='read') data.permission=permission;
     if(attachment?.upload) data.code_file=attachment.upload;
     else if(attachment) data.ask_file=attachment.selection;
     if(notes){
@@ -3039,7 +3050,19 @@ codeForm.addEventListener('submit',async event=>{
     }
     if(codeConversationId) data.conversation_id=codeConversationId;
     if(codeChat) data.chat=codeChat;
-    const result=await apiWhenFree('code-ask',data);
+    let result;
+    try{result=await apiWhenFree('code-ask',data)}
+    catch(error){
+      if(!extra.web) throw error;
+      turn.remove();
+      next=()=>codeWebCards.problemCard(base,extra,error.message);
+      return;
+    }
+    if(result.proposal){
+      turn.remove();
+      next=()=>codeWebCards.askCard(base,result.proposal.phrase);
+      return;
+    }
     codeConversationId=result.conversation_id;
     if(result.chat?.id){
       codeChat=result.chat.id;
@@ -3048,7 +3071,7 @@ codeForm.addEventListener('submit',async event=>{
     }else if(result.chat?.error) turn.append(make('p','foot error',result.chat.error));
     codeQuestion.value='';
     setCodeAttachment(null);
-    if(result.model) label.textContent='Spectre Studio · '+result.model;
+    if(result.model) label.textContent='Spectre Studio · '+result.model+(result.web?' · with web search':'');
     const noteCitations=notes?addSources(turn,result.sources||[],null,{
       files:[],label:notes.textContent+' library (all courses)'
     }):[];
@@ -3071,6 +3094,7 @@ codeForm.addEventListener('submit',async event=>{
       return link;
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
+    if(result.web) addCodeWeb(turn,reply,result.web,result.chat?.id,result.chat?.questions-1);
     const chips=codeRunChips(result.file_references||[],result.tool_usage||null,result.timing||null);
     if(chips) reply.after(chips);
     if(result.tool_usage){codeLastUsage=result.tool_usage;showCodeStrip()}
@@ -3083,9 +3107,24 @@ codeForm.addEventListener('submit',async event=>{
   }finally{
     busy=false;
     controls();
-    if($('shell').dataset.page==='codePage') codeQuestion.focus({preventScroll:true});
+    if(next) next();
+    else if($('shell').dataset.page==='codePage') codeQuestion.focus({preventScroll:true});
   }
-});
+}
+// Web search P4: [W1] chips and the sources of a Code answer. Open in browser needs the saved chat and turn.
+function addCodeWeb(turn,reply,web,chat,index){
+  markWebAnswer(reply,web);
+  const say=(message,error)=>{
+    const note=turn.querySelector('.web-note')||turn.appendChild(make('p','foot web-note'));
+    note.textContent=message;
+    note.classList.toggle('error',Boolean(error));
+  };
+  turn.append(webSourcesPanel(web,source=>chat?api('code-open-web',{chat,turn:index,index:source}):
+    Promise.reject(new Error('This answer wasn’t saved, so its sources can’t be opened.')),say));
+}
+const codeWebCards=webCards({prefix:'code',thread:$('codeThread'),ask:(base,extra)=>askCode(base,extra),
+  setPending:value=>{codeWebPending=value;controls()},
+  scroll:()=>$('codeThread').lastElementChild?.scrollIntoView({block:'nearest'}),focusQuestion:()=>codeQuestion.focus()});
 el.question.addEventListener('input',controls);
 el.mode.addEventListener('change',()=>{
   showPlaceholder();
@@ -3367,6 +3406,7 @@ $('codeNewChat').onclick=()=>{
   codeReopened=false;
   codeConversationId=null;
   $('codeThread').replaceChildren();
+  codeWebPending=false;   // a waiting web search card went with the thread
   showCodeActivity(null);
   codeQuestion.focus();
 };
@@ -3568,6 +3608,7 @@ function openCodeChat(chat){
     const files=addWorkspaceEvidence(turn,saved.file_references||[],saved.file_activity||[],
       {offset:notes.length,usage:saved.tool_usage||null});
     showAnswer(reply,saved.answer,[...notes,...files]);
+    if(saved.web) addCodeWeb(turn,reply,saved.web,chat.id,index);
     addProposals(turn,saved.proposals||[],true);
     addCommands(turn,saved.commands||[],true);
     addReasoning(turn,saved.reasoning);
@@ -3603,6 +3644,7 @@ function changeCodeWorkspace(workspace){
     codeChat=null;
     codeReopened=false;
     $('codeThread').replaceChildren();
+    codeWebPending=false;   // a waiting web search card went with the thread
   }
   $('codeActivity').hidden=!workspace;
   showCodeActivity(null);
@@ -4760,6 +4802,7 @@ $('navCode').onclick=()=>{
   showPage('codePage');
   codeQuestion.focus();
   refreshCodeModels();
+  refreshWebToggle('code');
 };
 $('navLibraries').onclick=$('homeBrowse').onclick=()=>showPage('librariesPage');
 $('homeLibrary').addEventListener('change',()=>pickHome($('homeLibrary').value));
