@@ -4852,6 +4852,13 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(200, {"task": task})
             except planner.PlannerProblem as error:
                 return self.reply(400, {"error": str(error)})
+        if self.path == "/api/planner-calendar":
+            # Planner step 4a: Coming up, read-only, with the iCloud sign-in kept for mail. No WORK: no model.
+            import calendars
+            try:
+                return self.reply(200, {"events": calendars.coming_up(data.get("kind"))})
+            except calendars.CalendarProblem as error:
+                return self.reply(400, {"error": str(error)})
         if self.path in ("/api/planner-accounts", "/api/planner-account-connect", "/api/planner-account-disconnect",
                          "/api/planner-mail"):
             # Planner step 2: mail accounts, read-only. The password only goes in; no reply ever carries it.

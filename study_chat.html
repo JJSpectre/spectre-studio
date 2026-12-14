@@ -808,6 +808,14 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .add-task input,.add-task select{width:auto;min-width:0;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);color:var(--ink)}
 .add-task #plannerTitle{flex:1 1 220px}
 #plannerStatus,#plannerMailStatus{margin:8px 0 0;min-height:1em}
+/* Planner step 4a: Coming up, from the approved mockup. */
+.agenda{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.agenda .day{margin:8px 0 2px;color:var(--cyan);font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.agenda .day:first-child{margin-top:0}
+.agenda li.ev{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;background:var(--well);font-size:13px}
+.agenda .t{font:12px var(--mono);color:var(--muted)}
+.agenda small{color:var(--quiet)}
+#plannerAgendaStatus{margin:8px 0 0}
 .planner-body{display:grid;gap:14px;align-content:start}
 .mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
 .account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
@@ -1196,6 +1204,12 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           <button type="submit" class="button">Add</button>
         </form>
         <p class="foot" id="plannerStatus" role="status"></p>
+      </section>
+      <!-- Step 4a: the next two weeks from the iCloud calendar, read-only, with the sign-in kept for mail. -->
+      <section class="instr" id="plannerComingUp" aria-labelledby="plannerAgendaLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="plannerAgendaLabel">Coming up</span><span class="aside">iCloud calendar · read-only · next 2 weeks</span></h3>
+        <ul class="agenda" id="plannerAgenda"></ul>
+        <p class="foot" id="plannerAgendaStatus" role="status"></p>
       </section>
       <!-- Step 2: iCloud mail, read-only. Gmail and Hotmail come later. -->
       <section class="instr" id="plannerMailPanel" aria-labelledby="plannerMailLabel">
@@ -6195,8 +6209,35 @@ busy=true;showHome();checkOcr();
       sayMail(mail.length?'Newest '+Math.min(mail.length,10)+' messages. Finding events and tasks in them comes next.':'Your inbox is empty.');
     }catch(error){sayMail(error.message,true)}
   }
+  // Step 4a: Coming up. Event text is untrusted too: only the title, time, place and calendar are shown, as text.
+  const sayAgenda=(text,error=false)=>{$('plannerAgendaStatus').textContent=text;$('plannerAgendaStatus').classList.toggle('error',error)};
+  async function loadAgenda(connected){
+    const list=$('plannerAgenda');
+    if(!connected){list.replaceChildren();sayAgenda('Connect iCloud mail below to see your calendar here. It uses the same app-specific password.');return}
+    sayAgenda('Reading your iCloud calendar…');
+    try{
+      const {events}=await api('planner-calendar',{kind:'icloud'});
+      const rows=[];let day='';
+      for(const event of events){
+        const start=event.all_day?new Date(event.start+'T00:00'):new Date(event.start);
+        const label=start.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+        if(label!==day){day=label;rows.push(make('li','day',label))}
+        const row=make('li','ev'), what=make('span','',event.title);
+        if(event.where) what.append(make('small','',' · '+event.where));
+        row.append(make('span','t',event.all_day?'All day':start.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),
+          what,make('span','acct icloud',event.calendar));
+        rows.push(row);
+      }
+      list.replaceChildren(...rows);
+      sayAgenda(events.length?'':'Nothing in the next two weeks.');
+    }catch(error){list.replaceChildren();sayAgenda(error.message,true)}
+  }
   async function loadAccounts(){
-    try{if(showAccount((await api('planner-accounts')).accounts)){await loadFindings();await checkMail()}else sayMail('')}
+    try{
+      const connected=showAccount((await api('planner-accounts')).accounts);
+      loadAgenda(connected);
+      if(connected){await loadFindings();await checkMail()}else sayMail('');
+    }
     catch(error){sayMail(error.message,true)}
   }
   connectForm.onsubmit=async event=>{
@@ -6205,13 +6246,15 @@ busy=true;showHome();checkOcr();
     try{
       const {accounts}=await api('planner-account-connect',{kind:'icloud',address:address.value,password:password.value});
       password.value='';
-      if(showAccount(accounts)) await checkMail();
+      const connected=showAccount(accounts);
+      loadAgenda(connected);
+      if(connected) await checkMail();
     }catch(error){sayMail(error.message,true)}
   };
   password.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();connectForm.requestSubmit()}});
   $('plannerCheck').onclick=checkMail;
   $('plannerDisconnect').onclick=async()=>{
-    try{showAccount((await api('planner-account-disconnect',{kind:'icloud'})).accounts);sayMail('Disconnected. The password was removed from Windows Credential Manager.')}
+    try{showAccount((await api('planner-account-disconnect',{kind:'icloud'})).accounts);loadAgenda(false);sayMail('Disconnected. The password was removed from Windows Credential Manager.')}
     catch(error){sayMail(error.message,true)}
   };
   $('navPlanner').onclick=()=>{showPage('plannerPage');load();loadAccounts()};
