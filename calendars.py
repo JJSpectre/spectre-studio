@@ -4,9 +4,14 @@
 password already kept for mail (Windows Credential Manager, via mail.py); the password is never written to a
 file or sent anywhere but the calendar server. Event text is untrusted: only the title, times, place and
 calendar name are passed on, and only ever shown as text.
+
+4b writes, only when the user clicks a mail suggestion's button: Add to calendar puts one new event in the first
+calendar and never replaces one; Move the event changes one event from Coming up, only if nobody changed it since.
+Nothing is ever deleted.
 """
 import base64
 import re
+import uuid
 import xml.etree.ElementTree as ElementTree
 from datetime import date, datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
@@ -57,33 +62,43 @@ def _follow(current, location):
     return target
 
 
-def _request(kind, credentials, method, url, body="", depth="0"):
-    """One CalDAV request. Returns (parsed XML, the address that answered)."""
+def _send(kind, credentials, method, url, body="", headers=None):
+    """One request to the calendar server. Returns (the reply's bytes, the address that answered, its ETag)."""
     name = _server(kind)["name"]
     token = base64.b64encode(f"{credentials[0]}:{credentials[1]}".encode("utf-8")).decode("ascii")
     for _ in range(4):
-        request = Request(url, data=body.encode("utf-8"), method=method,
-                          headers={"Authorization": "Basic " + token, "Depth": depth,
-                                   "Content-Type": "application/xml; charset=utf-8"})
+        request = Request(url, data=body.encode("utf-8") if method != "GET" else None, method=method,
+                          headers={"Authorization": "Basic " + token, **(headers or {})})
         try:
             with _OPENER.open(request, timeout=30) as answer:
                 data = answer.read(MAX_BYTES + 1)
+                etag = answer.headers.get("ETag")
         except HTTPError as error:
             if error.code in (301, 302, 307, 308) and error.headers.get("Location"):
                 url = _follow(url, error.headers["Location"])
                 continue
             if error.code in (401, 403):
                 raise CalendarProblem(f"{name} Calendar didn't accept the sign-in. {mail.SERVERS[kind]['password']}") from None
+            if error.code == 412:
+                raise CalendarProblem(f"That event changed in {name} Calendar since the Planner read it, so it was "
+                                      "left as it is. Reload the Planner and try again.") from None
             raise CalendarProblem(f"{name} Calendar answered with an error ({error.code}). Try again later.") from None
         except (URLError, OSError):
             raise CalendarProblem(f"Couldn't reach {name} Calendar. Check the internet connection.") from None
         if len(data) > MAX_BYTES:
             raise CalendarProblem(f"{name} Calendar sent more than Spectre Studio reads at once.")
-        try:
-            return ElementTree.fromstring(data), url
-        except ElementTree.ParseError:
-            raise CalendarProblem(f"{name} Calendar sent a reply Spectre Studio couldn't read.") from None
+        return data, url, etag
     raise CalendarProblem(f"{name} Calendar redirected too many times.")
+
+
+def _request(kind, credentials, method, url, body="", depth="0"):
+    """One CalDAV query. Returns (parsed XML, the address that answered)."""
+    data, url, _ = _send(kind, credentials, method, url, body,
+                         {"Depth": depth, "Content-Type": "application/xml; charset=utf-8"})
+    try:
+        return ElementTree.fromstring(data), url
+    except ElementTree.ParseError:
+        raise CalendarProblem(f"{_server(kind)['name']} Calendar sent a reply Spectre Studio couldn't read.") from None
 
 
 def _href(tree, prop):
@@ -199,12 +214,14 @@ def coming_up(kind, now=None, days=DAYS):
              "</c:calendar-query>")
     events = []
     for address, title in _calendars(kind, credentials):
-        tree, _ = _request(kind, credentials, "REPORT", address, query, depth="1")
-        for data in tree.iter(f"{CALDAV}calendar-data"):
-            for event in parse_ics(data.text or ""):
+        tree, url = _request(kind, credentials, "REPORT", address, query, depth="1")
+        for item in tree.iter(f"{DAV}response"):
+            # 4b: which file and version this is, so Move changes that event and only if nobody changed it since.
+            href, etag = (item.findtext(f"{DAV}href") or "").strip(), (item.findtext(f".//{DAV}getetag") or "").strip()
+            for event in parse_ics(item.findtext(f".//{CALDAV}calendar-data") or ""):
                 events.append({"title": event["title"], "start": event["start"], "end": event["end"],
                                "all_day": event["all_day"], "where": event["where"], "calendar": title,
-                               "account": server["name"]})
+                               "account": server["name"], "href": _follow(url, href) if href else "", "etag": etag})
 
     def order(event):
         # A whole day, or a time without a zone, starts at that local time on this PC.
@@ -212,3 +229,118 @@ def coming_up(kind, now=None, days=DAYS):
         return parsed if parsed.tzinfo else parsed.astimezone()
 
     return sorted(events, key=order)[:MAX_EVENTS]
+
+
+# ---- 4b: writing, only when the user clicks a suggestion's button. Never deletes. ----
+
+def _local(when):
+    """A Planner time ("2026-12-18T23:59", this PC's zone) as UTC."""
+    try:
+        if not isinstance(when, str) or len(when) != 16:
+            raise ValueError
+        return datetime.strptime(when, "%Y-%m-%dT%H:%M").astimezone().astimezone(timezone.utc)
+    except (ValueError, OverflowError, OSError):
+        raise CalendarProblem("Choose a date and time for the event.") from None
+
+
+def _escape(text):
+    return text.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,")
+
+
+def _fold(line):
+    """iCalendar lines are folded at 75 characters; a folded line goes on after a line break and a space."""
+    return "\r\n ".join(line[start:start + 74] for start in range(0, max(len(line), 1), 74))
+
+
+def _stamp(moment):
+    return moment.strftime("%Y%m%dT%H%M%SZ")
+
+
+def add_event(kind, title, when, minutes=60):
+    """Put one new event in the account's first calendar. Never replaces an event that's already there."""
+    start = _local(when)
+    if not isinstance(title, str) or not title.strip():
+        raise CalendarProblem("Give the event a title.")
+    title = " ".join(title.split())[:200]
+    credentials = _credentials(kind)
+    found = _calendars(kind, credentials)
+    if not found:
+        raise CalendarProblem(f"No {_server(kind)['name']} calendar can hold events.")
+    address, calendar = found[0]
+    uid = f"{uuid.uuid4()}@spectre-studio"
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Spectre Studio//Planner//EN", "BEGIN:VEVENT", f"UID:{uid}",
+             f"DTSTAMP:{_stamp(datetime.now(timezone.utc))}", f"DTSTART:{_stamp(start)}",
+             f"DTEND:{_stamp(start + timedelta(minutes=minutes))}", f"SUMMARY:{_escape(title)}", "END:VEVENT",
+             "END:VCALENDAR"]
+    _send(kind, credentials, "PUT", urljoin(address, uid.split("@")[0] + ".ics"),
+          "\r\n".join(_fold(line) for line in lines) + "\r\n",
+          {"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
+    return {"title": title, "calendar": calendar, "start": start.isoformat()}
+
+
+def _moment(params, value):
+    """A DTSTART or DTEND as a datetime (UTC if it says so) or a date, or None."""
+    try:
+        if "VALUE=DATE" in params.upper() or re.fullmatch(r"\d{8}", value):
+            return date(int(value[:4]), int(value[4:6]), int(value[6:8]))
+        moment = datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
+    except ValueError:
+        return None
+    return moment.replace(tzinfo=timezone.utc) if value.endswith("Z") else moment
+
+
+def move_event(kind, href, etag, when):
+    """Move one event, from Coming up, to a new start, keeping its length and everything else about it. Only if it
+    is in one of the account's own calendars and hasn't changed since Coming up read it. Repeating events are
+    left for the Calendar app."""
+    start = _local(when)
+    name = _server(kind)["name"]
+    if not isinstance(href, str) or not isinstance(etag, str) or not etag or len(etag) > 200:
+        raise CalendarProblem("That event isn't in the Planner's Coming up. Reload the Planner.")
+    credentials = _credentials(kind)
+    calendar = next((title for address, title in _calendars(kind, credentials)
+                     if href.startswith(address) and re.fullmatch(r"[A-Za-z0-9_.@~-]+\.ics", href[len(address):])
+                     and ".." not in href[len(address):]), None)
+    if calendar is None:
+        raise CalendarProblem(f"That event isn't in one of your {name} calendars, so it was left as it is.")
+    data, _, current = _send(kind, credentials, "GET", href)
+    if current and current != etag:
+        raise CalendarProblem(f"That event changed in {name} Calendar since the Planner read it, so it was left as "
+                              "it is. Reload the Planner and try again.")
+    lines = _unfold(data.decode("utf-8", "replace"))
+    if lines.count("BEGIN:VEVENT") != 1 or lines.count("END:VEVENT") != 1:
+        raise CalendarProblem(f"This event repeats or has several parts, so move it in {name} Calendar.")
+    first, last = lines.index("BEGIN:VEVENT"), lines.index("END:VEVENT")
+    names = {line.split(":", 1)[0].split(";", 1)[0].upper(): number for number, line in enumerate(lines)
+             if first < number < last and ":" in line}
+    if {"RRULE", "RDATE", "RECURRENCE-ID"} & names.keys():
+        raise CalendarProblem(f"This event repeats, so move it in {name} Calendar.")
+    if "DTSTART" not in names:
+        raise CalendarProblem(f"This event has no start time, so move it in {name} Calendar.")
+
+    def read(key):
+        head, value = lines[names[key]].split(":", 1)
+        return _moment(head.partition(";")[2], value.strip())
+
+    old_start, old_end = read("DTSTART"), read("DTEND") if "DTEND" in names else None
+    if isinstance(old_start, date) and not isinstance(old_start, datetime):
+        day = start.astimezone().date()   # a whole-day event keeps being a whole day, on the new date
+        lines[names["DTSTART"]] = f"DTSTART;VALUE=DATE:{day:%Y%m%d}"
+        if "DTEND" in names:
+            length = (old_end - old_start) if isinstance(old_end, date) and not isinstance(old_end, datetime) else timedelta(days=1)
+            lines[names["DTEND"]] = f"DTEND;VALUE=DATE:{day + length:%Y%m%d}"
+    else:
+        lines[names["DTSTART"]] = f"DTSTART:{_stamp(start)}"
+        if "DTEND" in names:
+            same_kind = isinstance(old_end, datetime) and (old_end.tzinfo is None) == (old_start.tzinfo is None)
+            length = old_end - old_start if same_kind and old_end > old_start else timedelta(hours=1)
+            lines[names["DTEND"]] = f"DTEND:{_stamp(start + length)}"
+    if "SEQUENCE" in names:
+        number = lines[names["SEQUENCE"]].split(":", 1)[1].strip()
+        lines[names["SEQUENCE"]] = f"SEQUENCE:{int(number) + 1 if number.isdigit() else 1}"
+    else:
+        lines.insert(last, "SEQUENCE:1")
+    title = next((event["title"] for event in parse_ics("\n".join(lines))), "(no title)")
+    _send(kind, credentials, "PUT", href, "\r\n".join(_fold(line) for line in lines) + "\r\n",
+          {"Content-Type": "text/calendar; charset=utf-8", "If-Match": etag})
+    return {"title": title, "calendar": calendar, "start": start.isoformat()}

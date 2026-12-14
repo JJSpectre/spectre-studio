@@ -816,6 +816,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .agenda .t{font:12px var(--mono);color:var(--muted)}
 .agenda small{color:var(--quiet)}
 #plannerAgendaStatus{margin:8px 0 0}
+.find-note{margin:0;color:var(--muted);font-size:13px}
 .planner-body{display:grid;gap:14px;align-content:start}
 .mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
 .account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
@@ -1207,7 +1208,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       </section>
       <!-- Step 4a: the next two weeks from the iCloud calendar, read-only, with the sign-in kept for mail. -->
       <section class="instr" id="plannerComingUp" aria-labelledby="plannerAgendaLabel">
-        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="plannerAgendaLabel">Coming up</span><span class="aside">iCloud calendar · read-only · next 2 weeks</span></h3>
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="plannerAgendaLabel">Coming up</span><span class="aside">iCloud calendar · next 2 weeks · only changes it when you click</span></h3>
         <ul class="agenda" id="plannerAgenda"></ul>
         <p class="foot" id="plannerAgendaStatus" role="status"></p>
       </section>
@@ -6156,7 +6157,14 @@ busy=true;showHome();checkOcr();
   }
   // Step 3: the model's suggestions. Mail text is untrusted, so every part is shown as text only.
   const sayFind=text=>{$('plannerFindStatus').textContent=text};
+  // Step 4b: with Coming up read, a dated suggestion can go on the calendar. Its title matching an event already
+  // there means the mail moved it, so the card offers to move that event instead of adding a second one.
+  let shownFindings=[], agendaEvents=null;
+  const doneText={added:'✓ Added to your tasks',calendar:'✓ Added to your iCloud calendar',moved:'✓ Moved in your iCloud calendar'}, doneHere={};
+  const sameEvent=found=>found.kind==='event'&&(agendaEvents||[]).find(event=>event.href&&event.etag&&
+    event.title.trim().toLowerCase()===found.title.trim().toLowerCase());
   function showFindings(findings){
+    shownFindings=findings;
     const kinds={event:'Event',task:'Due'};
     $('plannerFound').replaceChildren(...findings.filter(found=>found.status!=='dismissed').map(found=>{
       const card=make('article','find'+(found.status==='new'?'':' done')), top=make('div','find-top'), what=make('p','find-what');
@@ -6164,15 +6172,29 @@ busy=true;showHome();checkOcr();
       what.append(kinds[found.kind]+': ',make('b','',found.title),found.due?' · '+when(found.due):'');
       card.append(top,what);
       if(found.quote) card.append(make('p','quote','“'+found.quote+'”'));
-      if(found.status==='added') card.append(make('p','done-line','✓ Added to your tasks'));
+      const existing=found.status==='new'&&found.due&&sameEvent(found);
+      if(existing) card.append(make('p','find-note','You already have “'+existing.title+'” on '+
+        new Date(existing.all_day?existing.start+'T00:00':existing.start).toLocaleString(undefined,
+          {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.'));
+      if(doneText[found.status]) card.append(make('p','done-line',doneHere[found.id]||doneText[found.status]));
       else{
         const acts=make('div','find-acts');
-        for(const [label,action] of [['Make a task','task'],['Dismiss','dismiss']]){
-          const button=make('button','button'+(action==='task'?' primary':''),label);
+        const choices=[['Make a task','task'],['Dismiss','dismiss']];
+        if(found.due&&agendaEvents) choices.unshift(existing?['Move the event','move']:['Add to calendar','calendar']);
+        for(const [label,action] of choices){
+          const button=make('button','button'+(action===choices[0][1]?' primary':''),label);
           button.type='button';
           button.onclick=async()=>{
-            try{const out=await api('planner-finding-act',{id:found.id,action});showFindings(out.findings);if(out.task) await load()}
-            catch(error){sayFind(error.message)}
+            const extra=action==='move'?{href:existing.href,etag:existing.etag}:{};
+            acts.querySelectorAll('button').forEach(other=>{other.disabled=true});
+            try{
+              const out=await api('planner-finding-act',{id:found.id,action,...extra});
+              if(out.event) doneHere[found.id]=(action==='move'?'✓ Moved in ':'✓ Added to ')+out.event.calendar;
+              showFindings(out.findings);
+              if(out.task) await load();
+              if(out.event) await loadAgenda(true);
+            }
+            catch(error){sayFind(error.message);acts.querySelectorAll('button').forEach(other=>{other.disabled=false})}
           };
           acts.append(button);
         }
@@ -6213,10 +6235,12 @@ busy=true;showHome();checkOcr();
   const sayAgenda=(text,error=false)=>{$('plannerAgendaStatus').textContent=text;$('plannerAgendaStatus').classList.toggle('error',error)};
   async function loadAgenda(connected){
     const list=$('plannerAgenda');
-    if(!connected){list.replaceChildren();sayAgenda('Connect iCloud mail below to see your calendar here. It uses the same app-specific password.');return}
+    if(!connected){agendaEvents=null;list.replaceChildren();sayAgenda('Connect iCloud mail below to see your calendar here. It uses the same app-specific password.');return}
     sayAgenda('Reading your iCloud calendar…');
     try{
       const {events}=await api('planner-calendar',{kind:'icloud'});
+      agendaEvents=events;
+      showFindings(shownFindings);
       const rows=[];let day='';
       for(const event of events){
         const start=event.all_day?new Date(event.start+'T00:00'):new Date(event.start);
@@ -6230,7 +6254,7 @@ busy=true;showHome();checkOcr();
       }
       list.replaceChildren(...rows);
       sayAgenda(events.length?'':'Nothing in the next two weeks.');
-    }catch(error){list.replaceChildren();sayAgenda(error.message,true)}
+    }catch(error){agendaEvents=null;showFindings(shownFindings);list.replaceChildren();sayAgenda(error.message,true)}
   }
   async function loadAccounts(){
     try{
