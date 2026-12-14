@@ -787,7 +787,15 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .add-task{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .add-task input,.add-task select{width:auto;min-width:0;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);color:var(--ink)}
 .add-task #plannerTitle{flex:1 1 220px}
-#plannerStatus{margin:8px 0 0;min-height:1em}
+#plannerStatus,#plannerMailStatus{margin:8px 0 0;min-height:1em}
+.planner-body{display:grid;gap:14px;align-content:start}
+.mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
+.account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
+.account>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.mail-list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.mail-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
+.mail-list b{font-weight:600;overflow-wrap:anywhere}.mail-list small{grid-column:1/-1;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.mail-list time{color:var(--muted);font:11.5px var(--mono);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1148,6 +1156,25 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           <button type="submit" class="button">Add</button>
         </form>
         <p class="foot" id="plannerStatus" role="status"></p>
+      </section>
+      <!-- Step 2: iCloud mail, read-only. Gmail and Hotmail come later. -->
+      <section class="instr" id="plannerMailPanel" aria-labelledby="plannerMailLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="plannerMailLabel">Mail</span><span class="aside">read-only · nothing is marked read, moved, sent or deleted</span></h3>
+        <form class="mail-connect" id="plannerConnect" hidden>
+          <p>Connect iCloud mail with an <b>app-specific password</b>, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security › App-Specific Passwords. It’s kept in Windows Credential Manager.</p>
+          <div class="add-task">
+            <input type="email" id="plannerAddress" maxlength="254" placeholder="iCloud email address" aria-label="iCloud email address" autocomplete="off">
+            <input type="password" id="plannerPassword" maxlength="256" placeholder="App-specific password" aria-label="App-specific password" autocomplete="off">
+            <button type="submit" class="button primary">Connect</button>
+          </div>
+        </form>
+        <div class="account" id="plannerConnected" hidden>
+          <span class="lamp"></span><span>iCloud · <span id="plannerConnectedAddress"></span></span>
+          <button type="button" class="button" id="plannerCheck">Check mail now</button>
+          <button type="button" class="button" id="plannerDisconnect">Disconnect</button>
+        </div>
+        <ul class="mail-list" id="plannerMail"></ul>
+        <p class="foot" id="plannerMailStatus" role="status"></p>
       </section>
     </div>
   </div>
@@ -5934,7 +5961,52 @@ busy=true;showHome();checkOcr();
     if(added){form.reset();title.focus()}
   };
   title.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
-  $('navPlanner').onclick=()=>{showPage('plannerPage');load()};
+
+  // Step 2: iCloud mail, read-only. The password is sent once, to connect, and the box is cleared after.
+  const connectForm=$('plannerConnect'), address=$('plannerAddress'), password=$('plannerPassword'), mailList=$('plannerMail');
+  const sayMail=(text,error=false)=>{$('plannerMailStatus').textContent=text;$('plannerMailStatus').classList.toggle('error',error)};
+  function showAccount(accounts){
+    const icloud=accounts.find(account=>account.kind==='icloud');
+    connectForm.hidden=icloud.connected;
+    $('plannerConnected').hidden=!icloud.connected;
+    $('plannerConnectedAddress').textContent=icloud.address;
+    if(!icloud.connected) mailList.replaceChildren();
+    return icloud.connected;
+  }
+  // Mail text is untrusted, so it's only ever shown as text.
+  async function checkMail(){
+    sayMail('Reading iCloud mail…');
+    try{
+      const {mail}=await api('planner-mail',{kind:'icloud'});
+      mailList.replaceChildren(...mail.slice(0,10).map(note=>{
+        const row=make('li'), stamp=make('time');
+        if(note.date){stamp.dateTime=note.date;stamp.textContent=new Date(note.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+        row.append(make('b','',note.subject||'(no subject)'),stamp,make('small','',note.sender));
+        return row;
+      }));
+      sayMail(mail.length?'Newest '+Math.min(mail.length,10)+' messages. Finding events and tasks in them comes next.':'Your inbox is empty.');
+    }catch(error){sayMail(error.message,true)}
+  }
+  async function loadAccounts(){
+    try{if(showAccount((await api('planner-accounts')).accounts)) await checkMail();else sayMail('')}
+    catch(error){sayMail(error.message,true)}
+  }
+  connectForm.onsubmit=async event=>{
+    event.preventDefault();
+    sayMail('Signing in to iCloud…');
+    try{
+      const {accounts}=await api('planner-account-connect',{kind:'icloud',address:address.value,password:password.value});
+      password.value='';
+      if(showAccount(accounts)) await checkMail();
+    }catch(error){sayMail(error.message,true)}
+  };
+  password.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();connectForm.requestSubmit()}});
+  $('plannerCheck').onclick=checkMail;
+  $('plannerDisconnect').onclick=async()=>{
+    try{showAccount((await api('planner-account-disconnect',{kind:'icloud'})).accounts);sayMail('Disconnected. The password was removed from Windows Credential Manager.')}
+    catch(error){sayMail(error.message,true)}
+  };
+  $('navPlanner').onclick=()=>{showPage('plannerPage');load();loadAccounts()};
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});

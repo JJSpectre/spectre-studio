@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import memories
+import mail
 import planner
 import projects
 import searxng_docker
@@ -4534,6 +4535,20 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     return self.reply(200, {"message": "Task deleted."})
                 return self.reply(200, {"task": task})
             except planner.PlannerProblem as error:
+                return self.reply(400, {"error": str(error)})
+        if self.path in ("/api/planner-accounts", "/api/planner-account-connect", "/api/planner-account-disconnect",
+                         "/api/planner-mail"):
+            # Planner step 2: mail accounts, read-only. The password only goes in; no reply ever carries it.
+            try:
+                kind = data.get("kind")
+                if self.path == "/api/planner-account-connect":
+                    mail.connect(kind, data.get("address"), data.get("password"))
+                elif self.path == "/api/planner-account-disconnect":
+                    mail.disconnect(kind)
+                elif self.path == "/api/planner-mail":
+                    return self.reply(200, {"mail": mail.recent(kind)})
+                return self.reply(200, {"accounts": mail.accounts()})
+            except mail.MailProblem as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
                          "/api/web-search", "/api/general-open-web", "/api/code-open-web"):
