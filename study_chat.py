@@ -1066,24 +1066,29 @@ def role_model_key(role, choice, installed, roles):
     return key, saved_code
 
 
-def answer_model(role, choice=None, need_vision=False):
-    """The one model, and its loaded copy, that answers one question. Never loads or unloads.
+def answer_model(role, choice=None, need_vision=False, background=False):
+    """The one model, and its loaded copy, that answers one question.
 
-    role is "chat" or "code". choice is Chat's model for this session (the sidebar picker), if any.
-    Chat: choice, then the saved Chat role, then the one loaded model (resolve_roles).
+    role is "chat", "code", "planner" or "hard". choice is Chat's model for this session (the sidebar
+    picker), if any. Chat: choice, then the saved Chat role, then the one loaded model (resolve_roles).
     Code: a saved Code assistant role always wins; without one, Code uses the model Chat is using.
+    Planner and Hard questions use their own saved role; without one, the model Chat uses.
+    A role set to Automatic loads its model if it must (auto_model); background work never unloads.
+    Otherwise nothing is loaded: a model that isn't loaded is named, and the question stops.
     An image needs a model that reports vision: the role's model if it does, otherwise the
-    Image questions model. A model that isn't loaded is named, and the question stops.
-    Tool use is returned (True, False or None for unknown), not checked: each feature decides.
-    Every step of one answer uses the instance returned here.
+    Image questions model. Tool use is returned (True, False or None for unknown), not checked:
+    each feature decides. Every step of one answer uses the instance returned here.
     """
     ensure_lm()
     saved = load_engine_settings()["roles"]
+    if role in ("planner", "hard") and saved[role] is None:
+        role = "chat"   # no choice of its own: the model Chat uses, as before these roles (M4)
     # Automatic (M3): the role's own Automatic, or Code without a choice of its own following Chat's.
-    automatic = (role if role == "code" and saved["code"] == AUTO
-                 else "chat" if choice is None and saved["chat"] == AUTO and (role == "chat" or saved["code"] is None)
+    automatic = (role if role in ("code", "planner", "hard") and saved[role] == AUTO
+                 else "chat" if choice is None and saved["chat"] == AUTO
+                 and (role == "chat" or role == "code" and saved["code"] is None)
                  else None)
-    key = auto_model(automatic, vision=need_vision) if automatic else None   # loads first, if it must
+    key = auto_model(automatic, vision=need_vision, background=background) if automatic else None
     models = engine_models()[0]
     installed = {model["id"]: model for model in models}
     roles = resolve_roles(saved, models)
@@ -1458,12 +1463,13 @@ def find_in_mail(chosen, note, today):
     return found
 
 
-def scan_mail(kind):
-    """Let the loaded model read mail it hasn't read yet. Never loads a model: without one, this stops."""
+def scan_mail(kind, background=False):
+    """Let the Planner's model read mail it hasn't read yet. Only an Automatic Planner loads a model, and
+    background checks never unload one to make room (M4). Without a model, this stops."""
     try:
         notes = mail.recent(kind)
         fresh = [note for note in notes[:SCAN_FIRST] if not planner.scanned(kind, note["uid"])]
-        chosen = answer_model("chat") if fresh else None
+        chosen = answer_model("planner", background=background) if fresh else None
         today = datetime.now().date()
         for note in fresh:
             planner.save_findings(kind, note, find_in_mail(chosen, note, today))
@@ -1487,7 +1493,7 @@ def scan_when_idle():
     WORK_FOR["path"], WORK_FOR["refused"] = "planner-auto-scan", set()
     try:
         for kind in kinds:
-            scan_mail(kind)
+            scan_mail(kind, background=True)
     except AppError as error:
         print(f"[planner] automatic mail check skipped: {error}", flush=True)
     except Exception:

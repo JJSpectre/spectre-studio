@@ -103,7 +103,7 @@ class AutoScan(Case):
         with (patch.object(mail, "accounts", return_value=[{"kind": "icloud", "connected": True}]),
               patch.object(study_chat, "scan_mail") as scan):
             study_chat.scan_when_idle()
-        scan.assert_called_once_with("icloud")
+        scan.assert_called_once_with("icloud", background=True)   # never unloads a model (M4)
         self.assertFalse(study_chat.WORK.locked())
 
     def test_it_waits_while_other_work_runs_or_nothing_is_connected(self):
