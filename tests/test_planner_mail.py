@@ -96,23 +96,24 @@ class MailCase(unittest.TestCase):
 class Connect(MailCase):
     def test_connecting_checks_the_password_then_keeps_it_in_the_vault_not_a_file(self):
         account = mail.connect("icloud", ADDRESS, PASSWORD)
-        self.assertEqual(account, {"kind": "icloud", "name": "iCloud", "address": ADDRESS, "connected": True})
+        self.assertEqual(account, {"kind": "icloud", "name": "iCloud", "auth": "password", "address": ADDRESS,
+                                   "client_id": "", "connected": True})
         self.assertEqual(FakeImap.instances[0].host, "imap.mail.me.com")
         self.assertEqual(self.vault["Spectre Studio/mail/icloud"], (ADDRESS, PASSWORD))
         for saved in self.profile.rglob("*"):
             if saved.is_file():
                 self.assertNotIn(PASSWORD.encode(), saved.read_bytes(), saved)
-        self.assertEqual(mail.accounts(), [account])
+        self.assertEqual(mail.accounts()[0], account)   # steps 5 + 7 add Gmail and Hotmail after it
 
     def test_a_wrong_password_is_not_saved_and_says_which_password(self):
         FakeImap.password = "other"
         with self.assertRaisesRegex(mail.MailProblem, "app-specific password"):
             mail.connect("icloud", ADDRESS, PASSWORD)
         self.assertEqual(self.vault, {})
-        self.assertEqual(mail.accounts(), [{"kind": "icloud", "name": "iCloud", "address": "", "connected": False}])
+        self.assertEqual([account["connected"] for account in mail.accounts()], [False, False, False])
 
     def test_bad_input_is_refused_before_connecting(self):
-        for kind, address, password in (("gmail", ADDRESS, PASSWORD), ("icloud", "not an address", PASSWORD),
+        for kind, address, password in (("yahoo", ADDRESS, PASSWORD), ("icloud", "not an address", PASSWORD),
                                         ("icloud", ADDRESS, ""), ("icloud", ADDRESS, "x" * 300),
                                         ("icloud", ADDRESS + "\r\nX", PASSWORD)):
             with self.subTest(kind=kind, address=address), self.assertRaises(mail.MailProblem):
