@@ -1666,7 +1666,16 @@ function showModels(models,active){
   controls();
 }
 // The scope's ID, "library:" or "course:" and a name, is all the server gets. It builds the search.
-function chosenLibrary(){return libraries.find(library=>library.id===el.library.value)}
+// Search everything at once (user, 2026-12-14): every indexed course, in a library or not. It's only a search
+// choice, so the Libraries page doesn't list it. The server knows "library:all" too.
+function allLibraries(){
+  const counts=indexed.map(courseCounts), files=counts.map(count=>count.files);
+  return {id:'all',name:'All libraries',category:'',description:'Every indexed course, in a library or not.',
+    courses:[...indexed],files:files.every(count=>typeof count==='number')?files.reduce((sum,count)=>sum+count,0):null,
+    passages:counts.reduce((sum,count)=>sum+(count.passages||0),0)};
+}
+function searchGroups(){return indexed.length?[allLibraries(),...libraries]:libraries}
+function chosenLibrary(){return searchGroups().find(library=>library.id===el.library.value)}
 function scopeCourses(){
   const scope=el.scope.value;
   return scope.startsWith('course:')?[scope.slice(7)]:scope.startsWith('library:')?chosenLibrary().courses:[];
@@ -1686,9 +1695,10 @@ function showScope(libraryId='',scope=''){
     option(el.scope,'','No indexed courses');
   }else{
     if(!libraryId) option(el.library,'','Choose one…',true);
-    for(const {id,name,courses} of libraries) option(el.library,id,courses.length?name:name+' (empty)',!courses.length);
+    for(const {id,name,courses} of searchGroups()) option(el.library,id,courses.length?name:name+' (empty)',!courses.length);
     el.library.value=libraryId;
     if(!libraryId) option(el.scope,'','Pick a library',true);
+    else if(libraryId==='all') option(el.scope,'library:all','Every course');
     else if(libraryId!=='unsorted') option(el.scope,'library:'+libraryId,'Entire library');
     for(const course of chosenLibrary()?.courses??[]) option(el.scope,'course:'+course,course);
     if(scope||!libraryId) el.scope.value=scope;
@@ -1734,7 +1744,8 @@ function showChatDeck(){
   const model=chatModelEntry(), number=n=>typeof n==='number'?n.toLocaleString():'';
   const courses=scopeCourses(), counts=courses.map(course=>[course,courseCounts(course).passages]);
   const passages=counts.reduce((sum,[,n])=>typeof n==='number'?sum+n:sum,0);
-  const scopeLabel=el.scope.value?el.scope.selectedOptions[0]?.textContent||'':'Nothing chosen';
+  const scopeLabel=el.scope.value==='library:all'?'All libraries':
+    el.scope.value?el.scope.selectedOptions[0]?.textContent||'':'Nothing chosen';
   // Model
   const stripModel=$('stripModel');
   if(!chatInfo) stripModel.textContent='Checking…';
@@ -1772,7 +1783,8 @@ function showChatDeck(){
   statusLine($('homeChatModel'),model?.state==='loaded',!chatInfo?'Checking…':!chatInfo.online?'Unavailable':!model?'No model chosen':
     model.name+(model.state==='loaded'?typeof model.context==='number'?' · '+number(model.context)+' context':' · loaded':' · not loaded'));
   // The deck
-  $('deckLine').textContent=[el.mode.selectedOptions[0]?.textContent,chosenLibrary()?.name,scopeLabel].filter(Boolean).join(' · ');
+  // A Set, so All libraries isn't named twice (it's both the library and the scope).
+  $('deckLine').textContent=[...new Set([el.mode.selectedOptions[0]?.textContent,chosenLibrary()?.name,scopeLabel].filter(Boolean))].join(' · ');
   $('stageEmbed').textContent=embedder?embedder.model.split('/').pop()+' on '+embedder.device:'turned into a vector';
   $('stagePassages').textContent=library==='ready'&&courses.length?'from '+amount(passages,'passage')+' in this scope':'from the notes you chose';
   $('stageModel').textContent=model?model.name+(typeof model.context==='number'?', '+Math.round(model.context/1024)+'K context':''):'the model you chose';
@@ -1813,7 +1825,7 @@ function showStats(){
 }
 // The Knowledge Libraries page. Everything on it comes from the index or libraries.toml.
 let libraryProblem='';
-function categoryOf(group){return group.category||'Uncategorized'}
+function categoryOf(group){return group.category||(group.id==='all'?'':'Uncategorized')}
 // Each category's icon, color and art. The name is always shown too.
 const looks={
   'Math & Statistics':['course','#5cb3ff','graph'],
@@ -1831,7 +1843,7 @@ function lookOf(group){
 // The Dashboard. homeId is the library picked there, which changes nothing in Chat until Ask
 // or Solve is clicked. With no pick, the Dashboard shows Chat's library.
 let homeId='';
-function homeGroups(){return library==='unavailable'?[]:libraries.filter(group=>group.id!=='unsorted')}
+function homeGroups(){return library==='unavailable'?[]:searchGroups().filter(group=>group.id!=='unsorted')}
 function homeGroup(){
   const groups=homeGroups(), find=id=>groups.find(group=>group.id===id);
   return find(homeId)??find(el.library.value)??groups[0];
@@ -1849,7 +1861,10 @@ function showHome(){
     select.append(make('option','',none));
     list.append(make('li',library==='unavailable'?'error':'',library==='loading'?'Reading your libraries…':library==='ready'?'No libraries yet.':'Libraries unavailable. The notes index couldn’t be read.'));
   }
-  const shownGroups=[...groups,...library==='ready'&&unsorted?.courses.length?[unsorted]:[]];
+  // All libraries is only in the picker: the list shows each library's own share.
+  const all=groups.find(group=>group.id==='all');
+  if(all) select.append(new Option(all.name,all.id));
+  const shownGroups=[...groups.filter(group=>group!==all),...library==='ready'&&unsorted?.courses.length?[unsorted]:[]];
   const most=Math.max(1,...shownGroups.map(groupPassages));
   for(const group of shownGroups){
     const row=make('li'), button=make('button','lib'), text=make('span'), [look,tint]=lookOf(group), passages=groupPassages(group);
@@ -2283,13 +2298,13 @@ function problems(out){return [out.library_problem,...out.starter_problems].filt
 let revision='', comments=false;
 function showCodeLibraries(){
   const picker=$('codeLibrary'), previous=picker.value;
-  const choices=libraries.filter(group=>group.id!=='unsorted'&&group.courses.length);
+  const choices=searchGroups().filter(group=>group.id!=='unsorted'&&group.courses.length);
   const named=choices.find(group=>group.name==='Computing & IT');
   const categorized=choices.find(group=>group.category==='Computing & IT');
   const placeholder=new Option(choices.length?'Choose a library…':'No searchable libraries','');
   picker.replaceChildren(placeholder,...choices.map(group=>new Option(group.name,group.id)));
   if(choices.some(group=>group.id===previous)) picker.value=previous;
-  else if(!previous) picker.value=(named||categorized)?.id||'';
+  else if(!previous) picker.value=(named||categorized)?.id||(choices.some(group=>group.id==='all')?'all':'');
 }
 function showCourses(out){
   const list=out.courses, searched=()=>JSON.stringify([el.scope.value,[...scopeCourses()].sort()]), before=searched(), known=indexed.length>0;
@@ -2304,9 +2319,9 @@ function showCourses(out){
   revision=out.library_revision;comments=out.library_comments;
   // Keep the scope if it still exists. If it or its library is gone, ask instead of picking another.
   if(!known) scope=out.default_scope;
-  else if(!libraries.some(library=>library.id===chosen)) scope='';
-  // A course may have moved to another library.
-  if(!fits(libraries.find(library=>library.id===chosen),scope)) chosen=libraries.find(library=>fits(library,scope))?.id;
+  else if(!searchGroups().some(library=>library.id===chosen)) scope='';
+  // A course may have moved to another library. All libraries is tried first, so it keeps a course picked under it.
+  if(!fits(searchGroups().find(library=>library.id===chosen),scope)) chosen=searchGroups().find(library=>fits(library,scope))?.id;
   if(!chosen) scope='';
   showScope(chosen,scope);
   // The chat belongs to what it searched, so clear it if that changed.
@@ -5095,7 +5110,7 @@ async function openChat(id){
   // Chat's old Code mode moved to the Code page (C7f): a chat asked only in that mode continues there.
   const codeTurns=chat.turns.filter(saved=>saved.mode==='code').length;
   if(chat.page==='code'||(codeTurns&&codeTurns===chat.turns.length)){openCodeChat(chat);return}
-  const group=libraries.find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
+  const group=searchGroups().find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
   else{showScope('','');reset();showLibraries();showHome()}

@@ -122,7 +122,8 @@ class ProjectRouteTests(RouteCase):
         available = [{"id": "stats", "name": "Statistics"}]
         with patch.object(study_chat, "LIBRARIES", available):
             self.assertEqual(self.post("/api/project-resources", {"id": first}),
-                             {"status": 200, "value": {"resources": {}, "libraries": available}})
+                             {"status": 200, "value": {"resources": {}, "libraries":
+                                                       [{"id": "all", "name": "All libraries"}] + available}})
             for kind, folder in (("read_folder", self.folder_a), ("output_folder", self.folder_b)):
                 data = {"id": first, "kind": kind, "action": "pick", "value": str(self.root)}
                 with patch.object(study_chat, "PICK_WORKSPACE", return_value=str(folder)):

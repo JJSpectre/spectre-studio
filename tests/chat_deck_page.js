@@ -46,7 +46,8 @@
     check(shown(strip), 'the status strip is not shown on Chat');
     await waitFor(() => strip.textContent.includes('32,768'), 'the strip does not show the loaded context');
     check(strip.textContent.includes('loaded'), 'the strip does not say the model is loaded');
-    check(strip.textContent.includes('Made-up course'), 'the strip does not show what is searched');
+    // Chat starts on All libraries since 2026-12-14.
+    check(strip.textContent.includes('All libraries'), 'the strip does not show what is searched');
     check(window.innerWidth < 1260 || /nomic-embed-text-v1\.5/.test(strip.textContent), 'the strip does not name the embedder');
 
     const deck = document.getElementById('welcome');

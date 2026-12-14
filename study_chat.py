@@ -72,6 +72,8 @@ ENGINE_LOCK = threading.Lock()   # held for each read-change-save of ENGINE_FILE
 # matches what the page says. Read again when the app opens, after Update index,
 # and after the Knowledge Libraries page saves.
 LIBRARIES = []
+# Search everything at once (user, 2026-12-14). "all" is a reserved library id, so no library can take it.
+ALL_LIBRARIES = {"id": "all", "name": "All libraries"}
 # The pages ingest.py adds to a PDF's source: "COURSE/a.pdf (PDF page 3, OCR)".
 PAGE_LABEL = re.compile(r"(?<=\.pdf) \(PDF pages? (?P<start>[0-9]+)(?:–(?P<end>[0-9]+))?(?:, OCR)?\)$", re.I)
 EMBED_MODEL = "nomic-ai/nomic-embed-text-v1.5"
@@ -106,6 +108,9 @@ WORK_FOR = {"path": "", "refused": set()}
 EMBEDDER = None
 CLIENT = None
 COLLECTION = None
+# index_rows() and course_keywords() build shared data once. A search and the start-up warm-up can both
+# ask for it, so it's built under this lock (reentrant, since course_keywords calls index_rows).
+KEYWORDS_LOCK = threading.RLock()
 # The index as last read, kept until the next Update index: ids and metadata in index
 # order, and each course's keyword data once a search needs it. See index_rows().
 INDEX = None
@@ -251,17 +256,18 @@ def read_passages(collection, where=None, include=()):
 def index_rows():
     """The index's ids and metadata in index order, read once and kept until the next Update index."""
     global INDEX
-    if INDEX is None:
-        rows = read_passages(index_collection(), include=["metadatas"])
-        courses = {}
-        for position, metadata in enumerate(rows["metadatas"]):
-            if metadata and metadata.get("course"):
-                courses.setdefault(metadata["course"], []).append(position)
-        INDEX = {"ids": rows["ids"], "metadatas": rows["metadatas"], "courses": courses,
-                 "positions": {entry: position for position, entry in enumerate(rows["ids"])},
-                 # Filled in by course_keywords(), one course at a time.
-                 "vocabulary": {}, "words": {}, "holders": {}}
-    return INDEX
+    with KEYWORDS_LOCK:
+        if INDEX is None:
+            rows = read_passages(index_collection(), include=["metadatas"])
+            courses = {}
+            for position, metadata in enumerate(rows["metadatas"]):
+                if metadata and metadata.get("course"):
+                    courses.setdefault(metadata["course"], []).append(position)
+            INDEX = {"ids": rows["ids"], "metadatas": rows["metadatas"], "courses": courses,
+                     "positions": {entry: position for position, entry in enumerate(rows["ids"])},
+                     # Filled in by course_keywords(), one course at a time.
+                     "vocabulary": {}, "words": {}, "holders": {}}
+        return INDEX
 
 
 def scope_positions(courses, sources=()):
@@ -364,19 +370,22 @@ def save_last_scope(scope_id):
 
 
 def default_scope(names):
-    """The library or course used last time, or the first course. Empty if the library used
+    """The library or course used last time, else All libraries. Empty if the library used
     last time is gone or has nothing indexed, so the page asks instead of picking for you."""
     try:
         saved = LAST_COURSE.read_text(encoding="utf-8-sig").strip()
     except (OSError, ValueError):
         saved = ""
+    if not names:
+        return ""
+    if not saved or saved == "library:" + ALL_LIBRARIES["id"]:
+        return "library:" + ALL_LIBRARIES["id"]
     for library in LIBRARIES:
         if saved == "library:" + library["id"] and any(c in names for c in library["courses"]):
             return saved
     if saved.startswith("library:"):
         return ""
-    course = default_course(names)
-    return "course:" + course if course else ""
+    return "course:" + saved if saved in names else "library:" + ALL_LIBRARIES["id"]
 
 
 def load_starters(course):
@@ -1150,7 +1159,13 @@ def course_keywords(course):
     each passage's words, and for each word the passages that have it and how often."""
     index = index_rows()
     holders = index["holders"].get(course)
-    if holders is None:
+    if holders is not None:
+        return holders
+    with KEYWORDS_LOCK:
+        # Another thread may have built it while this one waited.
+        holders = index["holders"].get(course)
+        if holders is not None:
+            return holders
         holders, vocabulary, words = {}, index["vocabulary"], index["words"]
         rows = read_passages(index_collection(), {"course": course}, ["documents"])
         for entry, text in zip(rows["ids"], rows["documents"]):
@@ -1170,6 +1185,22 @@ def course_keywords(course):
                 counts.append(count)
         index["holders"][course] = holders
     return holders
+
+
+INDEX_CHANGES = ("/api/rebuild", "/api/document-remove", "/api/document-recover")
+
+
+def warm_keywords():
+    """Build every course's keyword data in the background when the app opens. All libraries is the
+    default search, and its first search would otherwise wait for this (about 30 s on 85,000 passages).
+    It only reads the index, and it stops if Update index or a document change starts."""
+    try:
+        for course in courses():
+            if WORK.locked() and WORK_FOR["path"] in INDEX_CHANGES:
+                return
+            course_keywords(course)
+    except Exception:
+        traceback.print_exc()
 
 
 def passages_with(word, searched, courses):
@@ -1248,6 +1279,10 @@ def search_scope(scope_id, files=()):
     members, label, heading = [], "", ""
     if kind == "course" and key in names:
         members, label, heading = [key], key, f"Course: {key}"
+    elif kind == "library" and key == ALL_LIBRARIES["id"]:
+        # Every indexed course, in a library or not (user, 2026-12-14): for questions that fit no one library.
+        members, label = list(names), ALL_LIBRARIES["name"]
+        heading = f"All libraries (courses: {', '.join(members)})"
     elif kind == "library":
         for library in LIBRARIES:
             if library["id"] == key:
@@ -3194,7 +3229,7 @@ def answer_code_question(data):
     library = {}
     if scope is not None:
         library_id = data["library_id"]
-        library = {"id": library_id, "name": next((group["name"] for group in LIBRARIES
+        library = {"id": library_id, "name": next((group["name"] for group in [ALL_LIBRARIES, *LIBRARIES]
                                                    if group.get("id") == library_id), "")}
     reply["chat"] = save_code_turn(data.get("chat"), asked, reply, library=library, folder=folder_name,
                                    code_filename=code_file[0] if code_file is not None else None)
@@ -3756,7 +3791,8 @@ def project_resource_settings(project_id):
     resources.pop("read_folder_identity", None)
     return {
         "resources": resources,
-        "libraries": [{"id": library["id"], "name": library["name"]} for library in LIBRARIES],
+        "libraries": [dict(ALL_LIBRARIES)] + [{"id": library["id"], "name": library["name"]}
+                                              for library in LIBRARIES],
     }
 
 
@@ -3770,7 +3806,7 @@ def update_project_resource(data):
         value = None
     elif kind == "library" and action == "select":
         value = data.get("value")
-        if not isinstance(value, str) or not any(value == library["id"] for library in LIBRARIES):
+        if not isinstance(value, str) or not any(value == library["id"] for library in [ALL_LIBRARIES, *LIBRARIES]):
             raise AppError("Choose an available notes library.")
     elif kind != "library" and action == "pick":
         if PICK_WORKSPACE is None:
@@ -3871,7 +3907,7 @@ def documents():
     from importer import EXTENSIONS, course_folders
     from index_report import file_status, fingerprint, load_report, notes_files
     # While the index itself is being changed, don't read it half-way.
-    if WORK.locked() and WORK_FOR["path"] in ("/api/rebuild", "/api/document-remove", "/api/document-recover"):
+    if WORK.locked() and WORK_FOR["path"] in INDEX_CHANGES:
         return {"updating": True}
     report = load_report(REPORT)["files"]
     passages, pages = Counter(), {}
@@ -4583,6 +4619,7 @@ def start():
         webbrowser.open(ORIGIN)
         return
     with server:
+        threading.Thread(target=warm_keywords, name="warm-keywords", daemon=True).start()
         webbrowser.open(ORIGIN)
         server.serve_forever()
 

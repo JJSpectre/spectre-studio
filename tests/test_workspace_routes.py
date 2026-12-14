@@ -895,7 +895,8 @@ class CodeAskNotes(NotesCase):
 
     def test_missing_or_invalid_library_never_falls_back(self):
         for fields in ({"scope": "library:indigo"}, {"library_id": None}, {"library_id": ""},
-                       {"library_id": "missing"}, {"library_id": "all"}, {"library_id": "unindexed"}):
+                       {"library_id": "missing"}, {"library_id": "unindexed"}):
+            # "all" is a real choice since 2026-12-14 (All libraries): see test_all_libraries.py.
             with self.subTest(fields=fields):
                 sent = self.code_ask(search_notes=True, use_tools=True, **fields)
                 self.assertEqual((sent["status"], len(self.payloads)), (400, 0), sent)

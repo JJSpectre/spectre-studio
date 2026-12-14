@@ -11,7 +11,7 @@ I built it because hunting through a semester's worth of PDFs for one formula or
 - **Searches your own documents.** Reads PDF, TXT and Markdown files, splits them into passages, and finds the ones that match your question by meaning, not only by keywords.
 - **Cites your notes in Chat.** Each grounded answer lists the passages it used, and you can expand them to read the original text. If your notes don't cover the question, it says so instead of guessing.
 - **Reads text inside images.** Many lecture PDFs have formulas embedded as pictures. Spectre Studio runs OCR on those images and tags the results with their PDF page, so they're searchable too.
-- **Organizes by course and library.** One folder per class, and libraries that group classes. Search one course or a whole library. If a file name in your question fits more than one file, Spectre Studio asks which one you mean.
+- **Organizes by course and library.** One folder per class, and libraries that group classes. By default Chat searches **All libraries**, every indexed course at once, so a question that fits no one class still finds its notes, and each citation names its course. Pick a library or a course to narrow the search. If a file name in your question fits more than one file, Spectre Studio asks which one you mean.
 - **Two study modes in Chat:**
   - **Explain** (default): answers questions using only what's in your documents.
   - **Solve**: walks through a worked solution step by step, using the methods and formulas from your notes, then shows how to check the answer on a TI-84. The math comes from built-in calculation tools rather than the language model, so the numbers are reliable.
