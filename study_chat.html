@@ -569,6 +569,26 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .ring-off{display:grid;place-items:center;width:62px;height:62px;flex:none;border:2px dashed var(--edge);border-radius:50%;color:var(--muted);font:10px/1.1 var(--mono);text-align:center;white-space:pre-line}
 .engine-h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px;font-size:13px;font-weight:400;color:var(--muted)}
 .role-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+/* Automatic models M6: an Automatic role's preferred order, and the memory line under the cards. */
+.prefs{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--edge)}
+.prefs ol{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.prefs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:0 8px;align-items:center;padding:6px 8px;border:1px solid var(--edge);border-radius:7px;background:var(--well);font-size:13px}
+.prefs li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prefs .order{grid-row:1/3;color:var(--cyan);font:700 12px var(--mono)}
+.prefs li .mono{grid-column:2;color:var(--muted);font-size:11px}
+.prefs .row-tools{grid-column:3;grid-row:1/3;display:flex;gap:2px}
+.prefs .empty{margin:0;color:var(--quiet);font-size:13px}
+.icon-button{width:24px;height:24px;padding:0;border:1px solid var(--edge);border-radius:5px;background:transparent;color:var(--quiet);cursor:pointer}
+.icon-button:disabled{opacity:.35;cursor:default}
+.add-pref select{font-size:13px}
+.fit-line{display:grid;grid-template-columns:auto 180px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0 0;color:var(--quiet);font-size:13px}
+.fit-meter{display:flex;height:8px;border-radius:99px;background:#1e3048;overflow:hidden}.fit-meter i{background:var(--cyan)}.fit-meter i.b{background:var(--good)}
+@media (max-width:900px){.fit-line{grid-template-columns:1fr}}
+/* M8: Think harder in the composer, and Retry with the stronger model under an answer. */
+.think-chip{display:inline-flex;align-items:center;gap:6px;flex:none;padding:5px 10px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--quiet);font-size:12.5px;white-space:nowrap;cursor:pointer}
+.think-chip[aria-pressed="true"]{border-color:var(--cyan);background:#0e2a3a;color:var(--cyan)}
+.think-chip:disabled{opacity:.5;cursor:default}
+.answer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
 .role-card .pick-box{margin-bottom:10px}.role-card select{width:100%;max-width:none;padding-left:14px}
 .role-read{display:flex;align-items:center;gap:12px}.role-read .words{display:grid;gap:1px;min-width:0}
 .role-read .val{display:flex;align-items:center;gap:7px;font-weight:600}.role-read .mono{font-size:12px}.role-read small{color:var(--muted);font-size:11.5px}
@@ -679,7 +699,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   /* Quit ends the first row. The model, the model backend and GPU memory are on the second. */
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
-  nav{display:flex;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
+  /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
+  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
   .quit{order:1;margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -771,6 +792,41 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .project-grounding input[type=text]{display:block;width:100%;margin-top:4px}
 .project-grounding small{display:block;margin-top:3px;color:var(--muted)}
 .project-turn-sources{margin:6px 0;padding-left:22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+/* Planner (user, 2026-12-14), from the approved mockup. */
+#plannerPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.planner-body{max-width:860px;padding:16px 20px}
+.planner-empty{margin:0 0 8px;color:var(--muted);font-size:13px}
+.tasks{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.tasks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13.5px}
+.tasks li>span{overflow-wrap:anywhere}
+.tasks small{display:block;color:var(--muted);font-size:11.5px}
+.tasks .due{font:11.5px var(--mono);color:var(--muted);white-space:nowrap}.tasks .due.soon{color:var(--warn)}
+.tasks li.ticked>span:not(.due){text-decoration:line-through;color:var(--muted)}
+.task-delete{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted)}
+.task-delete:hover{border-color:var(--edge);color:var(--ink)}.task-delete .icon{width:15px;height:15px}
+.add-task{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.add-task input,.add-task select{width:auto;min-width:0;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);color:var(--ink)}
+.add-task #plannerTitle{flex:1 1 220px}
+#plannerStatus,#plannerMailStatus{margin:8px 0 0;min-height:1em}
+.planner-body{display:grid;gap:14px;align-content:start}
+.mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
+.account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
+.account>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.mail-list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.mail-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
+.mail-list b{font-weight:600;overflow-wrap:anywhere}.mail-list small{grid-column:1/-1;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.mail-list time{color:var(--muted);font:11.5px var(--mono);white-space:nowrap}
+.found{display:grid;gap:10px}
+.acct{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border:1px solid var(--edge);border-radius:999px;color:var(--ink);font:11px var(--mono)}
+.acct::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.find{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--edge);border-radius:9px;background:var(--well)}
+.find-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.find-top b{color:var(--ink);font-size:13px;font-weight:600}
+.find-what{margin:0;font-size:14px;overflow-wrap:anywhere}
+.find .quote{margin:0;padding:6px 10px;border-left:2px solid var(--edge);color:var(--quiet);font-size:12.5px;font-style:italic;overflow-wrap:anywhere}
+.find-acts{display:flex;flex-wrap:wrap;gap:8px}.find-acts .button{padding:5px 11px;font-size:13px}
+.find.done{opacity:.65}.find .done-line{margin:0;color:var(--good);font-size:12.5px}
+.find-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}.find-bar .foot{margin:0}
 </style>
 </head>
 <body>
@@ -841,6 +897,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button>
     <button type="button" class="nav" id="navGeneral"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>General</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
+    <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
     <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
@@ -960,7 +1017,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </div>
   <div class="bottom">
     <form class="composer" id="form">
-      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
@@ -993,6 +1050,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       <!-- Web search W6: shown once web search is allowed on the Engine page. -->
       <label class="web-toggle" id="generalWebToggle" hidden><input type="checkbox" id="generalWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
       <textarea id="generalQuestion" rows="1" maxlength="4000" aria-label="Your question" placeholder="Ask anything…" disabled></textarea>
+      <button type="button" class="think-chip" id="generalThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
       <button type="submit" class="send primary" id="generalSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
     </form>
     <p class="foot" id="generalStatus" role="status">Start fresh keeps searchable history and starts a new context.</p>
@@ -1056,6 +1114,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
               <!-- Web search P2: shown once web search is allowed on the Engine page. -->
               <label class="web-toggle" id="projectWebToggle" hidden><input type="checkbox" id="projectWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
               <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
+              <button type="button" class="think-chip" id="projectThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
               <button type="submit" class="send primary" id="projectSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
             </form>
             <p class="projects-status" id="projectConversationStatus" role="status"></p>
@@ -1106,6 +1165,57 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           </div>
         </form>
       </dialog>
+    </div>
+  </div>
+</section>
+<!-- Planner (user, 2026-12-14), from the approved mockup. Step 1 is tasks and reminders; mail and calendars come next. -->
+<section class="main away" id="plannerPage" aria-labelledby="plannerHeading">
+  <header class="general-head">
+    <div><h1 id="plannerHeading">Planner</h1><p>Tasks and reminders · reminders show as Windows notifications while Spectre Studio is open</p></div>
+  </header>
+  <div class="scroll">
+    <div class="planner-body">
+      <!-- Step 3: the loaded model's suggestions from mail. Nothing is added until a button is clicked. -->
+      <section class="instr" id="plannerFindings" aria-labelledby="plannerFindingsLabel" hidden>
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="plannerFindingsLabel">Found in your mail</span><span class="aside">nothing is added until you click</span></h3>
+        <div class="found" id="plannerFound"></div>
+        <div class="find-bar"><button type="button" class="button" id="plannerFind"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Find events and tasks</button>
+          <p class="foot" id="plannerFindStatus" role="status">Your loaded model reads new mail every 15 minutes while the app is open.</p></div>
+      </section>
+      <section class="instr" aria-labelledby="plannerTasksLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="instr-label" id="plannerTasksLabel">Tasks &amp; reminders</span></h3>
+        <p class="planner-empty" id="plannerEmpty" hidden>No tasks yet. Add one below.</p>
+        <ul class="tasks" id="plannerTasks"></ul>
+        <form class="add-task" id="plannerAdd">
+          <input id="plannerTitle" maxlength="200" placeholder="Add a task, like “Lab 6 report”" aria-label="New task" autocomplete="off">
+          <input type="datetime-local" id="plannerDue" aria-label="Due date and time">
+          <select id="plannerRemind" aria-label="Reminder">
+            <option value="">No reminder</option><option value="0">At the time</option><option value="15">15 min before</option>
+            <option value="60">1 hour before</option><option value="1440">1 day before</option>
+          </select>
+          <button type="submit" class="button">Add</button>
+        </form>
+        <p class="foot" id="plannerStatus" role="status"></p>
+      </section>
+      <!-- Step 2: iCloud mail, read-only. Gmail and Hotmail come later. -->
+      <section class="instr" id="plannerMailPanel" aria-labelledby="plannerMailLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="plannerMailLabel">Mail</span><span class="aside">read-only · nothing is marked read, moved, sent or deleted</span></h3>
+        <form class="mail-connect" id="plannerConnect" hidden>
+          <p>Connect iCloud mail with an <b>app-specific password</b>, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security › App-Specific Passwords. It’s kept in Windows Credential Manager.</p>
+          <div class="add-task">
+            <input type="email" id="plannerAddress" maxlength="254" placeholder="iCloud email address" aria-label="iCloud email address" autocomplete="off">
+            <input type="password" id="plannerPassword" maxlength="256" placeholder="App-specific password" aria-label="App-specific password" autocomplete="off">
+            <button type="submit" class="button primary">Connect</button>
+          </div>
+        </form>
+        <div class="account" id="plannerConnected" hidden>
+          <span class="lamp"></span><span>iCloud · <span id="plannerConnectedAddress"></span></span>
+          <button type="button" class="button" id="plannerCheck">Check mail now</button>
+          <button type="button" class="button" id="plannerDisconnect">Disconnect</button>
+        </div>
+        <ul class="mail-list" id="plannerMail"></ul>
+        <p class="foot" id="plannerMailStatus" role="status"></p>
+      </section>
     </div>
   </div>
 </section>
@@ -1319,8 +1429,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       <p class="files-banner" id="engineOffline" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span></span></p>
       <p class="files-banner" id="engineDamaged" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>The Engine settings file couldn’t be read, so no defaults are saved. Choosing one below saves a new file.</span></p>
       <section class="engine-group" aria-labelledby="engineRolesTitle">
-        <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Changing a default doesn’t load anything. When a feature needs a model that isn’t loaded, Spectre Studio asks first.</span></h2>
+        <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Automatic picks a model for each job and loads it when needed. A feature set to one model asks before loading. Changing a choice loads nothing.</span></h2>
         <div class="role-cards" id="engineRoles"></div>
+        <p class="fit-line" id="engineFit" hidden><span class="instr-label">Memory</span><span class="fit-meter" id="engineFitMeter"></span><span id="engineFitText"></span></p>
       </section>
       <section class="engine-group" aria-labelledby="engineModelsTitle">
         <h2 class="engine-h2"><span class="instr-label" id="engineModelsTitle">Installed models</span><span id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</span></h2>
@@ -2250,6 +2361,7 @@ function showPage(name){
     ['librariesPage','navLibraries'],
     ['generalPage','navGeneral'],
     ['projectsPage','navProjects'],
+    ['plannerPage','navPlanner'],
     ['chatPage','navChat'],
     ['codePage','navCode'],
     ['chatsPage','navChats'],
@@ -2262,6 +2374,14 @@ function showPage(name){
     else $(nav).removeAttribute('aria-current');
   }
   pollGpus();
+  if(name==='codePage') warmModel('code');
+}
+// Load early (M5): an Automatic role's model starts loading before the question is sent. The server only
+// loads what fits beside what's loaded, never unloads, and leaves a specific model alone. If it's busy,
+// this is skipped; the question will load the model itself.
+function warmModel(kind){
+  if(busy||stopped) return;
+  api('model-warm',{for:kind}).catch(()=>{});
 }
 // Open a library or course in Chat. The chat is cleared only if the scope changes.
 function openScope(libraryId,scope){
@@ -2875,8 +2995,27 @@ el.form.addEventListener('submit',e=>{
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
   const image=attached;
   attached=null;
-  ask(question,el.mode.value,[],image);
+  ask(question,el.mode.value,[],image,takeHarder($('thinkHarder')));
 });
+// M8: Think harder is on for one question only. Pressing it toggles; sending reads it and turns it off.
+function takeHarder(chip){
+  const on=chip.getAttribute('aria-pressed')==='true';
+  chip.setAttribute('aria-pressed','false');
+  return on?{harder:true}:{};
+}
+for(const chip of document.querySelectorAll('.think-chip')){
+  chip.onclick=()=>chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));
+}
+// M8: under an answer that didn't think harder, ask the same question again with the Hard questions model.
+// Both answers stay in the thread.
+function offerHarder(turn,again){
+  const tools=make('div','answer-tools'), retry=make('button','button','Retry with the stronger model');
+  retry.type='button';
+  retry.title='Ask again with your Hard questions model';
+  retry.onclick=()=>{if(busy||stopped) return;tools.remove();again()};
+  tools.append(retry);
+  turn.append(tools);
+}
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
 // Put an image back in the composer for a retry, with its own preview, so the one in the thread stays.
@@ -2999,6 +3138,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     if(result.model) label.textContent='Spectre Studio · '+result.model;   // before addSources, which reads it
     const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     showAnswer(reply,result.answer,citations);
+    if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,harder:true}));
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
     online(true);
@@ -3769,6 +3909,7 @@ async function attachImage(file,name=file.name){
   attached={blob:file,url,img,name:name||'Image',size:file.size};
   showAttachment();
   notice(hint);controls();el.question.focus();
+  warmModel('image');
 }
 // Frees the preview as soon as the image is replaced or removed.
 function clearImage(){
@@ -4294,7 +4435,9 @@ $('generalForm').addEventListener('submit',event=>{
   event.preventDefault();
   const question=generalQuestion.value.trim();
   const web=!$('generalWebToggle').hidden&&$('generalWeb').checked;
-  if(!busy&&!stopped&&generalReady&&!generalWebPending&&question) askGeneral(question,web?{web:true}:{});
+  if(!busy&&!stopped&&generalReady&&!generalWebPending&&question){
+    askGeneral(question,{...(web?{web:true}:{}),...takeHarder($('generalThinkHarder'))});
+  }
 });
 // Web search W6. The checkbox shows only once web search is allowed on the Engine page.
 // Shows a page's Web search checkbox while web search is allowed and SearXNG is set up. It starts ticked
@@ -4325,6 +4468,8 @@ async function askGeneral(question,extra){
       return;
     }
     appendGeneral(out.entry,out.model);
+    const answered=$('general-entry-'+out.entry.id);
+    if(answered&&!extra.harder) offerHarder(answered,()=>askGeneral(question,{...extra,phrase:undefined,harder:true}));
     if(out.model) $('generalModel').textContent=out.model;
     generalQuestion.value='';
     searchGeneral();
@@ -4794,6 +4939,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     const base={
       id:activeId,question:question.value.trim(),use_notes:!notesChoice.hidden&&useNotes.checked,
       file:fileChoice.hidden?null:readPath.value.trim()||null,
+      ...takeHarder($('projectThinkHarder')),   // M8: in base, so a web phrase step keeps it
     };
     askProject(base,!$('projectWebToggle').hidden&&$('projectWeb').checked?{web:true}:{});
   });
@@ -4812,6 +4958,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
       useNotes.checked=false;
       readPath.value='';
       appendTurn(out.entry,out.model);
+      if(!base.harder) offerHarder(thread.lastElementChild,()=>askProject({...base,harder:true},{...extra,phrase:undefined}));
       question.value='';
       if(out.web_error) setStatus('Answered without the web. '+out.web_error,false,conversationStatus);
     },'',conversationStatus);
@@ -5363,28 +5510,45 @@ let engine=null, engineCheckedAt=0, engineSaved='', engineAsking=false, ejectMod
 const engineRoleInfo={
   chat:['Chat','Explain and Solve','Any chat model'],
   image:['Image questions','Attached images in Chat','Needs vision'],
-  code:['Code assistant','The Code page','Tool use, for folders']
+  code:['Code assistant','The Code page','Tool use, for folders'],
+  planner:['Planner','Finds events and tasks in your mail','Reads mail in the background'],
+  hard:['Hard questions','Think harder','For Think harder']
 };
+const engineRoleOrder=Object.keys(engineRoleInfo);
+// Automatic (M6): the model a role's preferred order gives now: the first one in the list that can do the
+// job. The server also skips one that can't fit; the page can't tell that ahead. "Keep loaded" models are
+// never used.
+function engineAutoPick(role){
+  const list=(engine.preferred?.[role]||[]).map(id=>engine.models.find(model=>model.id===id)).filter(model=>model&&!model.keep_loaded);
+  return list.find(model=>role!=='image'||model.vision===true)||null;
+}
 function engineName(){return engine?.backend?.name||backendName||'the model backend'}
 function engineMessage(text,error=false){$('engineMessage').textContent=text;$('engineMessage').classList.toggle('error',error)}
 function engineList(words){return words.length>1?words.slice(0,-1).join(', ')+' and '+words.at(-1):words[0]||''}
 function engineNumber(n){return typeof n==='number'?n.toLocaleString():''}
 // The model each feature uses now, the way answers pick it: Chat takes the sidebar's pick for this
 // session over its default, and Code without a default of its own uses Chat's model.
+// Planner and Hard questions without a choice of their own use Chat's model too, and an Automatic role
+// uses what its preferred order gives.
 function engineUses(){
   const installed=new Set(engine.models.map(model=>model.id)), roles=engine.roles;
-  const chat=engine.chat_choice&&installed.has(engine.chat_choice)?engine.chat_choice:roles.chat.model;
-  return {chat,image:roles.image.model,code:roles.code.source==='saved'?roles.code.model:chat};
+  const own=role=>roles[role].source==='saved'||roles[role].source==='auto';
+  const pick=role=>roles[role].source==='auto'?engineAutoPick(role)?.id||null:roles[role].model;
+  const chat=engine.chat_choice&&installed.has(engine.chat_choice)?engine.chat_choice:pick('chat');
+  return {chat,image:pick('image'),...Object.fromEntries(['code','planner','hard'].map(role=>[role,own(role)?pick(role):chat]))};
 }
-function engineUsedBy(id,uses){return ['chat','image','code'].filter(role=>uses[role]===id).map(role=>engineRoleInfo[role][0])}
+function engineUsedBy(id,uses){return engineRoleOrder.filter(role=>uses[role]===id).map(role=>engineRoleInfo[role][0])}
 function engineLabel(model){return [model.name,model.params,model.keep_loaded?'kept loaded for another app':''].filter(Boolean).join(' · ')}
 function engineRoleState(role,model,uses){
-  if(!model) return ['','Not chosen',role==='code'?'Chat has no model either':'Choose one here'];
+  const source=engine.roles[role].source, automatic=source==='auto'&&!(role==='chat'&&engine.chat_choice);
+  if(!model&&automatic) return ['','Nothing to pick','Automatic · add a model to the list below'];
+  if(!model) return ['','Not chosen',role!=='chat'&&role!=='image'?'Chat has no model either':'Choose one here'];
   const [dot,main]=model.state==='loaded'?[' on','Loaded']:model.state==='loading'?[' load','Loading']:
     model.state==='not-loaded'?['','Not loaded']:['','State unknown'];
-  const source=engine.roles[role].source;
   const small=role==='chat'&&engine.chat_choice===model.id?'Picked in the sidebar for this session':
-    role==='code'&&source!=='saved'?'No default · uses Chat’s model':
+    automatic?(model.state==='loaded'?'Automatic · in use now, nothing loads':
+      role==='planner'?'Automatic · loads when it fits, never unloads for background checks':'Automatic · loads when needed'):
+    role!=='chat'&&role!=='image'&&source!=='saved'?'No default · uses Chat’s model':
     source==='loaded'?'No default · the one loaded model':
     role!=='chat'&&model.id===uses.chat?'Same as Chat':
     model.state==='not-loaded'?'Asks before loading':'';   // the card's gauge line shows the context (D4)
@@ -5398,7 +5562,7 @@ function engineWarnings(role,model,uses){
       model?name+' uses the one loaded model, '+model.name+', until you choose another.':'Choose another.';
     warnings.push('Your saved '+name+' model '+why+'. '+now);
   }
-  if(role==='chat'&&!model){
+  if(role==='chat'&&!model&&engine.roles.chat.source!=='auto'){
     const loaded=engine.models.filter(item=>item.state==='loaded'&&!item.keep_loaded).length;
     warnings.push(loaded>1?loaded+' models are loaded and Chat has no default, so choose one. Choosing doesn’t load or unload anything.':
       'No model is loaded and Chat has no default. Choose one, and Chat asks before loading it.');
@@ -5414,7 +5578,7 @@ function engineWarnings(role,model,uses){
 }
 function showEngineRoles(){
   const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
-  $('engineRoles').replaceChildren(...['chat','image','code'].map(role=>{
+  $('engineRoles').replaceChildren(...engineRoleOrder.map(role=>{
     const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('section','role instr role-card');
     row.dataset.role=role;
     // Redesign D4: a card per feature. Its heading names the feature and what it needs.
@@ -5429,12 +5593,14 @@ function showEngineRoles(){
         option.disabled=blocked;
         return option;
       }));
-      if(!model){
+      const automatic=engine.roles[role].source==='auto'&&!(role==='chat'&&engine.chat_choice);
+      if(!model&&!automatic){
         const none=new Option(engine.models.length?'Choose a model…':'No models installed','');
         none.disabled=true;
         pick.prepend(none);
       }
-      pick.value=model?id:'';
+      pick.prepend(new Option('Automatic','auto'));   // M6: picks from the preferred order below
+      pick.value=automatic?'auto':model?id:'';
       pick.addEventListener('change',()=>saveEngineRole(role,pick.value));
     }else{
       pick.append(new Option(id||'Not chosen',id||''));
@@ -5451,7 +5617,8 @@ function showEngineRoles(){
       const [dot,main,small]=engineRoleState(role,model,uses), line=make('div','val');
       line.append(make('span','dot'+dot),main);
       words.append(line);
-      if(model) words.append(make('span','mono',(loadedContext!==null?engineNumber(loadedContext)+' loaded · ':'')+
+      if(model&&engine.roles[role].source==='auto') words.append(make('span','mono','Now: '+model.name));
+      else if(model) words.append(make('span','mono',(loadedContext!==null?engineNumber(loadedContext)+' loaded · ':'')+
         (typeof model.max_context==='number'?'max '+engineNumber(model.max_context):'max not reported')));
       words.append(make('small','',small||detail));
     }else{
@@ -5461,6 +5628,7 @@ function showEngineRoles(){
     }
     state.append(words);
     row.append(head,box,state);
+    if(online&&engine.roles[role].source==='auto') row.append(enginePrefs(role,byId));
     if(online) for(const text of engineWarnings(role,model,uses)){
       const warn=make('p','role-warn');
       warn.append(icon('alert'),make('span','',text));
@@ -5468,6 +5636,74 @@ function showEngineRoles(){
     }
     return row;
   }));
+}
+// M6: an Automatic role's preferred order. Up, down, remove and Add each save the whole order at once;
+// none of them loads or unloads anything.
+function engineGb(bytes){return typeof bytes==='number'?(bytes/1e9).toFixed(1)+' GB':'size unknown'}
+function enginePrefs(role,byId){
+  const title=engineRoleInfo[role][0], list=engine.preferred?.[role]||[], box=make('div','prefs');
+  box.append(make('span','instr-label','Preferred order'));
+  if(list.length){
+    const ol=document.createElement('ol');
+    ol.append(...list.map((id,at)=>{
+      const model=byId.get(id), name=model?model.name:id, li=document.createElement('li'), tools=make('span','row-tools');
+      const facts=model?[engineGb(model.size),model.vision===true?'vision':'',model.tools===true?'tools':'',
+        model.keep_loaded?'kept loaded, skipped':''].filter(Boolean).join(' · '):'not installed, skipped';
+      const moved=(to)=>{const next=[...list];next.splice(at,1);next.splice(to,0,id);return next};
+      for(const [mark,label,next,off] of [['↑','Move '+name+' up',moved(at-1),at===0],
+        ['↓','Move '+name+' down',moved(at+1),at===list.length-1],['×','Remove '+name,list.filter(item=>item!==id),false]]){
+        const button=make('button','icon-button',mark);
+        button.type='button';button.disabled=off;button.setAttribute('aria-label',label);button.title=label;
+        button.onclick=()=>saveEnginePreferred(role,next);
+        tools.append(button);
+      }
+      li.append(make('span','order',String(at+1)),make('b','',name),make('span','mono',facts),tools);
+      return li;
+    }));
+    box.append(ol);
+  }else{
+    box.append(make('p','empty','Add a model, so Automatic has one to pick. It tries them in this order.'));
+  }
+  const add=document.createElement('select'), addBox=make('div','pick-box add-pref');
+  add.setAttribute('aria-label','Add a model to '+title);
+  add.append(new Option('Add a model…',''),...engine.models
+    .filter(model=>!list.includes(model.id)&&!model.keep_loaded&&(role!=='image'||model.vision===true))
+    .map(model=>new Option(model.name+' · '+engineGb(model.size),model.id)));
+  add.disabled=add.options.length===1||list.length>=10;
+  add.addEventListener('change',()=>{if(add.value) saveEnginePreferred(role,[...list,add.value])});
+  addBox.append(add,icon('chevron','chevron'));
+  box.append(addBox);
+  return box;
+}
+async function saveEnginePreferred(role,models){
+  engineMessage('Saving…');
+  try{
+    showEngine(await api('engine-preferred',{role,models}));
+    engineMessage('');
+  }catch(error){
+    showEngine(engine);   // the list goes back to what is saved
+    engineMessage(error.message,true);
+  }
+}
+// M6: what the loaded models take, against what Automatic lets them use together.
+function showEngineFit(){
+  const line=$('engineFit'), online=engine.backend.online;
+  line.hidden=!online||!engineRoleOrder.some(role=>engine.roles[role]?.source==='auto');
+  if(line.hidden) return;
+  const loaded=engine.models.filter(model=>model.state==='loaded'), budget=engine.memory?.budget;
+  const used=loaded.reduce((sum,model)=>sum+(model.size||0),0);
+  $('engineFitMeter').replaceChildren(...(budget?loaded.map((model,at)=>{
+    const bar=make('i',at%2?'b':'');
+    bar.style.width=Math.min(100,100*(model.size||0)/budget).toFixed(1)+'%';
+    bar.title=model.name;
+    return bar;
+  }):[]));
+  const parts=loaded.map(model=>model.name+' '+engineGb(model.size)).join(' + ');
+  const total=loaded.length>1?parts+' = '+engineGb(used):loaded.length?parts:'Nothing loaded';
+  $('engineFitText').textContent=budget?
+    total+', of '+engineGb(budget)+' for models in graphics memory and RAM. Automatic loads only what fits, and '+
+      'unloads a model only when there isn’t room. Keep loaded models are never unloaded.':
+    total+'. The memory isn’t known, so Automatic loads one large model at a time, as before.';
 }
 function engineBadge(state){
   const [cls,mark,text]=state==='loaded'?['b-indexed','check','Loaded']:state==='loading'?['b-new','refresh','Loading']:
@@ -5538,6 +5774,7 @@ function showEngine(out){
   $('engineDamaged').hidden=!out.damaged;
   $('engineModelsTitle').textContent='Installed in '+name;
   showEngineRoles();
+  showEngineFit();
   showEngineModels();
   const embedder=$('engineEmbedder');
   embedder.replaceChildren(make('strong','',out.embedder.model.split('/').at(-1)),make('span','','Runs inside Spectre Studio, not '+name),
@@ -5845,6 +6082,140 @@ $('quit').onclick=async()=>{
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
+// Planner (user, 2026-12-14): tasks and reminders. The server keeps them in the Windows profile and shows
+// each reminder as a Windows notification while the app is open. Mail and calendars come in later steps.
+{
+  const list=$('plannerTasks'), form=$('plannerAdd'), title=$('plannerTitle'), due=$('plannerDue'), remind=$('plannerRemind');
+  const say=(text,error=false)=>{$('plannerStatus').textContent=text;$('plannerStatus').classList.toggle('error',error)};
+  const reminders={0:'at the time',15:'15 min before',60:'1 hour before',1440:'1 day before'};
+  const when=text=>{
+    const moment=new Date(text);
+    return moment.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' · '+
+      moment.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  };
+  function showTasks(tasks){
+    $('plannerEmpty').hidden=tasks.length>0;
+    list.replaceChildren(...tasks.map(task=>{
+      const row=make('li',task.done?'ticked':''), tick=make('input'), text=make('span',''), stamp=make('span','due'), drop=make('button','task-delete');
+      row.dataset.id=task.id;
+      tick.type='checkbox';tick.checked=task.done;tick.setAttribute('aria-label',(task.done?'Mark not done: ':'Mark done: ')+task.title);
+      tick.onchange=()=>change(api('planner-task-set',{id:task.id,done:tick.checked}));
+      text.append(task.title);
+      if(task.remind!==null&&!task.done) text.append(make('small','','Reminder '+reminders[task.remind]));
+      stamp.textContent=task.done?'Done':task.due?when(task.due):'';
+      // Due within a day: shown in amber, like the mockup.
+      if(!task.done&&task.due) stamp.classList.toggle('soon',new Date(task.due)-Date.now()<864e5);
+      drop.type='button';drop.title='Delete';drop.setAttribute('aria-label','Delete: '+task.title);drop.append(icon('trash'));
+      drop.onclick=()=>change(api('planner-task-delete',{id:task.id}));
+      row.append(tick,text,stamp,drop);
+      return row;
+    }));
+  }
+  async function load(){
+    try{showTasks((await api('planner-tasks')).tasks);say('')}
+    catch(error){say(error.message,true)}
+  }
+  // After any change, list again so the order matches the server's.
+  async function change(request){
+    try{await request;await load();return true}
+    catch(error){say(error.message,true);return false}
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const added=await change(api('planner-task-add',{title:title.value,due:due.value||null,
+      remind:remind.value===''?null:Number(remind.value)}));
+    if(added){form.reset();title.focus()}
+  };
+  title.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
+
+  // Step 2: iCloud mail, read-only. The password is sent once, to connect, and the box is cleared after.
+  const connectForm=$('plannerConnect'), address=$('plannerAddress'), password=$('plannerPassword'), mailList=$('plannerMail');
+  const sayMail=(text,error=false)=>{$('plannerMailStatus').textContent=text;$('plannerMailStatus').classList.toggle('error',error)};
+  function showAccount(accounts){
+    const icloud=accounts.find(account=>account.kind==='icloud');
+    connectForm.hidden=icloud.connected;
+    $('plannerConnected').hidden=!icloud.connected;
+    $('plannerConnectedAddress').textContent=icloud.address;
+    $('plannerFindings').hidden=!icloud.connected;
+    if(!icloud.connected) mailList.replaceChildren();
+    return icloud.connected;
+  }
+  // Step 3: the model's suggestions. Mail text is untrusted, so every part is shown as text only.
+  const sayFind=text=>{$('plannerFindStatus').textContent=text};
+  function showFindings(findings){
+    const kinds={event:'Event',task:'Due'};
+    $('plannerFound').replaceChildren(...findings.filter(found=>found.status!=='dismissed').map(found=>{
+      const card=make('article','find'+(found.status==='new'?'':' done')), top=make('div','find-top'), what=make('p','find-what');
+      top.append(make('span','acct icloud','iCloud'),make('b','',found.sender),' · '+found.subject);
+      what.append(kinds[found.kind]+': ',make('b','',found.title),found.due?' · '+when(found.due):'');
+      card.append(top,what);
+      if(found.quote) card.append(make('p','quote','“'+found.quote+'”'));
+      if(found.status==='added') card.append(make('p','done-line','✓ Added to your tasks'));
+      else{
+        const acts=make('div','find-acts');
+        for(const [label,action] of [['Make a task','task'],['Dismiss','dismiss']]){
+          const button=make('button','button'+(action==='task'?' primary':''),label);
+          button.type='button';
+          button.onclick=async()=>{
+            try{const out=await api('planner-finding-act',{id:found.id,action});showFindings(out.findings);if(out.task) await load()}
+            catch(error){sayFind(error.message)}
+          };
+          acts.append(button);
+        }
+        card.append(acts);
+      }
+      return card;
+    }));
+  }
+  async function loadFindings(){
+    try{showFindings((await api('planner-findings')).findings)}catch(error){sayFind(error.message)}
+  }
+  $('plannerFind').onclick=async()=>{
+    const button=$('plannerFind');
+    button.disabled=true;
+    sayFind('Your local model is reading new mail…');
+    try{
+      const out=await api('planner-scan',{kind:'icloud'});
+      showFindings(out.findings);
+      sayFind(out.read?'Read '+out.read+' new message'+(out.read===1?'':'s')+'.':'No new mail to read.');
+    }catch(error){sayFind(error.message)}
+    finally{button.disabled=false}
+  };
+  // Mail text is untrusted, so it's only ever shown as text.
+  async function checkMail(){
+    sayMail('Reading iCloud mail…');
+    try{
+      const {mail}=await api('planner-mail',{kind:'icloud'});
+      mailList.replaceChildren(...mail.slice(0,10).map(note=>{
+        const row=make('li'), stamp=make('time');
+        if(note.date){stamp.dateTime=note.date;stamp.textContent=new Date(note.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+        row.append(make('b','',note.subject||'(no subject)'),stamp,make('small','',note.sender));
+        return row;
+      }));
+      sayMail(mail.length?'Newest '+Math.min(mail.length,10)+' messages. Finding events and tasks in them comes next.':'Your inbox is empty.');
+    }catch(error){sayMail(error.message,true)}
+  }
+  async function loadAccounts(){
+    try{if(showAccount((await api('planner-accounts')).accounts)){await loadFindings();await checkMail()}else sayMail('')}
+    catch(error){sayMail(error.message,true)}
+  }
+  connectForm.onsubmit=async event=>{
+    event.preventDefault();
+    sayMail('Signing in to iCloud…');
+    try{
+      const {accounts}=await api('planner-account-connect',{kind:'icloud',address:address.value,password:password.value});
+      password.value='';
+      if(showAccount(accounts)) await checkMail();
+    }catch(error){sayMail(error.message,true)}
+  };
+  password.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();connectForm.requestSubmit()}});
+  $('plannerCheck').onclick=checkMail;
+  $('plannerDisconnect').onclick=async()=>{
+    try{showAccount((await api('planner-account-disconnect',{kind:'icloud'})).accounts);sayMail('Disconnected. The password was removed from Windows Credential Manager.')}
+    catch(error){sayMail(error.message,true)}
+  };
+  $('navPlanner').onclick=()=>{showPage('plannerPage');load();loadAccounts()};
+}
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>

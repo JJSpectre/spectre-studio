@@ -22,6 +22,10 @@ import study_chat  # noqa: E402
 from model_backends import BackendError  # noqa: E402
 
 
+# Every role, none chosen. Planner and Hard questions joined Chat, Image questions and Code on 2026-12-14.
+NO_ROLES = dict.fromkeys(study_chat.ENGINE_ROLES)
+
+
 class EngineSettingsFile(unittest.TestCase):
     def setUp(self):
         self._temp = tempfile.TemporaryDirectory(prefix="spectre-engine-test-")
@@ -35,15 +39,15 @@ class EngineSettingsFile(unittest.TestCase):
 
     def test_missing_file_means_nothing_chosen(self):
         settings = study_chat.load_engine_settings()
-        self.assertEqual(settings, {"roles": {"chat": None, "image": None, "code": None},
-                                    "keep_loaded": [], "damaged": False})
+        self.assertEqual(settings, {"roles": dict.fromkeys(study_chat.ENGINE_ROLES), "keep_loaded": [],
+                                    "damaged": False, "preferred": {role: [] for role in study_chat.ENGINE_ROLES}})
 
     def test_saved_choices_come_back(self):
         study_chat.save_engine_settings({"roles": {"chat": "maker/alpha-12b", "image": "maker/alpha-12b",
                                                    "code": None},
                                          "keep_loaded": ["maker/beta-3b", "maker/beta-3b"]})
         settings = study_chat.load_engine_settings()
-        self.assertEqual(settings["roles"], {"chat": "maker/alpha-12b", "image": "maker/alpha-12b", "code": None})
+        self.assertEqual(settings["roles"], {**NO_ROLES, "chat": "maker/alpha-12b", "image": "maker/alpha-12b"})
         self.assertEqual(settings["keep_loaded"], ["maker/beta-3b"])
         self.assertFalse(settings["damaged"])
         self.assertEqual(list(self.file.parent.glob(".*saving")), [])   # no temporary file left behind
@@ -54,14 +58,14 @@ class EngineSettingsFile(unittest.TestCase):
                 self.file.write_text(content, encoding="utf-8")
                 settings = study_chat.load_engine_settings()
                 self.assertTrue(settings["damaged"])
-                self.assertEqual(settings["roles"], {"chat": None, "image": None, "code": None})
+                self.assertEqual(settings["roles"], NO_ROLES)
 
     def test_invalid_entries_are_ignored(self):
         self.file.write_text(json.dumps({
             "roles": {"chat": 7, "image": "", "code": "maker/alpha-12b", "other": "maker/x"},
             "keep_loaded": ["maker/beta-3b", 5, "", None]}), encoding="utf-8")
         settings = study_chat.load_engine_settings()
-        self.assertEqual(settings["roles"], {"chat": None, "image": None, "code": "maker/alpha-12b"})
+        self.assertEqual(settings["roles"], {**NO_ROLES, "code": "maker/alpha-12b"})
         self.assertEqual(settings["keep_loaded"], ["maker/beta-3b"])
         self.assertFalse(settings["damaged"])
 
@@ -199,12 +203,14 @@ class EngineRoles(EngineCase):
         self.backend()
         self.assertEqual({role: (value["model"], value["source"]) for role, value in self.roles().items()},
                          {"chat": ("maker/beta-3b", "saved"), "image": ("maker/alpha-12b", "saved"),
-                          "code": ("maker/beta-3b", "saved")})
+                          "code": ("maker/beta-3b", "saved"),
+                          # Planner and Hard questions (2026-12-14) have no saved choice here.
+                          "planner": ("maker/alpha-12b", "loaded"), "hard": ("maker/alpha-12b", "loaded")})
 
     def test_nothing_saved_uses_the_one_loaded_model(self):
         self.backend()
         self.assertEqual({role: (value["model"], value["source"]) for role, value in self.roles().items()},
-                         {role: ("maker/alpha-12b", "loaded") for role in ("chat", "image", "code")})
+                         {role: ("maker/alpha-12b", "loaded") for role in study_chat.ENGINE_ROLES})
 
     def test_several_or_no_loaded_models_ask_to_choose(self):
         for states in ({"maker/alpha-12b": "loaded", "maker/beta-3b": "loaded"},
@@ -297,8 +303,9 @@ class EngineChoices(EngineRoute):
         self.save({"chat": "maker/alpha-12b", "image": "maker/alpha-12b"}, keep=["maker/beta-3b"])
         self.backend()
         self.choose("/api/engine-role", role="code", model="maker/gamma-7b")
-        self.assertEqual(self.saved(), {"roles": {"chat": "maker/alpha-12b", "image": "maker/alpha-12b",
-                                                  "code": "maker/gamma-7b"}, "keep_loaded": ["maker/beta-3b"]})
+        self.assertEqual(self.saved(), {"roles": {**NO_ROLES, "chat": "maker/alpha-12b", "image": "maker/alpha-12b",
+                                                  "code": "maker/gamma-7b"}, "keep_loaded": ["maker/beta-3b"],
+                                        "preferred": {role: [] for role in study_chat.ENGINE_ROLES}})
 
     def test_bad_choices_are_refused_and_nothing_is_saved(self):
         self.backend()
@@ -390,8 +397,9 @@ class AskFirstLoading(EngineChoices):
                                          "state": "not-loaded", "roles": []})
         self.assertEqual(plan["unload"], [
             {"id": "maker/alpha-12b", "name": "Alpha 12B", "size": 1_000_000_000, "state": "loaded",
-             # Code isn't saved, so it uses the one loaded model (delta is "Keep loaded").
-             "roles": ["Chat", "Image questions", "Code assistant"], "checked": True},
+             # Code, Planner and Hard questions aren't saved, so they use the one loaded model
+             # (delta is "Keep loaded").
+             "roles": ["Chat", "Image questions", "Code assistant", "Planner", "Hard questions"], "checked": True},
             {"id": "maker/delta-1b", "name": "Delta 1B", "size": 1_000_000_000, "state": "loaded",
              "roles": [], "checked": False}])   # "Keep loaded" starts unchecked; gamma is only loading
         self.assertEqual(fake.changes(), [])

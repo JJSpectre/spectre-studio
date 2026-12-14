@@ -51,7 +51,8 @@ class GeneralRouteTests(RouteCase):
 
         with patch.object(study_chat, "answer_model", wraps=study_chat.answer_model) as choose:
             sent = self.post("/api/general-ask", {"question": "  Follow-up  "})
-        choose.assert_called_once_with("chat", study_chat.CHAT_CHOICE)
+        # Through question_model (M8): Chat's model, since the question wasn't sent with Think harder.
+        choose.assert_called_once_with("chat", study_chat.CHAT_CHOICE, need_vision=False)
         self.assertEqual(sent["status"], 200)
         self.assertEqual(sent["value"]["model"], "Fake 8B")
         payload, = self.payloads

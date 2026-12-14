@@ -19,7 +19,11 @@ Read docs/private/HANDOFF.md and docs/private/DESIGN_SPEC.md before doing anythi
    - Page tests start the real server, whose root holds the real notes, index and saved chats, so they always run on a
      scratch copy of the branch files.
    - Never change the real notes, index or saved chats while testing.
-5. **Never load, switch or eject a model in LM Studio without asking.** Use a model the user already loaded, or mock it.
+5. **Spectre Studio may load and switch models automatically** when a role is set to Automatic. It shows which model
+   it's loading and why, never ejects a "Keep loaded" model, and never loads more than fits in VRAM and RAM. A role set
+   to a specific model still asks first. Claude may load and eject models in LM Studio for tests the user has approved;
+   otherwise use a model the user already loaded, or mock it. (Changed by the user on 2026-12-14; it used to be "never
+   load, switch or eject a model without asking".)
 6. **Private data stays out of Git.** Notes, the index, saved chats, file lists, logs and `docs/private/` are ignored.
    Check `.gitignore` before adding anything that could hold them.
 7. **The assistant commits and pushes** finished, approved and tested steps on the working branch, with a message that
