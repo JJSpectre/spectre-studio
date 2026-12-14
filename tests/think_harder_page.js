@@ -42,7 +42,7 @@
     const question = $('generalQuestion'), send = $('generalSend'), chip = $('generalThinkHarder');
     const thread = $('generalThread');
     const answers = () => thread.querySelectorAll('.turn .answer:not(.error)').length;
-    const retries = () => [...thread.querySelectorAll('.answer-tools button')];
+    const retries = () => [...thread.querySelectorAll('.answer-tools > button')];   // not the rating thumbs
 
     // Think harder: pressed for one question, sent with it, then off again. A harder answer offers no retry.
     chip.click();

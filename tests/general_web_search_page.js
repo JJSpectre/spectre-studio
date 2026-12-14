@@ -98,6 +98,26 @@
     const plain = [...document.querySelectorAll('#generalThread .turn')].at(-1);
     check(!plain.querySelector('.web-sources'), 'Don’t search still shows web sources');
 
+    // Think harder goes through the phrase card: the approved search is still asked with harder (2026-12-14).
+    const asked = [], originalFetch = window.fetch;
+    window.fetch = async function (input, init) {
+      const request = new Request(input, init);
+      if (new URL(request.url).pathname === '/api/general-ask') asked.push(await request.clone().json());
+      return originalFetch.call(window, input, init);
+    };
+    try {
+      $('generalThinkHarder').click();
+      await send('A hard question for the web');
+      await waitFor(() => shown($('generalWebAsk')), 'The phrase card did not appear for Think harder');
+      $('generalWebGo').click();
+      await waitFor(() => document.querySelectorAll('#generalThread .turn').length === before + 2,
+        'The Think harder search did not answer');
+      check(asked.length === 2 && asked[0].harder === true && asked[1].harder === true && asked[1].phrase,
+        'Think harder was dropped at the phrase step: ' + JSON.stringify(asked));
+    } finally {
+      window.fetch = originalFetch;
+    }
+
     // SearXNG can't start: the problem card offers to answer without web search.
     await post('/test-web-down');
     await send('A question while Docker is down');
@@ -108,7 +128,7 @@
     check(question().value === 'A question while Docker is down', 'The question was lost');
     $('generalWebWithout').click();
     await waitFor(() => !$('generalWebProblem') &&
-      document.querySelectorAll('#generalThread .turn').length === before + 2, 'Answering without web failed');
+      document.querySelectorAll('#generalThread .turn').length === before + 3, 'Answering without web failed');
 
     check(document.documentElement.scrollWidth <= innerWidth, 'The page scrolls sideways');
     result.textContent = 'PASS';

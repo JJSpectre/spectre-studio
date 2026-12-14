@@ -589,6 +589,25 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .think-chip[aria-pressed="true"]{border-color:var(--cyan);background:#0e2a3a;color:var(--cyan)}
 .think-chip:disabled{opacity:.5;cursor:default}
 .answer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
+/* Learning from your ratings (2026-12-14), from the approved mockup. */
+.rate{display:inline-flex;gap:4px}
+.rate .icon-button{width:30px;height:28px;display:inline-grid;place-items:center}
+.rate .icon-button .icon{width:15px;height:15px}
+.rate .icon-button[aria-pressed="true"]{border-color:var(--cyan);background:#0e2a3a;color:var(--cyan)}
+.rate .icon-button.bad[aria-pressed="true"]{border-color:var(--warn);background:#2a1f08;color:var(--warn)}
+.why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.why .mono{color:var(--muted);font-size:12px}
+.why .think-chip{font-size:12px;padding:3px 9px}
+.learned{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--edge);font-size:13px}
+.learned .score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;color:var(--quiet)}
+.learned .score b{overflow:hidden;color:var(--ink);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.learned .score span{font:12px var(--mono)}
+.suggest{display:grid;gap:8px;padding:8px 10px;border:1px solid var(--cyan);border-radius:8px;background:#0b2230}
+.suggest .acts{display:flex;flex-wrap:wrap;gap:8px}.suggest .button{padding:4px 10px;font-size:12.5px}
+.ratings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+.ratings-grid .stat{display:grid;align-content:start;gap:8px;font-size:13px}.ratings-grid small{color:var(--quiet);line-height:1.45}
+.ratings-grid .nums{display:flex;flex-wrap:wrap;gap:18px;font:600 20px var(--mono);color:var(--ink)}
+.ratings-grid .nums small{display:block;font:11px var(--mono)}
+.ratings-grid .acts{display:flex;flex-wrap:wrap;gap:8px}
 .role-card .pick-box{margin-bottom:10px}.role-card select{width:100%;max-width:none;padding-left:14px}
 .role-read{display:flex;align-items:center;gap:12px}.role-read .words{display:grid;gap:1px;min-width:0}
 .role-read .val{display:flex;align-items:center;gap:7px;font-weight:600}.role-read .mono{font-size:12px}.role-read small{color:var(--muted);font-size:11.5px}
@@ -850,6 +869,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M12 11h.01"/><path d="M16 11h.01"/><path d="M8 11h.01"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-thumb-up" viewBox="0 0 24 24"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+<symbol id="i-thumb-down" viewBox="0 0 24 24"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
 <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
@@ -1386,6 +1407,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
              accept=".py,.js,.ts,.jsx,.tsx,.java,.c,.h,.cpp,.hpp,.cs,.rs,.go,.rb,.php,.sql,.html,.css,.json,.sh,.ps1">
       <textarea id="codeQuestion" rows="1" maxlength="4000" aria-label="Your coding question"
                 placeholder="Ask a coding question…"></textarea>
+      <button type="button" class="think-chip" id="codeThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
       <button type="submit" class="send primary" aria-label="Ask" title="Ask" disabled>
         <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
       </button>
@@ -1463,6 +1485,17 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
         <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Automatic picks a model for each job and loads it when needed. A feature set to one model asks before loading. Changing a choice loads nothing.</span></h2>
         <div class="role-cards" id="engineRoles"></div>
         <p class="fit-line" id="engineFit" hidden><span class="instr-label">Memory</span><span class="fit-meter" id="engineFitMeter"></span><span id="engineFitText"></span></p>
+      </section>
+      <!-- Learning from your ratings (2026-12-14): the thumbs under answers, kept on this PC. -->
+      <section class="engine-group" aria-labelledby="ratingsTitle">
+        <h2 class="engine-h2"><span class="instr-label" id="ratingsTitle">Your ratings</span><span>Kept on this PC. Nothing is sent anywhere.</span></h2>
+        <div class="ratings-grid">
+          <div class="instr stat"><span class="instr-label">Saved so far</span><div class="nums" id="ratingsTotals"></div>
+            <small>A later step can use these to teach a small model on this PC. Only the question, the answer, the model and the rating are kept: no notes and no saved chats.</small>
+            <div class="acts"><button type="button" class="button" id="ratingsExport">Export for training (JSONL)</button><button type="button" class="button" id="ratingsClear">Clear ratings…</button></div></div>
+          <div class="instr stat"><span class="instr-label">How suggestions work</span>
+            <small>Rate answers with the thumbs under them. Once a feature has 10 ratings in the last 30 days, its card above offers to move a model in its Preferred order to first when you rated it clearly better: at least 20 points, with 5 ratings each. Nothing reorders by itself, and “Not now” hides the offer until 10 more ratings come in.</small></div>
+        </div>
       </section>
       <section class="engine-group" aria-labelledby="engineModelsTitle">
         <h2 class="engine-h2"><span class="instr-label" id="engineModelsTitle">Installed models</span><span id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</span></h2>
@@ -3040,12 +3073,55 @@ for(const chip of document.querySelectorAll('.think-chip')){
 // M8: under an answer that didn't think harder, ask the same question again with the Hard questions model.
 // Both answers stay in the thread.
 function offerHarder(turn,again){
-  const tools=make('div','answer-tools'), retry=make('button','button','Retry with the stronger model');
+  const tools=answerTools(turn), retry=make('button','button','Retry with the stronger model');
   retry.type='button';
   retry.title='Ask again with your Hard questions model';
-  retry.onclick=()=>{if(busy||stopped) return;tools.remove();again()};
+  retry.onclick=()=>{if(busy||stopped) return;retry.remove();again()};
   tools.append(retry);
-  turn.append(tools);
+}
+// The row under an answer: rating buttons, then Retry with the stronger model.
+function answerTools(turn){return turn.querySelector(':scope>.answer-tools')||turn.appendChild(make('div','answer-tools'))}
+// Learning from your ratings (2026-12-14): a thumbs up and down under a new answer. Clicking a pressed one takes
+// the rating back; a thumbs down offers a reason. info is the reply's rate: the model and role that answered.
+const RATE_REASONS=['Wrong','Not from my notes','Too long','Missed the question'];
+function rateAnswer(turn,page,question,answer,info){
+  if(!info||typeof answer!=='string') return;
+  const key=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);
+  const box=make('span','rate'), why=make('div','why'), note=make('p','foot error');
+  box.setAttribute('role','group');box.setAttribute('aria-label','Rate this answer');
+  why.hidden=note.hidden=true;
+  let rating=null, reason=null;
+  const button=(name,label,cls)=>{
+    const node=make('button','icon-button'+cls);
+    node.type='button';node.title=label;node.setAttribute('aria-label',label);node.append(icon(name));
+    return node;
+  };
+  const good=button('thumb-up','Good answer',''), bad=button('thumb-down','Bad answer',' bad');
+  const chips=RATE_REASONS.map(text=>{
+    const chip=make('button','think-chip',text);
+    chip.type='button';
+    chip.onclick=()=>save('bad',reason===text?null:text);
+    return chip;
+  });
+  why.append(make('span','mono','What was wrong?'),...chips);
+  function show(){
+    good.setAttribute('aria-pressed',String(rating==='good'));
+    bad.setAttribute('aria-pressed',String(rating==='bad'));
+    for(const chip of chips) chip.setAttribute('aria-pressed',String(chip.textContent===reason));
+    why.hidden=rating!=='bad';
+  }
+  async function save(next,nextReason=null){
+    note.hidden=true;
+    try{({rating,reason}=await api('rate',{key,page,question,answer,...info,rating:next,reason:nextReason}))}
+    catch(error){note.textContent=error.message;note.hidden=false}
+    show();
+  }
+  good.onclick=()=>save(rating==='good'?null:'good');
+  bad.onclick=()=>save(rating==='bad'?null:'bad');
+  box.append(good,bad);
+  show();
+  answerTools(turn).prepend(box);
+  answerTools(turn).after(why,note);
 }
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
@@ -3169,6 +3245,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     if(result.model) label.textContent='Spectre Studio · '+result.model;   // before addSources, which reads it
     const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     showAnswer(reply,result.answer,citations);
+    rateAnswer(turn,'chat',question,result.answer,result.rate);
     if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,harder:true}));
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
@@ -3209,7 +3286,8 @@ codeForm.addEventListener('submit',event=>{
   const useTools=codeToolsEnabled(), attachment=codeWorkspaceAttachment;
   const web=!$('codeWebToggle').hidden&&$('codeWeb').checked;
   askCode({question,notes:$('codeUseNotes').checked?$('codeLibrary').selectedOptions[0]:null,attachment,useTools,
-    workspace:useTools||attachment?.selection?codeWorkspace:null,permission:$('codePermission').value},web?{web:true}:{});
+    workspace:useTools||attachment?.selection?codeWorkspace:null,permission:$('codePermission').value,
+    ...takeHarder($('codeThinkHarder'))},web?{web:true}:{});   // in base, so a web phrase step keeps it
 });
 // One question. With web search, the first reply may be a proposed phrase to approve (the phrase card);
 // the same notes, folder and attachment choices go with the second step.
@@ -3225,6 +3303,7 @@ async function askCode(base,extra){
   let next=null;
   try{
     const data={question,...extra};
+    if(base.harder) data.harder=true;
     if(workspace) data.workspace_id=workspace.workspace_id;
     if(useTools) data.use_tools=true;
     if(useTools&&permission!=='read') data.permission=permission;
@@ -3280,6 +3359,7 @@ async function askCode(base,extra){
       return link;
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
+    rateAnswer(turn,'code',question,result.answer,result.rate);
     if(result.web) addCodeWeb(turn,reply,result.web,result.chat?.id,result.chat?.questions-1);
     if(result.web_error) turn.append(make('p','foot','Answered without the web. '+result.web_error));
     const chips=codeRunChips(result.file_references||[],result.tool_usage||null,result.timing||null);
@@ -4495,11 +4575,12 @@ async function askGeneral(question,extra){
     const out=await apiWhenFree('general-ask',{question,...extra});
     if(out.proposal){
       generalStatus(generalHint);
-      showGeneralWebAsk(question,out.proposal.phrase);
+      showGeneralWebAsk({question,harder:extra.harder===true},out.proposal.phrase);
       return;
     }
     appendGeneral(out.entry,out.model);
     const answered=$('general-entry-'+out.entry.id);
+    if(answered) rateAnswer(answered,'general',question,out.entry.answer,out.rate);
     if(answered&&!extra.harder) offerHarder(answered,()=>askGeneral(question,{...extra,phrase:undefined,harder:true}));
     if(out.model) $('generalModel').textContent=out.model;
     generalQuestion.value='';
@@ -4507,7 +4588,7 @@ async function askGeneral(question,extra){
     generalStatus(out.web_error?'Answered without the web. '+out.web_error:generalHint);
     scrollGeneralToLatest();
   }catch(error){
-    if(extra.web){generalStatus(generalHint);showGeneralWebProblem(question,extra,error.message)}
+    if(extra.web){generalStatus(generalHint);showGeneralWebProblem({question,harder:extra.harder===true},extra,error.message)}
     else generalStatus(error.message,true);
   }finally{
     busy=false;
@@ -4582,7 +4663,9 @@ function webCards({prefix,thread,ask,setPending,scroll,focusQuestion}){
   }
   return {clear,askCard,problemCard};
 }
-const generalWeb=webCards({prefix:'general',thread:$('generalThread'),ask:(question,extra)=>askGeneral(question,extra),
+// The cards get {question,harder}, so Think harder survives the search-phrase step (as on Projects and Code).
+const generalWeb=webCards({prefix:'general',thread:$('generalThread'),
+  ask:(base,extra)=>askGeneral(base.question,{...extra,...(base.harder?{harder:true}:{})}),
   setPending:value=>{generalWebPending=value;generalControls()},scroll:()=>scrollGeneralToLatest(),
   focusQuestion:()=>generalQuestion.focus()});
 const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.problemCard;
@@ -4989,6 +5072,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
       useNotes.checked=false;
       readPath.value='';
       appendTurn(out.entry,out.model);
+      rateAnswer(thread.lastElementChild,'projects',base.question,out.entry.answer,out.rate);
       if(!base.harder) offerHarder(thread.lastElementChild,()=>askProject({...base,harder:true},{...extra,phrase:undefined}));
       question.value='';
       if(out.web_error) setStatus('Answered without the web. '+out.web_error,false,conversationStatus);
@@ -5660,6 +5744,8 @@ function showEngineRoles(){
     state.append(words);
     row.append(head,box,state);
     if(online&&engine.roles[role].source==='auto') row.append(enginePrefs(role,byId));
+    const learned=online&&engineLearned(role);
+    if(learned) row.append(learned);
     if(online) for(const text of engineWarnings(role,model,uses)){
       const warn=make('p','role-warn');
       warn.append(icon('alert'),make('span','',text));
@@ -5706,6 +5792,66 @@ function enginePrefs(role,byId){
   box.append(addBox);
   return box;
 }
+// Learning from your ratings: what you rated for a feature in the last 30 days, and an offer to move a model in its
+// Preferred order to first. Only the button moves it.
+function engineLearned(role){
+  const rated=engine.ratings?.roles?.[role];
+  if(!rated?.models?.length) return null;
+  const box=make('div','learned'), score=make('div','score');
+  box.append(make('span','instr-label','Learned from your ratings · last 30 days'));
+  for(const model of rated.models.slice(0,4)){
+    score.append(make('b','',model.name),make('span','',model.good+' good · '+model.bad+' bad · '+model.score+'%'));
+  }
+  box.append(score);
+  const offer=rated.suggest, list=engine.preferred?.[role]||[];
+  if(offer&&engine.roles[role].source==='auto'&&list.includes(offer.model)){
+    const card=make('div','suggest'), acts=make('div','acts');
+    const move=make('button','button primary','Move it to first'), later=make('button','button','Not now');
+    move.type=later.type='button';
+    move.onclick=()=>saveEnginePreferred(role,[offer.model,...list.filter(id=>id!==offer.model)]);
+    later.onclick=async()=>{
+      try{engine.ratings=await api('ratings-not-now',{role});showEngineRoles();showRatings()}
+      catch(error){engineMessage(error.message,true)}
+    };
+    acts.append(move,later);
+    card.append(make('span','',offer.name+' was rated better for '+engineRoleInfo[role][0]+' in '+offer.answers+
+      ' answers. Move it to first?'),acts);
+    box.append(card);
+  }
+  return box;
+}
+function showRatings(){
+  const ratings=engine?.ratings, box=$('ratingsTotals');
+  const usable=Boolean(ratings&&!ratings.error);
+  if(!usable) box.replaceChildren(make('small','',ratings?.error||'Shown once '+engineName()+' answers.'));
+  else{
+    const number=(value,label)=>{const node=make('div','',String(value));node.append(make('small','',label));return node};
+    const {count,good,bad}=ratings.totals;
+    box.replaceChildren(number(count,'rated answers'),number(good,'good'),number(bad,'bad'));
+  }
+  $('ratingsExport').disabled=$('ratingsClear').disabled=!usable||!ratings.totals.count;
+}
+$('ratingsExport').onclick=async()=>{
+  try{
+    const {jsonl,count}=await api('ratings-export');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([jsonl],{type:'application/x-ndjson'}));
+    link.download='spectre-ratings.jsonl';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+    engineMessage('Exported '+count+' rating'+(count===1?'':'s')+' as spectre-ratings.jsonl.');
+  }catch(error){engineMessage(error.message,true)}
+};
+$('ratingsClear').onclick=async()=>{
+  const count=engine?.ratings?.totals?.count||0;
+  if(!window.confirm('Delete all '+count+' rating'+(count===1?'':'s')+'? This can’t be undone.')) return;
+  try{
+    engine.ratings=await api('ratings-clear');
+    showEngineRoles();
+    showRatings();
+    engineMessage('Ratings cleared.');
+  }catch(error){engineMessage(error.message,true)}
+};
 async function saveEnginePreferred(role,models){
   engineMessage('Saving…');
   try{
@@ -5806,6 +5952,7 @@ function showEngine(out){
   $('engineModelsTitle').textContent='Installed in '+name;
   showEngineRoles();
   showEngineFit();
+  showRatings();
   showEngineModels();
   const embedder=$('engineEmbedder');
   embedder.replaceChildren(make('strong','',out.embedder.model.split('/').at(-1)),make('span','','Runs inside Spectre Studio, not '+name),

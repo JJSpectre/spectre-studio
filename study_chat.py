@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import memories
+import feedback
 import mail
 import planner
 import projects
@@ -786,6 +787,10 @@ def engine_status():
     result["roles"] = resolve_roles(settings["roles"], result["models"])
     result["preferred"] = settings["preferred"]
     result["memory"] = {"budget": model_memory()}   # what Automatic lets loaded models use together (M6)
+    try:
+        result["ratings"] = feedback.summary(settings["preferred"])   # what you rated, and suggestions
+    except feedback.FeedbackProblem as error:
+        result["ratings"] = {"error": str(error)}
     return result
 
 
@@ -939,6 +944,20 @@ def auto_model(role, *, vision=False, tools=False, background=False):
     finally:
         LIVE.clear()
     return chosen["model"]
+
+
+def rate_info(chosen):
+    """What the page sends back with a thumbs up or down: the model that answered, and for which role.
+    None (no thumbs) if either is unknown."""
+    if not chosen.get("id") or chosen.get("role") not in feedback.ROLES:
+        return None
+    return {"model": chosen["id"], "name": chosen.get("name") or chosen["id"], "role": chosen["role"]}
+
+
+def code_role(data):
+    """The Code page's role: Hard questions for Think harder, when one is chosen; Code assistant otherwise."""
+    harder = data.get("harder") is True and load_engine_settings()["roles"]["hard"] is not None
+    return "hard" if harder else "code"
 
 
 def question_model(data, need_vision=False):
@@ -3185,7 +3204,7 @@ def answer_general_question(data):
         chosen["instance"], messages, label=chosen["name"], context=context
     )
     entry = general_history(lambda folder: save_general_turn(folder, question, answer, web))
-    return {"entry": entry, "model": chosen["name"], **web_reply(web, problem)}
+    return {"entry": entry, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
 
 
 def web_reply(web, problem):
@@ -3310,7 +3329,7 @@ def answer_project_question(data):
     messages = conversation_messages(turns, system, current, budget)
     answer, _, _ = generate_answer(chosen["instance"], messages, label=chosen["name"], context=context)
     entry = projects.save_turn(project_id, question, answer, sources=sources, web=web)
-    return {"entry": entry, "model": chosen["name"], **web_reply(web, problem)}
+    return {"entry": entry, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
 
 
 def open_project_source(data):
@@ -3511,7 +3530,7 @@ def answer_code_question(data):
                 workspace_for(identifier)
         scope = search_scope(f"library:{library_id}")
     settings = web_search_settings_for(data)
-    chosen_model = answer_model("code", CHAT_CHOICE)
+    chosen_model = answer_model(code_role(data), CHAT_CHOICE)   # Think harder uses Hard questions
     found = problem = None
     if settings is not None:
         # Before notes, tools or command outputs are used, so a proposal changes nothing.
@@ -3570,6 +3589,7 @@ def answer_code_question(data):
                   "file_references": references, "file_activity": []}
         used_workspace_results = False
     result["timing"] = answer_timing(round(time.monotonic() - started, 2), stats)
+    result["rate"] = rate_info(chosen_model)
     for entry, _ in ran:   # each output goes with one question only
         entry["sent"] = True
     result["sources"] = sources
@@ -3902,7 +3922,7 @@ def answer_question(data):
     if not solve_tools:
         answer = NO_TOOLS_NOTE + "\n\n" + answer
     return {"answer": answer, "reasoning": reasoning, "tools": tool_log, "sources": sources,
-            "searched": searched, "model": name, "timing": timing}
+            "searched": searched, "model": name, "timing": timing, "rate": rate_info(chosen_model)}
 
 
 def chunk_metadata(chunk):
@@ -4865,6 +4885,22 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     return self.reply(200, {"message": "Task deleted."})
                 return self.reply(200, {"task": task})
             except planner.PlannerProblem as error:
+                return self.reply(400, {"error": str(error)})
+        if self.path in ("/api/rate", "/api/ratings", "/api/ratings-not-now", "/api/ratings-export",
+                         "/api/ratings-clear"):
+            # Learning from your ratings: its own store, no model, so no WORK. Nothing here reorders models.
+            try:
+                if self.path == "/api/rate":
+                    return self.reply(200, feedback.rate(data))
+                if self.path == "/api/ratings-export":
+                    lines = feedback.export()
+                    return self.reply(200, {"jsonl": lines, "count": lines.count("\n")})
+                if self.path == "/api/ratings-not-now":
+                    feedback.not_now(data.get("role"))
+                elif self.path == "/api/ratings-clear":
+                    feedback.clear()
+                return self.reply(200, feedback.summary(load_engine_settings()["preferred"]))
+            except feedback.FeedbackProblem as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/planner-calendar", "/api/planner-calendar-feed", "/api/planner-calendar-feeds"):
             # Planner steps 4a and 6: Coming up, read-only, from iCloud (with the mail sign-in) and Google Calendar
