@@ -679,7 +679,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   /* Quit ends the first row. The model, the model backend and GPU memory are on the second. */
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
-  nav{display:flex;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
+  /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
+  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
   .quit{order:1;margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -771,6 +772,22 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .project-grounding input[type=text]{display:block;width:100%;margin-top:4px}
 .project-grounding small{display:block;margin-top:3px;color:var(--muted)}
 .project-turn-sources{margin:6px 0;padding-left:22px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+/* Planner (user, 2026-12-14), from the approved mockup. */
+#plannerPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.planner-body{max-width:860px;padding:16px 20px}
+.planner-empty{margin:0 0 8px;color:var(--muted);font-size:13px}
+.tasks{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.tasks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13.5px}
+.tasks li>span{overflow-wrap:anywhere}
+.tasks small{display:block;color:var(--muted);font-size:11.5px}
+.tasks .due{font:11.5px var(--mono);color:var(--muted);white-space:nowrap}.tasks .due.soon{color:var(--warn)}
+.tasks li.ticked>span:not(.due){text-decoration:line-through;color:var(--muted)}
+.task-delete{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted)}
+.task-delete:hover{border-color:var(--edge);color:var(--ink)}.task-delete .icon{width:15px;height:15px}
+.add-task{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.add-task input,.add-task select{width:auto;min-width:0;padding:7px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);color:var(--ink)}
+.add-task #plannerTitle{flex:1 1 220px}
+#plannerStatus{margin:8px 0 0;min-height:1em}
 </style>
 </head>
 <body>
@@ -841,6 +858,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button>
     <button type="button" class="nav" id="navGeneral"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>General</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
+    <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
     <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
@@ -1106,6 +1124,31 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           </div>
         </form>
       </dialog>
+    </div>
+  </div>
+</section>
+<!-- Planner (user, 2026-12-14), from the approved mockup. Step 1 is tasks and reminders; mail and calendars come next. -->
+<section class="main away" id="plannerPage" aria-labelledby="plannerHeading">
+  <header class="general-head">
+    <div><h1 id="plannerHeading">Planner</h1><p>Tasks and reminders · reminders show as Windows notifications while Spectre Studio is open</p></div>
+  </header>
+  <div class="scroll">
+    <div class="planner-body">
+      <section class="instr" aria-labelledby="plannerTasksLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="instr-label" id="plannerTasksLabel">Tasks &amp; reminders</span></h3>
+        <p class="planner-empty" id="plannerEmpty" hidden>No tasks yet. Add one below.</p>
+        <ul class="tasks" id="plannerTasks"></ul>
+        <form class="add-task" id="plannerAdd">
+          <input id="plannerTitle" maxlength="200" placeholder="Add a task, like “Lab 6 report”" aria-label="New task" autocomplete="off">
+          <input type="datetime-local" id="plannerDue" aria-label="Due date and time">
+          <select id="plannerRemind" aria-label="Reminder">
+            <option value="">No reminder</option><option value="0">At the time</option><option value="15">15 min before</option>
+            <option value="60">1 hour before</option><option value="1440">1 day before</option>
+          </select>
+          <button type="submit" class="button">Add</button>
+        </form>
+        <p class="foot" id="plannerStatus" role="status"></p>
+      </section>
     </div>
   </div>
 </section>
@@ -2250,6 +2293,7 @@ function showPage(name){
     ['librariesPage','navLibraries'],
     ['generalPage','navGeneral'],
     ['projectsPage','navProjects'],
+    ['plannerPage','navPlanner'],
     ['chatPage','navChat'],
     ['codePage','navCode'],
     ['chatsPage','navChats'],
@@ -5845,6 +5889,53 @@ $('quit').onclick=async()=>{
   catch(error){notice(error.message,true)}
 };
 busy=true;showHome();checkOcr();
+// Planner (user, 2026-12-14): tasks and reminders. The server keeps them in the Windows profile and shows
+// each reminder as a Windows notification while the app is open. Mail and calendars come in later steps.
+{
+  const list=$('plannerTasks'), form=$('plannerAdd'), title=$('plannerTitle'), due=$('plannerDue'), remind=$('plannerRemind');
+  const say=(text,error=false)=>{$('plannerStatus').textContent=text;$('plannerStatus').classList.toggle('error',error)};
+  const reminders={0:'at the time',15:'15 min before',60:'1 hour before',1440:'1 day before'};
+  const when=text=>{
+    const moment=new Date(text);
+    return moment.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+' · '+
+      moment.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  };
+  function showTasks(tasks){
+    $('plannerEmpty').hidden=tasks.length>0;
+    list.replaceChildren(...tasks.map(task=>{
+      const row=make('li',task.done?'ticked':''), tick=make('input'), text=make('span',''), stamp=make('span','due'), drop=make('button','task-delete');
+      row.dataset.id=task.id;
+      tick.type='checkbox';tick.checked=task.done;tick.setAttribute('aria-label',(task.done?'Mark not done: ':'Mark done: ')+task.title);
+      tick.onchange=()=>change(api('planner-task-set',{id:task.id,done:tick.checked}));
+      text.append(task.title);
+      if(task.remind!==null&&!task.done) text.append(make('small','','Reminder '+reminders[task.remind]));
+      stamp.textContent=task.done?'Done':task.due?when(task.due):'';
+      // Due within a day: shown in amber, like the mockup.
+      if(!task.done&&task.due) stamp.classList.toggle('soon',new Date(task.due)-Date.now()<864e5);
+      drop.type='button';drop.title='Delete';drop.setAttribute('aria-label','Delete: '+task.title);drop.append(icon('trash'));
+      drop.onclick=()=>change(api('planner-task-delete',{id:task.id}));
+      row.append(tick,text,stamp,drop);
+      return row;
+    }));
+  }
+  async function load(){
+    try{showTasks((await api('planner-tasks')).tasks);say('')}
+    catch(error){say(error.message,true)}
+  }
+  // After any change, list again so the order matches the server's.
+  async function change(request){
+    try{await request;await load();return true}
+    catch(error){say(error.message,true);return false}
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const added=await change(api('planner-task-add',{title:title.value,due:due.value||null,
+      remind:remind.value===''?null:Number(remind.value)}));
+    if(added){form.reset();title.focus()}
+  };
+  title.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
+  $('navPlanner').onclick=()=>{showPage('plannerPage');load()};
+}
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
 </script>

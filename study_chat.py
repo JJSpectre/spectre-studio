@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import memories
+import planner
 import projects
 import searxng_docker
 import web_search
@@ -1188,6 +1189,54 @@ def course_keywords(course):
 
 
 INDEX_CHANGES = ("/api/rebuild", "/api/document-remove", "/api/document-recover")
+REMINDER_CHECK = 30  # seconds between Planner reminder checks while the app is open
+# Windows PowerShell's own app id, so its toasts show without registering Spectre Studio with Windows.
+TOAST_APP = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
+
+
+def when_text(due):
+    """A Planner due time as people read it: "Mon, Dec 15 · 3:00 PM"."""
+    moment = datetime.strptime(due, "%Y-%m-%dT%H:%M")
+    return f"{moment:%a, %b} {moment.day} · {moment.hour % 12 or 12}:{moment:%M %p}"
+
+
+def notify_task(task):
+    """Show a Planner reminder as a Windows notification. The task's text goes in as escaped XML inside
+    base64, so nothing in it can run as script. A failure is logged, and the page still shows the task."""
+    from xml.sax.saxutils import escape
+    text = escape(task["title"], {"'": "&apos;", '"': "&quot;"})
+    when = escape(when_text(task["due"])) if task.get("due") else "Reminder"
+    xml = (f'<toast><visual><binding template="ToastGeneric"><text>{text}</text><text>{when}</text>'
+           '</binding></visual></toast>')
+    encoded = base64.b64encode(xml.encode("utf-8")).decode("ascii")
+    script = (
+        "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]>$null;"
+        "[Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]>$null;"
+        "$d=New-Object Windows.Data.Xml.Dom.XmlDocument;"
+        f"$d.LoadXml([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')));"
+        "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("
+        f"'{TOAST_APP}').Show([Windows.UI.Notifications.ToastNotification]::new($d))")
+    try:
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+                        base64.b64encode(script.encode("utf-16-le")).decode("ascii")],
+                       capture_output=True, timeout=30, creationflags=NO_WINDOW)
+    except Exception:
+        traceback.print_exc()
+
+
+def check_reminders():
+    """Show every Planner reminder whose time has come."""
+    try:
+        for task in planner.due_reminders(datetime.now()):
+            notify_task(task)
+    except planner.PlannerProblem:
+        traceback.print_exc()
+
+
+def remind_forever():
+    while True:
+        check_reminders()
+        time.sleep(REMINDER_CHECK)
 
 
 def warm_keywords():
@@ -4468,6 +4517,24 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(404, {"error": str(error)})
             except (projects.ProjectProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
+        if self.path in ("/api/planner-tasks", "/api/planner-task-add", "/api/planner-task-set",
+                         "/api/planner-task-delete"):
+            # The Planner's tasks have their own store, independent of model work.
+            try:
+                task_id = data.get("id")
+                if self.path == "/api/planner-tasks":
+                    return self.reply(200, {"tasks": planner.list_tasks()})
+                if self.path == "/api/planner-task-add":
+                    task = planner.add_task(data.get("title"), due=data.get("due"), remind=data.get("remind"))
+                elif self.path == "/api/planner-task-set":
+                    changes = {key: data[key] for key in ("title", "due", "remind", "done") if key in data}
+                    task = planner.set_task(task_id, **changes)
+                else:
+                    planner.delete_task(task_id)
+                    return self.reply(200, {"message": "Task deleted."})
+                return self.reply(200, {"task": task})
+            except planner.PlannerProblem as error:
+                return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
                          "/api/web-search", "/api/general-open-web", "/api/code-open-web"):
             # Read-only: these only read files, so they don't wait for other work.
@@ -4620,6 +4687,7 @@ def start():
         return
     with server:
         threading.Thread(target=warm_keywords, name="warm-keywords", daemon=True).start()
+        threading.Thread(target=remind_forever, name="planner-reminders", daemon=True).start()
         webbrowser.open(ORIGIN)
         server.serve_forever()
 
