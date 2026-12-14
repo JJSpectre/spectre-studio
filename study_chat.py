@@ -68,7 +68,10 @@ REPORT = ROOT / "index_report.json"
 # Engine page choices: the default model for each feature, and the models a load never unloads.
 # Private to this PC, kept out of Git. Model ids in it come from LM Studio, never from this code.
 ENGINE_FILE = ROOT / "engine.json"
-ENGINE_ROLES = ("chat", "image", "code")
+ENGINE_ROLES = ("chat", "image", "code", "planner", "hard")
+# Automatic models (user, 2026-12-14): a role set to AUTO picks from its preferred order of models.
+AUTO = "auto"
+PREFERRED_MAX = 10
 ENGINE_LOCK = threading.Lock()   # held for each read-change-save of ENGINE_FILE
 # The libraries as last shown on the page. A question uses these, so what it searches
 # matches what the page says. Read again when the app opens, after Update index,
@@ -681,7 +684,8 @@ def load_engine_settings():
 
     damaged is True when the file exists but couldn't be used, so the page can say so.
     """
-    settings = {"roles": dict.fromkeys(ENGINE_ROLES), "keep_loaded": [], "damaged": False}
+    settings = {"roles": dict.fromkeys(ENGINE_ROLES), "keep_loaded": [], "damaged": False,
+                "preferred": {role: [] for role in ENGINE_ROLES}}
     try:
         saved = json.loads(ENGINE_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -698,6 +702,13 @@ def load_engine_settings():
     keep = saved.get("keep_loaded")
     if isinstance(keep, list):
         settings["keep_loaded"] = sorted({key for key in keep if isinstance(key, str) and key})
+    preferred = saved.get("preferred")
+    if isinstance(preferred, dict):
+        for role in ENGINE_ROLES:
+            keys = preferred.get(role)
+            if isinstance(keys, list):
+                kept = [key for key in keys if isinstance(key, str) and key]
+                settings["preferred"][role] = list(dict.fromkeys(kept))[:PREFERRED_MAX]
     return settings
 
 
@@ -705,8 +716,10 @@ def save_engine_settings(settings):
     """Save safely (temporary file, then replace). Callers hold ENGINE_LOCK."""
     from index_report import write_report
 
+    preferred = settings.get("preferred") or {}
     write_report(ENGINE_FILE, {"roles": {role: settings["roles"].get(role) for role in ENGINE_ROLES},
-                               "keep_loaded": sorted(set(settings["keep_loaded"]))})
+                               "keep_loaded": sorted(set(settings["keep_loaded"])),
+                               "preferred": {role: list(preferred.get(role) or []) for role in ENGINE_ROLES}})
 
 
 def engine_models():
@@ -738,6 +751,11 @@ def resolve_roles(saved, models):
     roles = {}
     for role in ENGINE_ROLES:
         key = saved.get(role)
+        if key == AUTO:
+            # M1: Automatic is saved and shown. Until its picking rule (M2), it uses the one loaded model.
+            usable = len(loaded) == 1 and fits(role, loaded[0])
+            roles[role] = {"model": loaded[0]["id"] if usable else None, "source": AUTO, "note": None}
+            continue
         if key in installed and fits(role, installed[key]):
             roles[role] = {"model": key, "source": "saved", "note": None}
             continue
@@ -766,6 +784,7 @@ def engine_status():
                            for role, key in settings["roles"].items()}
         return result
     result["roles"] = resolve_roles(settings["roles"], result["models"])
+    result["preferred"] = settings["preferred"]
     return result
 
 
@@ -773,14 +792,15 @@ def set_engine_role(data):
     """Save the default model for one feature. Loads and unloads nothing."""
     role, key = data.get("role"), data.get("model")
     if role not in ENGINE_ROLES:
-        raise AppError("Choose Chat, Image questions or Code assistant.")
+        raise AppError("Choose Chat, Image questions, Code assistant, Planner or Hard questions.")
     if not isinstance(key, str) or not key or len(key) > 300:
         raise AppError("Choose an installed model.")
     models = {model["id"]: model for model in engine_models()[0]}
-    if key not in models:
-        raise AppError(f"That model isn't installed in {BACKEND.name}.")
-    if role == "image" and models[key]["vision"] is not True:
-        raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
+    if key != AUTO:
+        if key not in models:
+            raise AppError(f"That model isn't installed in {BACKEND.name}.")
+        if role == "image" and models[key]["vision"] is not True:
+            raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
     with ENGINE_LOCK:
         settings = load_engine_settings()
         settings["roles"][role] = key
@@ -789,6 +809,30 @@ def set_engine_role(data):
         # A new Chat default takes effect at once: it ends the sidebar's pick for this session (E4).
         global CHAT_CHOICE
         CHAT_CHOICE = None
+    return engine_status()
+
+
+def set_engine_preferred(data):
+    """Save the order Automatic tries models in for one role. Loads and unloads nothing."""
+    role, keys = data.get("role"), data.get("models")
+    if role not in ENGINE_ROLES:
+        raise AppError("Choose Chat, Image questions, Code assistant, Planner or Hard questions.")
+    if not isinstance(keys, list) or not all(isinstance(key, str) and 0 < len(key) <= 300 for key in keys):
+        raise AppError("Choose the models to try, in order.")
+    if len(keys) > PREFERRED_MAX:
+        raise AppError(f"List at most {PREFERRED_MAX} models.")
+    if len(set(keys)) != len(keys):
+        raise AppError("List each model only once.")
+    models = {model["id"]: model for model in engine_models()[0]}
+    for key in keys:
+        if key not in models:
+            raise AppError(f"That model isn't installed in {BACKEND.name}.")
+        if role == "image" and models[key]["vision"] is not True:
+            raise AppError(f"{models[key]['name']} doesn't report vision, so it can't answer image questions.")
+    with ENGINE_LOCK:
+        settings = load_engine_settings()
+        settings["preferred"][role] = keys
+        save_engine_settings(settings)
     return engine_status()
 
 
@@ -806,7 +850,8 @@ def set_keep_loaded(data):
     return engine_status()
 
 
-ROLE_NAMES = {"chat": "Chat", "image": "Image questions", "code": "Code assistant"}
+ROLE_NAMES = {"chat": "Chat", "image": "Image questions", "code": "Code assistant", "planner": "Planner",
+              "hard": "Hard questions"}
 
 
 def checked_model_id(value):
@@ -4531,10 +4576,11 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(200, load_plan(data.get("model")))
             except AppError as error:
                 return self.reply(400, {"error": str(error)})
-        if self.path in ("/api/engine-role", "/api/engine-keep"):
+        if self.path in ("/api/engine-role", "/api/engine-keep", "/api/engine-preferred"):
             # Saves one choice in engine.json. Loads and unloads nothing, so it doesn't take WORK.
             try:
-                change = set_engine_role if self.path == "/api/engine-role" else set_keep_loaded
+                change = {"/api/engine-role": set_engine_role, "/api/engine-keep": set_keep_loaded,
+                          "/api/engine-preferred": set_engine_preferred}[self.path]
                 return self.reply(200, change(data))
             except AppError as error:
                 return self.reply(400, {"error": str(error)})
