@@ -817,6 +817,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .agenda small{color:var(--quiet)}
 #plannerAgendaStatus{margin:8px 0 0}
 .find-note{margin:0;color:var(--muted);font-size:13px}
+/* Each account's own dot color, from the approved mockup. */
+.acct.icloud::before{background:#5cb3ff}.acct.gmail::before{background:#ff8f85}.acct.hotmail::before{background:#f2b84b}
 .planner-body{display:grid;gap:14px;align-content:start}
 .mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
 .mail-connect select{justify-self:start}
@@ -1211,9 +1213,20 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       </section>
       <!-- Step 4a: the next two weeks from the iCloud calendar, read-only, with the sign-in kept for mail. -->
       <section class="instr" id="plannerComingUp" aria-labelledby="plannerAgendaLabel">
-        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="plannerAgendaLabel">Coming up</span><span class="aside">iCloud calendar · next 2 weeks · only changes it when you click</span></h3>
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="plannerAgendaLabel">Coming up</span><span class="aside">next 2 weeks · only changes iCloud when you click</span></h3>
         <ul class="agenda" id="plannerAgenda"></ul>
         <p class="foot" id="plannerAgendaStatus" role="status"></p>
+        <!-- Step 6: Google Calendar, read-only, from its secret iCal address (kept in Windows Credential Manager). -->
+        <div class="account" id="plannerGoogleRow" hidden><span class="lamp"></span><span>Google Calendar · read-only, from its secret address</span>
+          <button type="button" class="button" id="plannerGoogleRemove">Remove</button></div>
+        <div class="mail-bar"><button type="button" class="button" id="plannerGoogleAdd" hidden>Add Google Calendar</button></div>
+        <form class="mail-connect" id="plannerGoogleForm" hidden>
+          <p>In Google Calendar, open Settings › your calendar › Integrate calendar, and copy the <b>Secret address in iCal format</b>. Google’s events show here, read-only, and you never sign in again. Anyone with that address can read the calendar, so it’s kept in Windows Credential Manager.</p>
+          <div class="add-task">
+            <input type="password" id="plannerGoogleUrl" maxlength="400" placeholder="Secret address in iCal format" aria-label="Google Calendar secret address in iCal format" autocomplete="off" spellcheck="false">
+            <button type="submit" class="button primary">Add</button>
+          </div>
+        </form>
       </section>
       <!-- Steps 2, 5 and 7: iCloud, Gmail and Hotmail mail, read-only. -->
       <section class="instr" id="plannerMailPanel" aria-labelledby="plannerMailLabel">
@@ -6284,14 +6297,19 @@ busy=true;showHome();checkOcr();
   }
   // Step 4a: Coming up. Event text is untrusted too: only the title, time, place and calendar are shown, as text.
   const sayAgenda=(text,error=false)=>{$('plannerAgendaStatus').textContent=text;$('plannerAgendaStatus').classList.toggle('error',error)};
-  async function loadAgenda(connected){
+  // Step 6: every connected calendar at once. Add to calendar and Move only write to iCloud, so they need it.
+  async function loadAgenda(){
     const list=$('plannerAgenda');
-    if(!connected){agendaEvents=null;list.replaceChildren();sayAgenda('Connect iCloud mail below to see your calendar here. It uses the same app-specific password.');return}
-    sayAgenda('Reading your iCloud calendar…');
+    sayAgenda('Reading your calendars…');
     try{
-      const {events}=await api('planner-calendar',{kind:'icloud'});
-      agendaEvents=events;
+      const {events,sources,problems}=await api('planner-calendar');
+      agendaEvents=sources.includes('icloud')?events:null;
       showFindings(shownFindings);
+      if(!sources.length){
+        list.replaceChildren();
+        sayAgenda('Connect iCloud mail below, or add Google Calendar, to see your calendar here. iCloud uses the same app-specific password as its mail.');
+        return;
+      }
       const rows=[];let day='';
       for(const event of events){
         const start=event.all_day?new Date(event.start+'T00:00'):new Date(event.start);
@@ -6300,17 +6318,44 @@ busy=true;showHome();checkOcr();
         const row=make('li','ev'), what=make('span','',event.title);
         if(event.where) what.append(make('small','',' · '+event.where));
         row.append(make('span','t',event.all_day?'All day':start.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),
-          what,make('span','acct icloud',event.calendar));
+          what,make('span','acct '+(event.account==='Google'?'gmail':'icloud'),event.calendar));
         rows.push(row);
       }
       list.replaceChildren(...rows);
-      sayAgenda(events.length?'':'Nothing in the next two weeks.');
+      if(problems.length) sayAgenda(problems.join(' '),true);
+      else sayAgenda(events.length?'':'Nothing in the next two weeks.');
     }catch(error){agendaEvents=null;showFindings(shownFindings);list.replaceChildren();sayAgenda(error.message,true)}
   }
+  async function loadFeeds(){
+    try{showFeeds((await api('planner-calendar-feeds')).feeds)}catch(error){sayAgenda(error.message,true)}
+  }
+  function showFeeds(feeds){
+    const google=feeds.find(feed=>feed.kind==='google');
+    $('plannerGoogleRow').hidden=!google.connected;
+    $('plannerGoogleAdd').hidden=google.connected||!$('plannerGoogleForm').hidden;
+    if(google.connected) $('plannerGoogleForm').hidden=true;
+  }
+  $('plannerGoogleAdd').onclick=()=>{$('plannerGoogleForm').hidden=false;$('plannerGoogleAdd').hidden=true;$('plannerGoogleUrl').focus()};
+  $('plannerGoogleForm').onsubmit=async event=>{
+    event.preventDefault();
+    sayAgenda('Reading Google Calendar…');
+    try{
+      const {feeds}=await api('planner-calendar-feed',{kind:'google',url:$('plannerGoogleUrl').value});
+      $('plannerGoogleUrl').value='';
+      showFeeds(feeds);
+      await loadAgenda();
+    }catch(error){sayAgenda(error.message,true)}
+  };
+  $('plannerGoogleUrl').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();$('plannerGoogleForm').requestSubmit()}});
+  $('plannerGoogleRemove').onclick=async()=>{
+    try{showFeeds((await api('planner-calendar-feed',{kind:'google',remove:true})).feeds);await loadAgenda()}
+    catch(error){sayAgenda(error.message,true)}
+  };
   async function loadAccounts(){
     try{
-      const icloud=showAccount((await api('planner-accounts')).accounts);
-      loadAgenda(icloud);
+      showAccount((await api('planner-accounts')).accounts);
+      loadFeeds();
+      loadAgenda();
       if(connectedKinds().length){await loadFindings();await checkMail()}else sayMail('');
     }
     catch(error){sayMail(error.message,true)}

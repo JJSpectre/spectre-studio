@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import mail
 
@@ -156,31 +157,54 @@ def _unescape(value):
     return re.sub(r"\\([\\;,nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), value)
 
 
-def _when(params, value):
-    """(ISO date or date-time, whether it's a whole day), or None if it can't be read."""
-    try:
-        if "VALUE=DATE" in params.upper() or re.fullmatch(r"\d{8}", value):
-            return date(int(value[:4]), int(value[4:6]), int(value[6:8])).isoformat(), True
-        moment = datetime.strptime(value[:15], "%Y%m%dT%H%M%S")
-    except ValueError:
+def _zone(params):
+    """The time zone a TZID names, or None (then the time is this PC's)."""
+    found = re.search(r'TZID="?([^;:"]+)', params, re.I)
+    if not found:
         return None
-    if value.endswith("Z"):
-        return moment.replace(tzinfo=timezone.utc).isoformat(), False
-    return moment.isoformat(), False   # a local time; the server expands times to UTC when asked
+    try:
+        return ZoneInfo(found.group(1).strip())
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return None
 
 
-def parse_ics(text):
-    """The VEVENTs in iCalendar text: uid, title, start, end, all_day, where. Damaged events are skipped."""
+def _read_time(params, value):
+    """(a date, or a datetime with its zone, whether it's a whole day), or None if it can't be read."""
+    moment = _moment(params, value)
+    if moment is None:
+        return None
+    if not isinstance(moment, datetime):
+        return moment, True
+    if moment.tzinfo is None:
+        zone = _zone(params)
+        moment = moment.replace(tzinfo=zone) if zone else moment.astimezone()
+    return moment, False
+
+
+def _iso(moment, all_day):
+    return moment.isoformat() if all_day else moment.astimezone(timezone.utc).isoformat()
+
+
+def parse_ics(text, keep_rules=False):
+    """The VEVENTs in iCalendar text: uid, title, start, end (UTC, or a date for a whole day), all_day, where.
+    Damaged events are skipped. With keep_rules, also what step 6 needs to work out repeats (see expand)."""
     events, current = [], None
     for line in _unfold(text if isinstance(text, str) else ""):
         if line == "BEGIN:VEVENT":
-            current = {}
+            current = {"exdates": []}
             continue
         if line == "END:VEVENT":
             if current is not None and current.get("start"):
-                events.append({"uid": current.get("uid", ""), "title": current.get("title", "(no title)"),
-                               "start": current["start"][0], "end": (current.get("end") or current["start"])[0],
-                               "all_day": current["start"][1], "where": current.get("where", "")})
+                (start, all_day), finish = current["start"], (current.get("end") or current["start"])[0]
+                if isinstance(finish, datetime) == all_day:
+                    finish = start   # an end that doesn't match the start's kind is ignored
+                event = {"uid": current.get("uid", ""), "title": current.get("title", "(no title)"),
+                         "start": _iso(start, all_day), "end": _iso(finish, all_day), "all_day": all_day,
+                         "where": current.get("where", "")}
+                if keep_rules:
+                    event.update({"begin": start, "finish": finish, "rrule": current.get("rrule", ""),
+                                  "exdates": current["exdates"], "recurrence_id": current.get("recurrence_id")})
+                events.append(event)
             current = None
             continue
         if current is None or ":" not in line:
@@ -195,9 +219,18 @@ def parse_ics(text):
         elif name == "LOCATION":
             current["where"] = " ".join(_unescape(value).split())[:200]
         elif name in ("DTSTART", "DTEND"):
-            moment = _when(params, value.strip())
+            moment = _read_time(params, value.strip())
             if moment:
                 current["start" if name == "DTSTART" else "end"] = moment
+        elif name == "RRULE":
+            current["rrule"] = value.strip()[:300]
+        elif name == "EXDATE":
+            current["exdates"] += [moment[0] for part in value.split(",")[:500]
+                                   if (moment := _read_time(params, part.strip()))]
+        elif name == "RECURRENCE-ID":
+            moment = _read_time(params, value.strip())
+            if moment:
+                current["recurrence_id"] = moment[0]
     return events
 
 
@@ -222,13 +255,206 @@ def coming_up(kind, now=None, days=DAYS):
                 events.append({"title": event["title"], "start": event["start"], "end": event["end"],
                                "all_day": event["all_day"], "where": event["where"], "calendar": title,
                                "account": server["name"], "href": _follow(url, href) if href else "", "etag": etag})
+    return sorted(events, key=_order)[:MAX_EVENTS]
 
-    def order(event):
-        # A whole day, or a time without a zone, starts at that local time on this PC.
-        parsed = datetime.fromisoformat(event["start"])
-        return parsed if parsed.tzinfo else parsed.astimezone()
 
-    return sorted(events, key=order)[:MAX_EVENTS]
+def _order(event):
+    # A whole day starts at midnight on this PC.
+    parsed = datetime.fromisoformat(event["start"])
+    return parsed if parsed.tzinfo else parsed.astimezone()
+
+
+# ---- Step 6: repeating events from a calendar file, worked out for the window Coming up shows. ----
+
+WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+MAX_STEPS = 3000   # dates looked at per repeating event, so a damaged rule can't run away
+
+
+def _key(moment):
+    return moment.astimezone(timezone.utc) if isinstance(moment, datetime) else moment
+
+
+def _after(moment, limit):
+    """Whether moment comes after limit, where either may be a date or a datetime."""
+    if isinstance(moment, datetime) and not isinstance(limit, datetime):
+        return moment.astimezone().date() > limit
+    if not isinstance(moment, datetime) and isinstance(limit, datetime):
+        return moment > limit.astimezone().date()
+    return moment > limit
+
+
+def _months(moment, months):
+    """The same day and time `months` later, or None when that month has no such day."""
+    total = moment.month - 1 + months
+    try:
+        return moment.replace(year=moment.year + total // 12, month=total % 12 + 1)
+    except ValueError:
+        return None
+
+
+def _occurrences(event, start, end):
+    """The starts of a repeating event, oldest first, up to `end`. Rules it doesn't know give just the first."""
+    rule = dict(part.split("=", 1) for part in event["rrule"].upper().split(";") if "=" in part)
+    begin, all_day, freq = event["begin"], event["all_day"], rule.get("FREQ")
+    known = {"FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST"} | ({"BYDAY"} if freq == "WEEKLY" else set())
+    days = [WEEKDAYS.index(day) for day in rule.get("BYDAY", "").split(",") if day in WEEKDAYS]
+    if freq not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY") or not set(rule) <= known or (rule.get("BYDAY") and not days):
+        yield begin
+        return
+    interval = int(rule["INTERVAL"]) if rule.get("INTERVAL", "").isdigit() and int(rule["INTERVAL"]) > 0 else 1
+    count = int(rule["COUNT"]) if rule.get("COUNT", "").isdigit() else None
+    until = _read_time("", rule["UNTIL"])[0] if rule.get("UNTIL") and _read_time("", rule["UNTIL"]) else None
+    zone = None if all_day else begin.tzinfo
+    wall = begin if all_day else begin.replace(tzinfo=None)   # repeats keep the time on the clock, across DST
+    first = 0
+    if count is None and freq in ("DAILY", "WEEKLY"):
+        # Skip ahead to just before the window, so a rule that began long ago doesn't use up its steps.
+        period = timedelta(days=interval * (7 if freq == "WEEKLY" else 1))
+        first = max(0, (_key(start) - _key(begin if not all_day else datetime.combine(begin, datetime.min.time(),
+                                                                                       timezone.utc))) // period - 1)
+    made = 0
+    week = wall - timedelta(days=wall.weekday())
+    for step in range(first, first + MAX_STEPS):
+        if freq == "DAILY":
+            batch = [wall + timedelta(days=step * interval)]
+        elif freq == "WEEKLY":
+            batch = [week + timedelta(days=step * interval * 7 + day) for day in sorted(days or [wall.weekday()])]
+        elif freq == "MONTHLY":
+            batch = [_months(wall, step * interval)]
+        else:
+            batch = [_months(wall, step * interval * 12)]
+        for candidate in batch:
+            if candidate is None or candidate < wall:
+                continue
+            moment = candidate if all_day else candidate.replace(tzinfo=zone)
+            if (until is not None and _after(moment, until)) or (count is not None and made >= count):
+                return
+            made += 1
+            if _after(moment, end if not all_day else end.astimezone().date()):
+                return
+            yield moment
+
+
+def _in_window(begin, finish, all_day, start, end):
+    if all_day:
+        finish = finish if finish > begin else begin + timedelta(days=1)
+        return begin <= end.astimezone().date() and finish > start.astimezone().date()
+    return (finish if finish > begin else begin) > start and begin < end
+
+
+def expand(events, start, end):
+    """Events from parse_ics(keep_rules=True) that fall between start and end, repeats worked out: skipped dates
+    (EXDATE) left out, and a changed date (RECURRENCE-ID) shown as changed instead of as the rule says."""
+    changed = {(event["uid"], _key(event["recurrence_id"])) for event in events if event.get("recurrence_id")}
+    found = []
+    for event in events:
+        all_day = event["all_day"]
+        if event.get("recurrence_id") is not None or not event.get("rrule"):
+            moments = [(event["begin"], event["finish"])]
+        else:
+            length, skipped = event["finish"] - event["begin"], {_key(moment) for moment in event["exdates"]}
+            moments = [(moment, moment + length) for moment in _occurrences(event, start, end)
+                       if _key(moment) not in skipped and (event["uid"], _key(moment)) not in changed]
+        for begin, finish in moments:
+            if _in_window(begin, finish, all_day, start, end):
+                found.append({"uid": event["uid"], "title": event["title"], "start": _iso(begin, all_day),
+                              "end": _iso(finish, all_day), "all_day": all_day, "where": event["where"]})
+    return found
+
+
+# ---- Step 6: Google Calendar, read-only, from its secret iCal address. ----
+
+FEEDS = {"google": {"name": "Google Calendar", "account": "Google",
+                    "address": re.compile(r"https://calendar\.google\.com/calendar/ical/[^/?#\s]+/"
+                                          r"private-[0-9a-f]{16,64}/basic\.ics")}}
+FEED_BYTES = 10_000_000
+
+
+def _feed_target(kind):
+    return f"Spectre Studio/calendar/{kind}"
+
+
+def _feed(kind):
+    if kind not in FEEDS:
+        raise CalendarProblem("Choose a calendar to add.")
+    return FEEDS[kind]
+
+
+def feeds():
+    """Each calendar that can be added by its secret address, and whether it is. Never the address."""
+    return [{"kind": kind, "name": feed["name"], "connected": mail.VAULT.load(_feed_target(kind)) is not None}
+            for kind, feed in FEEDS.items()]
+
+
+def _read_feed(kind, url):
+    name = _feed(kind)["name"]
+    try:
+        with _OPENER.open(Request(url, method="GET"), timeout=30) as answer:
+            data = answer.read(FEED_BYTES + 1)
+    except HTTPError as error:
+        if error.code in (401, 403, 404, 410):
+            raise CalendarProblem(f"{name} doesn't know that secret address any more. It may have been reset: copy "
+                                  "it again from the calendar's settings.") from None
+        raise CalendarProblem(f"{name} answered with an error ({error.code}). Try again later.") from None
+    except (URLError, OSError):
+        raise CalendarProblem(f"Couldn't reach {name}. Check the internet connection.") from None
+    if len(data) > FEED_BYTES:
+        raise CalendarProblem(f"{name} sent more than Spectre Studio reads at once.")
+    text = data.decode("utf-8", "replace")
+    if "BEGIN:VCALENDAR" not in text[:2000]:
+        raise CalendarProblem("That address isn't a calendar. Copy the Secret address in iCal format from the "
+                              "calendar's settings.")
+    return text
+
+
+def connect_feed(kind, url):
+    """Check the secret address by reading it once, then keep it in the vault (anyone with it can read the
+    calendar, so it's never written to a file)."""
+    feed = _feed(kind)
+    if not isinstance(url, str) or not feed["address"].fullmatch(url.strip()):
+        raise CalendarProblem(f"Paste the Secret address in iCal format from {feed['name']}: Settings › your "
+                              "calendar › Integrate calendar.")
+    url = url.strip()
+    _read_feed(kind, url)
+    mail.VAULT.save(_feed_target(kind), "secret address", url)
+    return feeds()
+
+
+def disconnect_feed(kind):
+    _feed(kind)
+    mail.VAULT.delete(_feed_target(kind))
+    return feeds()
+
+
+def upcoming(now=None, days=DAYS):
+    """Coming up from every connected calendar: iCloud (with the mail sign-in) and each secret address. A problem
+    with one is reported without hiding the others."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
+    end = now + timedelta(days=days)
+    events, sources, problems = [], [], []
+    if "icloud" in mail._saved() and mail.VAULT.load(mail._target("icloud")) is not None:
+        sources.append("icloud")
+        try:
+            events += coming_up("icloud", now=now, days=days)
+        except CalendarProblem as error:
+            problems.append(str(error))
+    for kind, feed in FEEDS.items():
+        saved = mail.VAULT.load(_feed_target(kind))
+        if saved is None:
+            continue
+        sources.append(kind)
+        try:
+            text = _read_feed(kind, saved[1])
+        except CalendarProblem as error:
+            problems.append(f"{feed['name']}: {error}")
+            continue
+        named = next((line.split(":", 1)[1] for line in _unfold(text) if line.upper().startswith("X-WR-CALNAME:")), "")
+        title = " ".join(_unescape(named).split())[:80] or feed["name"]
+        for event in expand(parse_ics(text, keep_rules=True), now, end):
+            events.append({"title": event["title"], "start": event["start"], "end": event["end"],
+                           "all_day": event["all_day"], "where": event["where"], "calendar": title,
+                           "account": feed["account"], "href": "", "etag": ""})
+    return {"events": sorted(events, key=_order)[:MAX_EVENTS], "sources": sources, "problems": problems}
 
 
 # ---- 4b: writing, only when the user clicks a suggestion's button. Never deletes. ----

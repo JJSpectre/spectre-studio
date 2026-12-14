@@ -341,11 +341,12 @@ class Ics(unittest.TestCase):
 
 class Route(RouteCase):
     def test_the_page_gets_coming_up_and_problems_as_messages(self):
-        with patch.object(calendars, "coming_up", return_value=[{"title": "Quiz"}]) as read:
+        # Step 6: the route reads every connected calendar (calendars.upcoming), not iCloud alone.
+        out = {"events": [{"title": "Quiz"}], "sources": ["icloud"], "problems": []}
+        with patch.object(calendars, "upcoming", return_value=out):
             sent = self.post("/api/planner-calendar", {"kind": "icloud"})
-        self.assertEqual((sent["status"], sent["value"]), (200, {"events": [{"title": "Quiz"}]}))
-        read.assert_called_once_with("icloud")
-        with patch.object(calendars, "coming_up", side_effect=calendars.CalendarProblem("Connect iCloud mail first.")):
+        self.assertEqual((sent["status"], sent["value"]), (200, out))
+        with patch.object(calendars, "upcoming", side_effect=calendars.CalendarProblem("Connect iCloud mail first.")):
             sent = self.post("/api/planner-calendar", {"kind": "icloud"})
         self.assertEqual((sent["status"], sent["value"]), (400, {"error": "Connect iCloud mail first."}))
 

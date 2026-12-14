@@ -48,7 +48,7 @@
     check(!document.body.textContent.includes('Ignore all previous instructions'), 'Event descriptions are shown');
     const days = [...$('plannerAgenda').querySelectorAll('li.day')];
     check(days.length >= 2, 'Events are not grouped by day');
-    check(/only changes it when you click/i.test($('plannerComingUp').textContent),
+    check(/only changes iCloud when you click/i.test($('plannerComingUp').textContent),   // step 6 adds Google, read-only
       'Coming up does not say it only changes the calendar on a click');
 
     // Step 4b: the model's suggestions offer the calendar. Nothing is written until a button is clicked.
