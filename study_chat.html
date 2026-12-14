@@ -569,6 +569,21 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .ring-off{display:grid;place-items:center;width:62px;height:62px;flex:none;border:2px dashed var(--edge);border-radius:50%;color:var(--muted);font:10px/1.1 var(--mono);text-align:center;white-space:pre-line}
 .engine-h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 10px;font-size:13px;font-weight:400;color:var(--muted)}
 .role-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+/* Automatic models M6: an Automatic role's preferred order, and the memory line under the cards. */
+.prefs{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--edge)}
+.prefs ol{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.prefs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:0 8px;align-items:center;padding:6px 8px;border:1px solid var(--edge);border-radius:7px;background:var(--well);font-size:13px}
+.prefs li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prefs .order{grid-row:1/3;color:var(--cyan);font:700 12px var(--mono)}
+.prefs li .mono{grid-column:2;color:var(--muted);font-size:11px}
+.prefs .row-tools{grid-column:3;grid-row:1/3;display:flex;gap:2px}
+.prefs .empty{margin:0;color:var(--quiet);font-size:13px}
+.icon-button{width:24px;height:24px;padding:0;border:1px solid var(--edge);border-radius:5px;background:transparent;color:var(--quiet);cursor:pointer}
+.icon-button:disabled{opacity:.35;cursor:default}
+.add-pref select{font-size:13px}
+.fit-line{display:grid;grid-template-columns:auto 180px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0 0;color:var(--quiet);font-size:13px}
+.fit-meter{display:flex;height:8px;border-radius:99px;background:#1e3048;overflow:hidden}.fit-meter i{background:var(--cyan)}.fit-meter i.b{background:var(--good)}
+@media (max-width:900px){.fit-line{grid-template-columns:1fr}}
 .role-card .pick-box{margin-bottom:10px}.role-card select{width:100%;max-width:none;padding-left:14px}
 .role-read{display:flex;align-items:center;gap:12px}.role-read .words{display:grid;gap:1px;min-width:0}
 .role-read .val{display:flex;align-items:center;gap:7px;font-weight:600}.role-read .mono{font-size:12px}.role-read small{color:var(--muted);font-size:11.5px}
@@ -1407,8 +1422,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       <p class="files-banner" id="engineOffline" role="alert" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span></span></p>
       <p class="files-banner" id="engineDamaged" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>The Engine settings file couldn’t be read, so no defaults are saved. Choosing one below saves a new file.</span></p>
       <section class="engine-group" aria-labelledby="engineRolesTitle">
-        <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Changing a default doesn’t load anything. When a feature needs a model that isn’t loaded, Spectre Studio asks first.</span></h2>
+        <h2 class="engine-h2"><span class="instr-label" id="engineRolesTitle">Default model for each feature</span><span>Automatic picks a model for each job and loads it when needed. A feature set to one model asks before loading. Changing a choice loads nothing.</span></h2>
         <div class="role-cards" id="engineRoles"></div>
+        <p class="fit-line" id="engineFit" hidden><span class="instr-label">Memory</span><span class="fit-meter" id="engineFitMeter"></span><span id="engineFitText"></span></p>
       </section>
       <section class="engine-group" aria-labelledby="engineModelsTitle">
         <h2 class="engine-h2"><span class="instr-label" id="engineModelsTitle">Installed models</span><span id="engineModelsNote">Found automatically. Capabilities are what the model backend reports for each model.</span></h2>
@@ -5461,28 +5477,45 @@ let engine=null, engineCheckedAt=0, engineSaved='', engineAsking=false, ejectMod
 const engineRoleInfo={
   chat:['Chat','Explain and Solve','Any chat model'],
   image:['Image questions','Attached images in Chat','Needs vision'],
-  code:['Code assistant','The Code page','Tool use, for folders']
+  code:['Code assistant','The Code page','Tool use, for folders'],
+  planner:['Planner','Finds events and tasks in your mail','Reads mail in the background'],
+  hard:['Hard questions','Think harder','For Think harder']
 };
+const engineRoleOrder=Object.keys(engineRoleInfo);
+// Automatic (M6): the model a role's preferred order gives now, the way the server picks it: a loaded model
+// from the list first, otherwise the first one that can do the job. "Keep loaded" models are never used.
+function engineAutoPick(role){
+  const list=(engine.preferred?.[role]||[]).map(id=>engine.models.find(model=>model.id===id)).filter(model=>model&&!model.keep_loaded);
+  const able=model=>role!=='image'||model.vision===true;
+  return list.find(model=>model.state==='loaded'&&able(model))||list.find(able)||null;
+}
 function engineName(){return engine?.backend?.name||backendName||'the model backend'}
 function engineMessage(text,error=false){$('engineMessage').textContent=text;$('engineMessage').classList.toggle('error',error)}
 function engineList(words){return words.length>1?words.slice(0,-1).join(', ')+' and '+words.at(-1):words[0]||''}
 function engineNumber(n){return typeof n==='number'?n.toLocaleString():''}
 // The model each feature uses now, the way answers pick it: Chat takes the sidebar's pick for this
 // session over its default, and Code without a default of its own uses Chat's model.
+// Planner and Hard questions without a choice of their own use Chat's model too, and an Automatic role
+// uses what its preferred order gives.
 function engineUses(){
   const installed=new Set(engine.models.map(model=>model.id)), roles=engine.roles;
-  const chat=engine.chat_choice&&installed.has(engine.chat_choice)?engine.chat_choice:roles.chat.model;
-  return {chat,image:roles.image.model,code:roles.code.source==='saved'?roles.code.model:chat};
+  const own=role=>roles[role].source==='saved'||roles[role].source==='auto';
+  const pick=role=>roles[role].source==='auto'?engineAutoPick(role)?.id||null:roles[role].model;
+  const chat=engine.chat_choice&&installed.has(engine.chat_choice)?engine.chat_choice:pick('chat');
+  return {chat,image:pick('image'),...Object.fromEntries(['code','planner','hard'].map(role=>[role,own(role)?pick(role):chat]))};
 }
-function engineUsedBy(id,uses){return ['chat','image','code'].filter(role=>uses[role]===id).map(role=>engineRoleInfo[role][0])}
+function engineUsedBy(id,uses){return engineRoleOrder.filter(role=>uses[role]===id).map(role=>engineRoleInfo[role][0])}
 function engineLabel(model){return [model.name,model.params,model.keep_loaded?'kept loaded for another app':''].filter(Boolean).join(' · ')}
 function engineRoleState(role,model,uses){
-  if(!model) return ['','Not chosen',role==='code'?'Chat has no model either':'Choose one here'];
+  const source=engine.roles[role].source, automatic=source==='auto'&&!(role==='chat'&&engine.chat_choice);
+  if(!model&&automatic) return ['','Nothing to pick','Automatic · add a model to the list below'];
+  if(!model) return ['','Not chosen',role!=='chat'&&role!=='image'?'Chat has no model either':'Choose one here'];
   const [dot,main]=model.state==='loaded'?[' on','Loaded']:model.state==='loading'?[' load','Loading']:
     model.state==='not-loaded'?['','Not loaded']:['','State unknown'];
-  const source=engine.roles[role].source;
   const small=role==='chat'&&engine.chat_choice===model.id?'Picked in the sidebar for this session':
-    role==='code'&&source!=='saved'?'No default · uses Chat’s model':
+    automatic?(model.state==='loaded'?'Automatic · in use now, nothing loads':
+      role==='planner'?'Automatic · loads when it fits, never unloads for background checks':'Automatic · loads when needed'):
+    role!=='chat'&&role!=='image'&&source!=='saved'?'No default · uses Chat’s model':
     source==='loaded'?'No default · the one loaded model':
     role!=='chat'&&model.id===uses.chat?'Same as Chat':
     model.state==='not-loaded'?'Asks before loading':'';   // the card's gauge line shows the context (D4)
@@ -5496,7 +5529,7 @@ function engineWarnings(role,model,uses){
       model?name+' uses the one loaded model, '+model.name+', until you choose another.':'Choose another.';
     warnings.push('Your saved '+name+' model '+why+'. '+now);
   }
-  if(role==='chat'&&!model){
+  if(role==='chat'&&!model&&engine.roles.chat.source!=='auto'){
     const loaded=engine.models.filter(item=>item.state==='loaded'&&!item.keep_loaded).length;
     warnings.push(loaded>1?loaded+' models are loaded and Chat has no default, so choose one. Choosing doesn’t load or unload anything.':
       'No model is loaded and Chat has no default. Choose one, and Chat asks before loading it.');
@@ -5512,7 +5545,7 @@ function engineWarnings(role,model,uses){
 }
 function showEngineRoles(){
   const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
-  $('engineRoles').replaceChildren(...['chat','image','code'].map(role=>{
+  $('engineRoles').replaceChildren(...engineRoleOrder.map(role=>{
     const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('section','role instr role-card');
     row.dataset.role=role;
     // Redesign D4: a card per feature. Its heading names the feature and what it needs.
@@ -5527,12 +5560,14 @@ function showEngineRoles(){
         option.disabled=blocked;
         return option;
       }));
-      if(!model){
+      const automatic=engine.roles[role].source==='auto'&&!(role==='chat'&&engine.chat_choice);
+      if(!model&&!automatic){
         const none=new Option(engine.models.length?'Choose a model…':'No models installed','');
         none.disabled=true;
         pick.prepend(none);
       }
-      pick.value=model?id:'';
+      pick.prepend(new Option('Automatic','auto'));   // M6: picks from the preferred order below
+      pick.value=automatic?'auto':model?id:'';
       pick.addEventListener('change',()=>saveEngineRole(role,pick.value));
     }else{
       pick.append(new Option(id||'Not chosen',id||''));
@@ -5549,7 +5584,8 @@ function showEngineRoles(){
       const [dot,main,small]=engineRoleState(role,model,uses), line=make('div','val');
       line.append(make('span','dot'+dot),main);
       words.append(line);
-      if(model) words.append(make('span','mono',(loadedContext!==null?engineNumber(loadedContext)+' loaded · ':'')+
+      if(model&&engine.roles[role].source==='auto') words.append(make('span','mono','Now: '+model.name));
+      else if(model) words.append(make('span','mono',(loadedContext!==null?engineNumber(loadedContext)+' loaded · ':'')+
         (typeof model.max_context==='number'?'max '+engineNumber(model.max_context):'max not reported')));
       words.append(make('small','',small||detail));
     }else{
@@ -5559,6 +5595,7 @@ function showEngineRoles(){
     }
     state.append(words);
     row.append(head,box,state);
+    if(online&&engine.roles[role].source==='auto') row.append(enginePrefs(role,byId));
     if(online) for(const text of engineWarnings(role,model,uses)){
       const warn=make('p','role-warn');
       warn.append(icon('alert'),make('span','',text));
@@ -5566,6 +5603,74 @@ function showEngineRoles(){
     }
     return row;
   }));
+}
+// M6: an Automatic role's preferred order. Up, down, remove and Add each save the whole order at once;
+// none of them loads or unloads anything.
+function engineGb(bytes){return typeof bytes==='number'?(bytes/1e9).toFixed(1)+' GB':'size unknown'}
+function enginePrefs(role,byId){
+  const title=engineRoleInfo[role][0], list=engine.preferred?.[role]||[], box=make('div','prefs');
+  box.append(make('span','instr-label','Preferred order'));
+  if(list.length){
+    const ol=document.createElement('ol');
+    ol.append(...list.map((id,at)=>{
+      const model=byId.get(id), name=model?model.name:id, li=document.createElement('li'), tools=make('span','row-tools');
+      const facts=model?[engineGb(model.size),model.vision===true?'vision':'',model.tools===true?'tools':'',
+        model.keep_loaded?'kept loaded, skipped':''].filter(Boolean).join(' · '):'not installed, skipped';
+      const moved=(to)=>{const next=[...list];next.splice(at,1);next.splice(to,0,id);return next};
+      for(const [mark,label,next,off] of [['↑','Move '+name+' up',moved(at-1),at===0],
+        ['↓','Move '+name+' down',moved(at+1),at===list.length-1],['×','Remove '+name,list.filter(item=>item!==id),false]]){
+        const button=make('button','icon-button',mark);
+        button.type='button';button.disabled=off;button.setAttribute('aria-label',label);button.title=label;
+        button.onclick=()=>saveEnginePreferred(role,next);
+        tools.append(button);
+      }
+      li.append(make('span','order',String(at+1)),make('b','',name),make('span','mono',facts),tools);
+      return li;
+    }));
+    box.append(ol);
+  }else{
+    box.append(make('p','empty','Add a model, so Automatic has one to pick. It tries them in this order.'));
+  }
+  const add=document.createElement('select'), addBox=make('div','pick-box add-pref');
+  add.setAttribute('aria-label','Add a model to '+title);
+  add.append(new Option('Add a model…',''),...engine.models
+    .filter(model=>!list.includes(model.id)&&!model.keep_loaded&&(role!=='image'||model.vision===true))
+    .map(model=>new Option(model.name+' · '+engineGb(model.size),model.id)));
+  add.disabled=add.options.length===1||list.length>=10;
+  add.addEventListener('change',()=>{if(add.value) saveEnginePreferred(role,[...list,add.value])});
+  addBox.append(add,icon('chevron','chevron'));
+  box.append(addBox);
+  return box;
+}
+async function saveEnginePreferred(role,models){
+  engineMessage('Saving…');
+  try{
+    showEngine(await api('engine-preferred',{role,models}));
+    engineMessage('');
+  }catch(error){
+    showEngine(engine);   // the list goes back to what is saved
+    engineMessage(error.message,true);
+  }
+}
+// M6: what the loaded models take, against what Automatic lets them use together.
+function showEngineFit(){
+  const line=$('engineFit'), online=engine.backend.online;
+  line.hidden=!online||!engineRoleOrder.some(role=>engine.roles[role]?.source==='auto');
+  if(line.hidden) return;
+  const loaded=engine.models.filter(model=>model.state==='loaded'), budget=engine.memory?.budget;
+  const used=loaded.reduce((sum,model)=>sum+(model.size||0),0);
+  $('engineFitMeter').replaceChildren(...(budget?loaded.map((model,at)=>{
+    const bar=make('i',at%2?'b':'');
+    bar.style.width=Math.min(100,100*(model.size||0)/budget).toFixed(1)+'%';
+    bar.title=model.name;
+    return bar;
+  }):[]));
+  const parts=loaded.map(model=>model.name+' '+engineGb(model.size)).join(' + ');
+  const total=loaded.length>1?parts+' = '+engineGb(used):loaded.length?parts:'Nothing loaded';
+  $('engineFitText').textContent=budget?
+    total+', of '+engineGb(budget)+' for models in graphics memory and RAM. Automatic loads only what fits, and '+
+      'unloads a model only when there isn’t room. Keep loaded models are never unloaded.':
+    total+'. The memory isn’t known, so Automatic loads one large model at a time, as before.';
 }
 function engineBadge(state){
   const [cls,mark,text]=state==='loaded'?['b-indexed','check','Loaded']:state==='loading'?['b-new','refresh','Loading']:
@@ -5636,6 +5741,7 @@ function showEngine(out){
   $('engineDamaged').hidden=!out.damaged;
   $('engineModelsTitle').textContent='Installed in '+name;
   showEngineRoles();
+  showEngineFit();
   showEngineModels();
   const embedder=$('engineEmbedder');
   embedder.replaceChildren(make('strong','',out.embedder.model.split('/').at(-1)),make('span','','Runs inside Spectre Studio, not '+name),

@@ -1,6 +1,7 @@
 """Automatic models M1 (user, 2026-12-14): Automatic as a role choice, Planner and Hard questions roles, and a
 preferred order of models for each role, saved in engine.json. Saving loads and unloads nothing."""
 import json
+from unittest import mock
 
 import test_engine
 import study_chat
@@ -97,6 +98,15 @@ class Choices(Case):
         self.assertEqual(saved["roles"], {**NONE, "chat": "maker/alpha-12b", "hard": "auto"})
         self.assertEqual(saved["keep_loaded"], ["maker/beta-3b"])
         self.assertEqual(saved["preferred"]["hard"], ["maker/alpha-12b"])
+
+
+class Memory(Case):
+    def test_the_engine_page_gets_the_memory_limit(self):
+        self.backend()
+        with mock.patch.object(study_chat, "model_memory", return_value=54_600_000_000):
+            self.assertEqual(study_chat.engine_status()["memory"], {"budget": 54_600_000_000})
+        with mock.patch.object(study_chat, "model_memory", return_value=None):
+            self.assertEqual(study_chat.engine_status()["memory"], {"budget": None})
 
 
 class Names(Case):

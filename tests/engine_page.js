@@ -85,7 +85,9 @@
     press(row('Big 27B'), 'Eject…');
     await waitFor(() => dialog.open, 'Eject did not ask first');
     check(document.activeElement === dialog.querySelector('.cancel'), 'Cancel is not focused');
-    check(dialog.textContent.includes('Eject Big 27B?') && dialog.textContent.includes('Chat and Image questions use it.'),
+    // Planner and Hard questions have no choice of their own, so they use Chat's model too (2026-12-14).
+    check(dialog.textContent.includes('Eject Big 27B?') &&
+          dialog.textContent.includes('Chat, Image questions, Planner and Hard questions use it.'),
           'The Eject dialog does not name the model and its features: ' + dialog.textContent);
     dialog.querySelector('.cancel').click();
     check(!dialog.open && await changes() === '[]', 'Cancel ejected something');

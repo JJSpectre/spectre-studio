@@ -785,6 +785,7 @@ def engine_status():
         return result
     result["roles"] = resolve_roles(settings["roles"], result["models"])
     result["preferred"] = settings["preferred"]
+    result["memory"] = {"budget": model_memory()}   # what Automatic lets loaded models use together (M6)
     return result
 
 
