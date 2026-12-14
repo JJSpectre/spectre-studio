@@ -42,6 +42,9 @@ def _catalog():
                        "kind TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (project_id, kind))")
             db.execute("CREATE TABLE IF NOT EXISTS project_turn_sources ("
                        "turn_id INTEGER PRIMARY KEY REFERENCES project_turns(id), sources TEXT NOT NULL)")
+            # Web search (2026-12-14): a reply's search phrase, engines and result titles and addresses.
+            db.execute("CREATE TABLE IF NOT EXISTS project_turn_web ("
+                       "turn_id INTEGER PRIMARY KEY REFERENCES project_turns(id), web TEXT NOT NULL)")
             yield db
     except (OSError, sqlite3.Error):
         raise ProjectProblem("Local project storage couldn't be accessed.") from None
@@ -89,8 +92,9 @@ def load_conversation(project_id):
     with _catalog() as db:
         _project_row(db, project_id)
         rows = db.execute(
-            "SELECT turn.id, turn.question, turn.answer, ref.sources FROM project_turns AS turn "
+            "SELECT turn.id, turn.question, turn.answer, ref.sources, found.web FROM project_turns AS turn "
             "LEFT JOIN project_turn_sources AS ref ON ref.turn_id = turn.id "
+            "LEFT JOIN project_turn_web AS found ON found.turn_id = turn.id "
             "WHERE turn.project_id = ? ORDER BY turn.id", (project_id,),
         )
         transcript = []
@@ -99,6 +103,9 @@ def load_conversation(project_id):
             sources = entry.pop("sources")
             if sources is not None:
                 entry["sources"] = json.loads(sources)
+            web = entry.pop("web")
+            if web is not None:
+                entry["web"] = json.loads(web)
             transcript.append(entry)
         return transcript
 
@@ -116,7 +123,7 @@ def load_turn(project_id, turn_id):
     raise ProjectNotFound("That project reply wasn't found.")
 
 
-def save_turn(project_id, question, answer, *, sources=()):
+def save_turn(project_id, question, answer, *, sources=(), web=None):
     with _catalog() as db:
         _project_row(db, project_id)
         inserted = db.execute(
@@ -128,6 +135,10 @@ def save_turn(project_id, question, answer, *, sources=()):
             db.execute("INSERT INTO project_turn_sources (turn_id, sources) VALUES (?, ?)",
                        (entry["id"], json.dumps(sources, ensure_ascii=False)))
             entry["sources"] = sources
+        if web is not None:
+            db.execute("INSERT INTO project_turn_web (turn_id, web) VALUES (?, ?)",
+                       (entry["id"], json.dumps(web, ensure_ascii=False)))
+            entry["web"] = web
         return entry
 
 

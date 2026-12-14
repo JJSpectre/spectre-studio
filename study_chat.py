@@ -2692,6 +2692,34 @@ def web_results_text(found):
             "doesn't.\n" + json.dumps(found["results"], ensure_ascii=False))
 
 
+def web_search_settings_for(data):
+    """The web search settings when this question asks for web search ({"web": true}), else None."""
+    if data.get("web") is not True:
+        return None
+    settings = web_settings()
+    if not settings["allowed"]:
+        raise AppError("Turn on web search on the Engine page first.")
+    return settings
+
+
+def web_search_for(data, settings, chosen, question):
+    """Step one proposes a phrase (returned as a proposal when the user approves first); step two
+    searches the phrase the user approved. Returns (proposal, found); one of them is None."""
+    phrase = data.get("phrase")
+    if phrase is None:
+        phrase = propose_search_phrase(chosen, question)
+        if settings["ask_first"]:
+            # Nothing is searched or saved until the user approves (or edits) the phrase.
+            return {"proposal": {"phrase": phrase}}, None
+    return None, run_web_search(phrase)
+
+
+def saved_web(found):
+    """What a turn keeps of a search: the phrase, the engines, and each result's title and address."""
+    return {"phrase": found["phrase"], "engines": found["engines"],
+            "results": [{"title": row["title"], "url": row["url"]} for row in found["results"]]}
+
+
 def answer_general_question(data):
     """Answer from saved memories and General turns after the latest boundary."""
     from chats import general_context, load_general, save_general_turn
@@ -2702,19 +2730,12 @@ def answer_general_question(data):
     question = question.strip()
     turns = general_context(general_history(load_general))
     found = None
-    if data.get("web") is True:
-        settings = web_settings()
-        if not settings["allowed"]:
-            raise AppError("Turn on web search on the Engine page first.")
+    settings = web_search_settings_for(data)
     chosen = answer_model("chat", CHAT_CHOICE)
-    if data.get("web") is True:
-        phrase = data.get("phrase")
-        if phrase is None:
-            phrase = propose_search_phrase(chosen, question)
-            if settings["ask_first"]:
-                # Nothing is searched or saved until the user approves (or edits) the phrase.
-                return {"proposal": {"phrase": phrase}}
-        found = run_web_search(phrase)
+    if settings is not None:
+        proposal, found = web_search_for(data, settings, chosen, question)
+        if proposal is not None:
+            return proposal
     context = chosen.get("context")
     budget = None if context is None else context - (context + 3) // 4
     system = {"role": "system", "content": "You are Spectre Studio's general assistant. "
@@ -2748,8 +2769,7 @@ def answer_general_question(data):
     web = None
     if found is not None:
         system = {"role": "system", "content": system["content"] + web_results_text(found)}
-        web = {"phrase": found["phrase"], "engines": found["engines"],
-               "results": [{"title": row["title"], "url": row["url"]} for row in found["results"]]}
+        web = saved_web(found)
     messages = conversation_messages(turns, system, current, budget)
     answer, _, _ = generate_answer(
         chosen["instance"], messages, label=chosen["name"], context=context
@@ -2855,17 +2875,44 @@ def answer_project_question(data):
     question = question.strip()
     project_id = data.get("id")
     turns = [turn for turn in projects.load_conversation(project_id) if not turn.get('sources')]
+    settings = web_search_settings_for(data)
     chosen = answer_model("chat", CHAT_CHOICE)
+    found = None
+    if settings is not None:
+        proposal, found = web_search_for(data, settings, chosen, question)
+        if proposal is not None:
+            return proposal
     context = chosen.get("context")
     budget = None if context is None else context - (context + 3) // 4
     system = {"role": "system", "content": "You are Spectre Studio's project assistant. "
               "Answer clearly and say when you are unsure."}
     current = {"role": "user", "content": question}
     system, current, sources = project_reference_messages(data, system, current, budget)
+    web = None
+    if found is not None:
+        system = {"role": "system", "content": system["content"] + web_results_text(found)}
+        web = saved_web(found)
     messages = conversation_messages(turns, system, current, budget)
     answer, _, _ = generate_answer(chosen["instance"], messages, label=chosen["name"], context=context)
-    entry = projects.save_turn(project_id, question, answer, sources=sources)
-    return {"entry": entry, "model": chosen["name"]}
+    entry = projects.save_turn(project_id, question, answer, sources=sources, web=web)
+    return {"entry": entry, "model": chosen["name"], **({"web": web} if web is not None else {})}
+
+
+def open_project_source(data):
+    """Open one saved web source of a project reply in the default browser. Only saved addresses open."""
+    from urllib.parse import urlsplit
+
+    entry = next((turn for turn in projects.load_conversation(data.get("id"))
+                  if turn["id"] == data.get("turn") and type(data.get("turn")) is int), None)
+    results = entry.get("web", {}).get("results") if entry else None
+    index = data.get("index")
+    if not isinstance(results, list) or type(index) is not int or not 0 <= index < len(results):
+        raise AppError("That web source wasn’t found.")
+    url = results[index].get("url")
+    if not isinstance(url, str) or urlsplit(url).scheme not in ("http", "https"):
+        raise AppError("That web source wasn’t found.")
+    webbrowser.open(url)
+    return {"ok": True}
 
 
 def ask(data):
@@ -4302,10 +4349,12 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 traceback.print_exc()
                 return self.reply(500, {"error": f"The file dialog couldn't open. See {LOG.name} in rag-study."})
         if self.path in ("/api/projects", "/api/project-create", "/api/project-open", "/api/project-history",
-                         "/api/project-resources", "/api/project-resource-set"):
+                         "/api/project-resources", "/api/project-resource-set", "/api/project-open-web"):
             # Project metadata has its own transactional store, independent of model work.
             try:
-                if self.path == "/api/projects":
+                if self.path == "/api/project-open-web":
+                    result = open_project_source(data)
+                elif self.path == "/api/projects":
                     result = {"projects": projects.list_projects()}
                 elif self.path == "/api/project-create":
                     result = {"project": projects.create_project(data.get("name"))}
