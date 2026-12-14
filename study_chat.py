@@ -868,6 +868,78 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
     raise AppError(f"No model in your {name} list fits in memory. Add a smaller one on the Engine page.")
 
 
+# What Automatic leaves free when it decides what fits: video memory for the notes embedder and the desktop,
+# RAM for Windows and this app. Models can spill from video memory into RAM, so both count.
+VRAM_RESERVE = 2 * 1_000_000_000
+RAM_RESERVE = 12 * 1_000_000_000
+
+
+def total_ram():
+    """Installed RAM in bytes, or None where it can't be read."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                    ("free", ctypes.c_ulonglong), ("page_total", ctypes.c_ulonglong),
+                    ("page_free", ctypes.c_ulonglong), ("virtual_total", ctypes.c_ulonglong),
+                    ("virtual_free", ctypes.c_ulonglong), ("extended", ctypes.c_ulonglong)]
+
+    status = Status(length=ctypes.sizeof(Status))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return status.total or None
+
+
+def model_memory():
+    """Bytes the models may use together: video memory and RAM, less the reserves. None when unknown."""
+    from gpu_meter import snapshot
+
+    vram = sum(card.get("total") or 0 for card in snapshot().get("adapters") or [])
+    ram = total_ram()
+    if not vram or not ram:
+        return None
+    return max(0, vram - VRAM_RESERVE) + max(0, ram - RAM_RESERVE)
+
+
+def auto_model(role, *, vision=False, tools=False, background=False):
+    """Make sure the model Automatic picks for a role is loaded, and return its id. Callers hold WORK.
+
+    The page's live line says which model is loading and why while it loads (AGENTS.md rule 5).
+    """
+    settings = load_engine_settings()
+    models = engine_models()[0]
+    chosen = pick_model(role, models, settings["preferred"][role], memory=model_memory(), vision=vision,
+                        tools=tools, background=background)
+    if not chosen["load"]:
+        return chosen["model"]
+    names = {model["id"]: model["name"] for model in models}
+    name, why = names[chosen["model"]], f"for {ROLE_NAMES[role]}"
+    if chosen["unload"]:
+        why += f", unloading {', '.join(names[key] for key in chosen['unload'])} to make room"
+    LIVE.clear()
+    LIVE.update(phase="tool", detail=f"Loading {name} {why}", tokens=0, answer="")
+    try:
+        for key in chosen["unload"]:
+            BACKEND.eject(key)
+        if chosen["unload"]:
+            states = BACKEND.states()
+            still = [names[key] for key in chosen["unload"] if states.get(key) != "not-loaded"]
+            if still:
+                raise AppError(f"{', '.join(still)} is still loaded, so {name} wasn't loaded. "
+                               f"Check {BACKEND.name}.")
+        if next(model for model in models if model["id"] == chosen["model"])["state"] == "loading":
+            BACKEND.wait_until_loaded(chosen["model"])
+        else:
+            BACKEND.load(chosen["model"])
+    except BackendError as error:
+        raise AppError(f"Couldn't load {name} {why.split(',')[0]}: {error}") from error
+    finally:
+        LIVE.clear()
+    return chosen["model"]
+
+
 def set_engine_preferred(data):
     """Save the order Automatic tries models in for one role. Loads and unloads nothing."""
     role, keys = data.get("role"), data.get("models")
@@ -1006,14 +1078,27 @@ def answer_model(role, choice=None, need_vision=False):
     Every step of one answer uses the instance returned here.
     """
     ensure_lm()
+    saved = load_engine_settings()["roles"]
+    # Automatic (M3): the role's own Automatic, or Code without a choice of its own following Chat's.
+    automatic = (role if role == "code" and saved["code"] == AUTO
+                 else "chat" if choice is None and saved["chat"] == AUTO and (role == "chat" or saved["code"] is None)
+                 else None)
+    key = auto_model(automatic, vision=need_vision) if automatic else None   # loads first, if it must
     models = engine_models()[0]
     installed = {model["id"]: model for model in models}
-    roles = resolve_roles(load_engine_settings()["roles"], models)
-    key, saved_code = role_model_key(role, choice, installed, roles)
+    roles = resolve_roles(saved, models)
+    if automatic:
+        saved_code = False
+    else:
+        key, saved_code = role_model_key(role, choice, installed, roles)
     if key is None:
         raise AppError(f"No model is chosen for {ROLE_NAMES[role]}, and there isn't exactly one model "
                        "loaded to use instead. Choose one on the Engine page.")
-    model, used = installed[key], role
+    model, used = installed[key], automatic or role
+    if need_vision and model["vision"] is not True and saved["image"] == AUTO:
+        # The model in use can't read images, and Image questions is Automatic: load one that can.
+        key = auto_model("image")
+        model, used = {entry["id"]: entry for entry in engine_models()[0]}[key], "image"
     if need_vision and model["vision"] is not True:
         image = roles["image"]["model"]
         if image is None:
