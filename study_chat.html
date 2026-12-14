@@ -1053,6 +1053,8 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
                   <small id="projectReadHint">Optional. Uses an excerpt from the first 40 lines.</small>
                 </label>
               </div>
+              <!-- Web search P2: shown once web search is allowed on the Engine page. -->
+              <label class="web-toggle" id="projectWebToggle" hidden><input type="checkbox" id="projectWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
               <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
               <button type="submit" class="send primary" id="projectSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
             </form>
@@ -4110,7 +4112,7 @@ function appendGeneral(entry,model){
   showAnswer(reply,entry.answer,[]);
   if(entry.web){
     markWebAnswer(reply,entry.web);
-    turn.append(webSourcesPanel(entry));
+    turn.append(webSourcesPanel(entry.web,index=>api('general-open-web',{id:entry.id,index}),generalStatus));
   }
 }
 // Web search W6: "From the web:" / "General knowledge:" become labels, and [W1] [W2] … become citations
@@ -4136,8 +4138,9 @@ function markWebAnswer(reply,web){
     }));
   }
 }
-function webSourcesPanel(entry){
-  const web=entry.web, panel=make('section','instr web-sources'), head=make('h3');
+// The sources under a web answer. open(index) asks the server to open a saved result; say(message,error) reports.
+function webSourcesPanel(web,open,say){
+  const panel=make('section','instr web-sources'), head=make('h3');
   panel.setAttribute('aria-label','Web sources');
   head.append(icon('external'),make('span','instr-label','Web sources'),make('span','aside','searched “'+web.phrase+'”'));
   panel.append(head);
@@ -4146,13 +4149,13 @@ function webSourcesPanel(entry){
   web.results.forEach((row,index)=>{
     let host='';
     try{host=new URL(row.url).hostname}catch(_){}
-    const item=make('li'), open=make('button','button','Open in browser');
-    open.type='button';
-    open.onclick=async()=>{
-      try{await api('general-open-web',{id:entry.id,index});generalStatus('Opened '+host+' in your browser.')}
-      catch(error){generalStatus(error.message,true)}
+    const item=make('li'), button=make('button','button','Open in browser');
+    button.type='button';
+    button.onclick=async()=>{
+      try{await open(index);say('Opened '+host+' in your browser.')}
+      catch(error){say(error.message,true)}
     };
-    item.append(make('b','','[W'+(index+1)+']'),make('span','',row.title),make('small','',host),open);
+    item.append(make('b','','[W'+(index+1)+']'),make('span','',row.title),make('small','',host),button);
     list.append(item);
   });
   panel.append(list);
@@ -4236,12 +4239,14 @@ $('generalForm').addEventListener('submit',event=>{
   if(!busy&&!stopped&&generalReady&&!generalWebPending&&question) askGeneral(question,web?{web:true}:{});
 });
 // Web search W6. The checkbox shows only once web search is allowed on the Engine page.
-async function refreshGeneralWeb(){
+// Shows a page's Web search checkbox only while web search is allowed on the Engine page.
+async function refreshWebToggle(prefix){
   let allowed=false;
   try{allowed=(await api('web-search')).settings.allowed}catch(_){}
-  $('generalWebToggle').hidden=!allowed;
-  if(!allowed) $('generalWeb').checked=false;
+  $(prefix+'WebToggle').hidden=!allowed;
+  if(!allowed) $(prefix+'Web').checked=false;
 }
+function refreshGeneralWeb(){return refreshWebToggle('general')}
 // One question. With web search, the first reply may be a proposed phrase to approve (the phrase card).
 async function askGeneral(question,extra){
   busy=true;
@@ -4270,69 +4275,77 @@ async function askGeneral(question,extra){
     if($('shell').dataset.page==='generalPage'&&!generalWebPending) generalQuestion.focus({preventScroll:true});
   }
 }
-function clearGeneralWebCards(){
-  $('generalWebAsk')?.remove();
-  $('generalWebProblem')?.remove();
-  generalWebPending=false;
-  generalControls();
-}
-function generalWebCard(id,cls){
-  clearGeneralWebCards();
-  const card=make('section',cls);
-  card.id=id;
-  $('generalThread').append(card);
-  generalWebPending=true;
-  generalControls();
-  return card;
-}
 function webButton(text,id,primary=false){
   const button=make('button','button'+(primary?' primary':''),text);
   button.type='button';
   button.id=id;
   return button;
 }
-function showGeneralWebAsk(question,phrase){
-  const card=generalWebCard('generalWebAsk','instr web-ask'), head=make('h3'), title=make('span','instr-label','Search the web?');
-  title.id='generalWebAskTitle';
-  card.setAttribute('aria-labelledby',title.id);
-  head.append(icon('search'),title);
-  const field=make('label','web-phrase'), input=make('input');
-  input.type='text';input.id='generalWebPhrase';input.maxLength=200;input.value=phrase;
-  field.append(make('span','instr-label','Search phrase'),input);
-  const buttons=make('div','dialog-buttons'), skip=webButton('Don’t search','generalWebSkip'), go=webButton('Search','generalWebGo',true);
-  buttons.append(skip,go);
-  card.append(head,make('p','','Only this phrase goes out, through SearXNG on this PC to the search engines it uses. '+
-    'Your question, this conversation, your notes and memories stay on this PC.'),field,buttons);
-  skip.onclick=()=>{clearGeneralWebCards();askGeneral(question,{})};
-  go.onclick=()=>{
-    const wanted=input.value.trim();
-    if(!wanted){input.focus();return}
-    clearGeneralWebCards();
-    askGeneral(question,{web:true,phrase:wanted});
-  };
-  input.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&!event.isComposing){event.preventDefault();go.click()}
-    if(event.key==='Escape'){event.preventDefault();clearGeneralWebCards();generalQuestion.focus()}
-  });
-  scrollGeneralToLatest();
-  input.focus();
+// The search-phrase card and the "didn't run" card for one page (General, Projects, Code), shown at the end of
+// its thread. Ids start with the page's prefix (generalWebAsk, projectWebGo …). ask(question,extra) asks again:
+// extra is {web:true,phrase} to search, {} to answer without the web. setPending(true) while a card waits.
+function webCards({prefix,thread,ask,setPending,scroll,focusQuestion}){
+  function clear(){
+    $(prefix+'WebAsk')?.remove();
+    $(prefix+'WebProblem')?.remove();
+    setPending(false);
+  }
+  function card(id,cls){
+    clear();
+    const node=make('section',cls);
+    node.id=prefix+id;
+    thread.append(node);
+    setPending(true);
+    return node;
+  }
+  function askCard(question,phrase){
+    const node=card('WebAsk','instr web-ask'), head=make('h3'), title=make('span','instr-label','Search the web?');
+    title.id=prefix+'WebAskTitle';
+    node.setAttribute('aria-labelledby',title.id);
+    head.append(icon('search'),title);
+    const field=make('label','web-phrase'), input=make('input');
+    input.type='text';input.id=prefix+'WebPhrase';input.maxLength=200;input.value=phrase;
+    field.append(make('span','instr-label','Search phrase'),input);
+    const buttons=make('div','dialog-buttons'), skip=webButton('Don’t search',prefix+'WebSkip'), go=webButton('Search',prefix+'WebGo',true);
+    buttons.append(skip,go);
+    node.append(head,make('p','','Only this phrase goes out, through SearXNG on this PC to the search engines it uses. '+
+      'Your question, this conversation, your notes, files and memories stay on this PC.'),field,buttons);
+    skip.onclick=()=>{clear();ask(question,{})};
+    go.onclick=()=>{
+      const wanted=input.value.trim();
+      if(!wanted){input.focus();return}
+      clear();
+      ask(question,{web:true,phrase:wanted});
+    };
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.isComposing){event.preventDefault();go.click()}
+      if(event.key==='Escape'){event.preventDefault();clear();focusQuestion()}
+    });
+    scroll();
+    input.focus();
+  }
+  function problemCard(question,extra,message){
+    const node=card('WebProblem','web-problem'), head=make('h3');
+    node.setAttribute('role','alert');
+    head.append(icon('alert'),make('span','','The web search didn’t run'));
+    const buttons=make('div','dialog-buttons');
+    buttons.style.justifyContent='flex-start';
+    const retry=webButton('Try again',prefix+'WebRetry',true), without=webButton('Answer without web search',prefix+'WebWithout');
+    const engine=webButton('Open Engine',prefix+'WebEngine');
+    buttons.append(retry,without,engine);
+    node.append(head,make('p','',message),buttons);
+    retry.onclick=()=>{clear();ask(question,extra)};
+    without.onclick=()=>{clear();ask(question,{})};
+    engine.onclick=()=>{clear();$('navEngine').click()};
+    scroll();
+    retry.focus();
+  }
+  return {clear,askCard,problemCard};
 }
-function showGeneralWebProblem(question,extra,message){
-  const card=generalWebCard('generalWebProblem','web-problem'), head=make('h3');
-  card.setAttribute('role','alert');
-  head.append(icon('alert'),make('span','','The web search didn’t run'));
-  const buttons=make('div','dialog-buttons');
-  buttons.style.justifyContent='flex-start';
-  const retry=webButton('Try again','generalWebRetry',true), without=webButton('Answer without web search','generalWebWithout');
-  const engine=webButton('Open Engine','generalWebEngine');
-  buttons.append(retry,without,engine);
-  card.append(head,make('p','',message),buttons);
-  retry.onclick=()=>{clearGeneralWebCards();askGeneral(question,extra)};
-  without.onclick=()=>{clearGeneralWebCards();askGeneral(question,{})};
-  engine.onclick=()=>{clearGeneralWebCards();$('navEngine').click()};
-  scrollGeneralToLatest();
-  retry.focus();
-}
+const generalWeb=webCards({prefix:'general',thread:$('generalThread'),ask:(question,extra)=>askGeneral(question,extra),
+  setPending:value=>{generalWebPending=value;generalControls()},scroll:()=>scrollGeneralToLatest(),
+  focusQuestion:()=>generalQuestion.focus()});
+const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.problemCard;
 {
   const button=$('generalMemory'), dialog=$('generalMemoryDialog'), done=$('generalMemoryDone');
   const fields=$('generalMemoryFields'), text=$('generalMemoryText'), save=$('generalMemorySave');
@@ -4459,6 +4472,11 @@ function showGeneralWebProblem(question,extra,message){
     $('projectPickRead').title=$('projectPickOutput').title='Choose folders in the Spectre Studio desktop app.';
   }
   let activeId=null, ready=false, conversationReady=false, pending=false;
+  // Web search P2: true while the search-phrase card or the problem card waits for a choice.
+  let webPending=false;
+  const web=webCards({prefix:'project',thread,ask:(base,extra)=>askProject(base,extra),
+    setPending:value=>{webPending=value;controls()},scroll:()=>thread.lastElementChild?.scrollIntoView({block:'nearest'}),
+    focusQuestion:()=>question.focus()});
 
   function setStatus(message,error=false,target=status){
     target.textContent=message;
@@ -4475,8 +4493,8 @@ function showGeneralWebProblem(question,extra,message){
     fileName.disabled=$('projectFilePreview').disabled=$('projectFileCancel').disabled=pending;
     fileConfirm.disabled=pending||!filePreview;
     question.disabled=!conversationReady||pending;
-    useNotes.disabled=readPath.disabled=question.disabled;
-    send.disabled=question.disabled||!question.value.trim();
+    useNotes.disabled=readPath.disabled=$('projectWeb').disabled=question.disabled||webPending;
+    send.disabled=question.disabled||webPending||!question.value.trim();
     for(const button of list.querySelectorAll('button')) button.disabled=pending;
   }
 
@@ -4492,8 +4510,14 @@ function showGeneralWebProblem(question,extra,message){
 
   function appendTurn(entry,model){
     const {turn,reply,label}=makeTurn(entry.question,null,'');
-    if(model) label.textContent='Spectre Studio · '+model;
+    if(model) label.textContent='Spectre Studio · '+model+(entry.web?' · with web search':'');
     showAnswer(reply,entry.answer,[]);
+    if(entry.web){
+      const id=activeId;
+      markWebAnswer(reply,entry.web);
+      turn.append(webSourcesPanel(entry.web,index=>api('project-open-web',{id,turn:entry.id,index}),
+        (message,error)=>setStatus(message,error,conversationStatus)));
+    }
     if(entry.sources?.length){
       const references=make('ol','project-turn-sources');
       references.setAttribute('aria-label','Sources');
@@ -4568,6 +4592,8 @@ function showGeneralWebProblem(question,extra,message){
 
   async function openConversation(project){
     if(project?.id!==activeId) question.value='';
+    web.clear();
+    refreshWebToggle('project');
     select(project);
     conversationReady=false;
     thread.replaceChildren();
@@ -4698,25 +4724,35 @@ function showGeneralWebProblem(question,extra,message){
     event.preventDefault();
     if(!send.disabled) conversationForm.requestSubmit(send);
   });
-  conversationForm.addEventListener('submit',async event=>{
+  conversationForm.addEventListener('submit',event=>{
     event.preventDefault();
     if(send.disabled) return;
-    const value=question.value.trim();
-    const id=activeId;
+    const base={
+      id:activeId,question:question.value.trim(),use_notes:!notesChoice.hidden&&useNotes.checked,
+      file:fileChoice.hidden?null:readPath.value.trim()||null,
+    };
+    askProject(base,!$('projectWebToggle').hidden&&$('projectWeb').checked?{web:true}:{});
+  });
+  // One question. With web search, the first reply may be a proposed phrase to approve (the phrase card);
+  // the same notes and file choices go with the second step.
+  async function askProject(base,extra){
+    let failed=null;
     await run(async()=>{
-      setStatus('Asking the local model…',false,conversationStatus);
-      const {entry,model}=await apiWhenFree('project-ask',{
-        id,question:value,use_notes:!notesChoice.hidden&&useNotes.checked,
-        file:fileChoice.hidden?null:readPath.value.trim()||null,
-      });
+      setStatus(extra.phrase?'Searching the web, then asking the local model…':
+        extra.web?'Writing a search phrase…':'Asking the local model…',false,conversationStatus);
+      let out;
+      try{out=await apiWhenFree('project-ask',{...base,...extra})}
+      catch(error){if(!extra.web) throw error;failed=error.message;return}
+      setStatus('',false,conversationStatus);
+      if(out.proposal){failed=false;web.askCard(base,out.proposal.phrase);return}
       useNotes.checked=false;
       readPath.value='';
-      appendTurn(entry,model);
+      appendTurn(out.entry,out.model);
       question.value='';
-      setStatus('',false,conversationStatus);
     },'',conversationStatus);
-    if($('shell').dataset.page==='projectsPage') question.focus();
-  });
+    if(typeof failed==='string') web.problemCard(base,extra,failed);
+    else if(failed===null&&$('shell').dataset.page==='projectsPage') question.focus();
+  }
 }
 $('navDashboard').onclick=()=>showPage('dashboardPage');
 $('navChat').onclick=()=>{showPage('chatPage');el.question.focus()};
