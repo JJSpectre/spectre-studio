@@ -167,19 +167,29 @@ def list_findings():
     return [_finding(row) for row in rows]
 
 
-def act_on_finding(finding_id, action):
-    """"task" makes a task from it, "dismiss" hides it. Returns the new task, or None."""
-    if action not in ("task", "dismiss"):
+FINDING_STATUS = {"task": "added", "dismiss": "dismissed", "calendar": "calendar", "move": "moved"}
+
+
+def act_on_finding(finding_id, action, calendar=None):
+    """"task" makes a task from it, "dismiss" hides it. Step 4b: "calendar" and "move" hand it to `calendar`, which
+    writes to the user's calendar; it's marked only if that worked. Returns the new task, or None."""
+    if action not in FINDING_STATUS:
         raise PlannerProblem("Choose what to do with it.")
+    if isinstance(finding_id, bool) or not isinstance(finding_id, int):
+        raise PlannerProblem("That suggestion isn't in the Planner.")
     with _store() as db:
-        if isinstance(finding_id, bool) or not isinstance(finding_id, int):
-            raise PlannerProblem("That suggestion isn't in the Planner.")
         row = db.execute("SELECT * FROM findings WHERE id = ?", (finding_id,)).fetchone()
-        if row is None or row["status"] != "new":
+    if row is None or row["status"] != "new":
+        raise PlannerProblem("That suggestion was already handled. Reload the page.")
+    if action in ("calendar", "move"):
+        if not row["due"] or calendar is None:
+            raise PlannerProblem("This suggestion has no date, so it can't go on a calendar. Make a task instead.")
+        calendar(row)   # a problem here leaves the suggestion as it was
+    with _store() as db:
+        if not db.execute("UPDATE findings SET status = ? WHERE id = ? AND status = 'new'",
+                          (FINDING_STATUS[action], finding_id)).rowcount:
             raise PlannerProblem("That suggestion was already handled. Reload the page.")
-        db.execute("UPDATE findings SET status = ? WHERE id = ?",
-                   ("added" if action == "task" else "dismissed", finding_id))
-    if action == "dismiss":
+    if action != "task":
         return None
     return add_task(row["title"], due=row["due"], remind=FINDING_REMINDER[row["kind"]] if row["due"] else None)
 

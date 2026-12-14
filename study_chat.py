@@ -4839,8 +4839,22 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 if self.path == "/api/planner-findings":
                     return self.reply(200, {"findings": planner.list_findings()})
                 if self.path == "/api/planner-finding-act":
-                    task = planner.act_on_finding(task_id, data.get("action"))
-                    return self.reply(200, {"task": task, "findings": planner.list_findings()})
+                    # Step 4b: Add to calendar and Move the event write to iCloud only through these buttons.
+                    import calendars
+                    action, written = data.get("action"), {}
+
+                    def write(row):
+                        if action == "calendar":
+                            written["event"] = calendars.add_event("icloud", row["title"], row["due"])
+                        else:
+                            written["event"] = calendars.move_event("icloud", data.get("href"), data.get("etag"),
+                                                                    row["due"])
+                    try:
+                        task = planner.act_on_finding(task_id, action, calendar=write)
+                    except calendars.CalendarProblem as error:
+                        return self.reply(400, {"error": str(error)})
+                    return self.reply(200, {"task": task, "findings": planner.list_findings(),
+                                            "event": written.get("event")})
                 if self.path == "/api/planner-task-add":
                     task = planner.add_task(data.get("title"), due=data.get("due"), remind=data.get("remind"))
                 elif self.path == "/api/planner-task-set":
@@ -4851,6 +4865,13 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     return self.reply(200, {"message": "Task deleted."})
                 return self.reply(200, {"task": task})
             except planner.PlannerProblem as error:
+                return self.reply(400, {"error": str(error)})
+        if self.path == "/api/planner-calendar":
+            # Planner step 4a: Coming up, read-only, with the iCloud sign-in kept for mail. No WORK: no model.
+            import calendars
+            try:
+                return self.reply(200, {"events": calendars.coming_up(data.get("kind"))})
+            except calendars.CalendarProblem as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/planner-accounts", "/api/planner-account-connect", "/api/planner-account-disconnect",
                          "/api/planner-mail"):
