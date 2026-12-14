@@ -584,6 +584,11 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .fit-line{display:grid;grid-template-columns:auto 180px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0 0;color:var(--quiet);font-size:13px}
 .fit-meter{display:flex;height:8px;border-radius:99px;background:#1e3048;overflow:hidden}.fit-meter i{background:var(--cyan)}.fit-meter i.b{background:var(--good)}
 @media (max-width:900px){.fit-line{grid-template-columns:1fr}}
+/* M8: Think harder in the composer, and Retry with the stronger model under an answer. */
+.think-chip{display:inline-flex;align-items:center;gap:6px;flex:none;padding:5px 10px;border:1px solid var(--edge);border-radius:999px;background:transparent;color:var(--quiet);font-size:12.5px;white-space:nowrap;cursor:pointer}
+.think-chip[aria-pressed="true"]{border-color:var(--cyan);background:#0e2a3a;color:var(--cyan)}
+.think-chip:disabled{opacity:.5;cursor:default}
+.answer-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
 .role-card .pick-box{margin-bottom:10px}.role-card select{width:100%;max-width:none;padding-left:14px}
 .role-read{display:flex;align-items:center;gap:12px}.role-read .words{display:grid;gap:1px;min-width:0}
 .role-read .val{display:flex;align-items:center;gap:7px;font-weight:600}.role-read .mono{font-size:12px}.role-read small{color:var(--muted);font-size:11.5px}
@@ -1012,7 +1017,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </div>
   <div class="bottom">
     <form class="composer" id="form">
-      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
@@ -1045,6 +1050,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
       <!-- Web search W6: shown once web search is allowed on the Engine page. -->
       <label class="web-toggle" id="generalWebToggle" hidden><input type="checkbox" id="generalWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
       <textarea id="generalQuestion" rows="1" maxlength="4000" aria-label="Your question" placeholder="Ask anything…" disabled></textarea>
+      <button type="button" class="think-chip" id="generalThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
       <button type="submit" class="send primary" id="generalSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
     </form>
     <p class="foot" id="generalStatus" role="status">Start fresh keeps searchable history and starts a new context.</p>
@@ -1108,6 +1114,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
               <!-- Web search P2: shown once web search is allowed on the Engine page. -->
               <label class="web-toggle" id="projectWebToggle" hidden><input type="checkbox" id="projectWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
               <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
+              <button type="button" class="think-chip" id="projectThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
               <button type="submit" class="send primary" id="projectSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
             </form>
             <p class="projects-status" id="projectConversationStatus" role="status"></p>
@@ -2988,8 +2995,27 @@ el.form.addEventListener('submit',e=>{
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
   const image=attached;
   attached=null;
-  ask(question,el.mode.value,[],image);
+  ask(question,el.mode.value,[],image,takeHarder($('thinkHarder')));
 });
+// M8: Think harder is on for one question only. Pressing it toggles; sending reads it and turns it off.
+function takeHarder(chip){
+  const on=chip.getAttribute('aria-pressed')==='true';
+  chip.setAttribute('aria-pressed','false');
+  return on?{harder:true}:{};
+}
+for(const chip of document.querySelectorAll('.think-chip')){
+  chip.onclick=()=>chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));
+}
+// M8: under an answer that didn't think harder, ask the same question again with the Hard questions model.
+// Both answers stay in the thread.
+function offerHarder(turn,again){
+  const tools=make('div','answer-tools'), retry=make('button','button','Retry with the stronger model');
+  retry.type='button';
+  retry.title='Ask again with your Hard questions model';
+  retry.onclick=()=>{if(busy||stopped) return;tools.remove();again()};
+  tools.append(retry);
+  turn.append(tools);
+}
 // Previews shown in the thread. New chat frees them.
 const sentImages=new Set();
 // Put an image back in the composer for a retry, with its own preview, so the one in the thread stays.
@@ -3112,6 +3138,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     if(result.model) label.textContent='Spectre Studio · '+result.model;   // before addSources, which reads it
     const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     showAnswer(reply,result.answer,citations);
+    if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,harder:true}));
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
     online(true);
@@ -4408,7 +4435,9 @@ $('generalForm').addEventListener('submit',event=>{
   event.preventDefault();
   const question=generalQuestion.value.trim();
   const web=!$('generalWebToggle').hidden&&$('generalWeb').checked;
-  if(!busy&&!stopped&&generalReady&&!generalWebPending&&question) askGeneral(question,web?{web:true}:{});
+  if(!busy&&!stopped&&generalReady&&!generalWebPending&&question){
+    askGeneral(question,{...(web?{web:true}:{}),...takeHarder($('generalThinkHarder'))});
+  }
 });
 // Web search W6. The checkbox shows only once web search is allowed on the Engine page.
 // Shows a page's Web search checkbox while web search is allowed and SearXNG is set up. It starts ticked
@@ -4439,6 +4468,8 @@ async function askGeneral(question,extra){
       return;
     }
     appendGeneral(out.entry,out.model);
+    const answered=$('general-entry-'+out.entry.id);
+    if(answered&&!extra.harder) offerHarder(answered,()=>askGeneral(question,{...extra,phrase:undefined,harder:true}));
     if(out.model) $('generalModel').textContent=out.model;
     generalQuestion.value='';
     searchGeneral();
@@ -4908,6 +4939,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     const base={
       id:activeId,question:question.value.trim(),use_notes:!notesChoice.hidden&&useNotes.checked,
       file:fileChoice.hidden?null:readPath.value.trim()||null,
+      ...takeHarder($('projectThinkHarder')),   // M8: in base, so a web phrase step keeps it
     };
     askProject(base,!$('projectWebToggle').hidden&&$('projectWeb').checked?{web:true}:{});
   });
@@ -4926,6 +4958,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
       useNotes.checked=false;
       readPath.value='';
       appendTurn(out.entry,out.model);
+      if(!base.harder) offerHarder(thread.lastElementChild,()=>askProject({...base,harder:true},{...extra,phrase:undefined}));
       question.value='';
       if(out.web_error) setStatus('Answered without the web. '+out.web_error,false,conversationStatus);
     },'',conversationStatus);

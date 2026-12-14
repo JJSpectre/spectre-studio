@@ -941,6 +941,12 @@ def auto_model(role, *, vision=False, tools=False, background=False):
     return chosen["model"]
 
 
+def question_model(data, need_vision=False):
+    """The model for one question on Chat, General or Projects: Chat's, or Hard questions' when the question
+    was sent with Think harder or Retry with the stronger model (harder: true, M8)."""
+    return answer_model("hard" if data.get("harder") is True else "chat", CHAT_CHOICE, need_vision=need_vision)
+
+
 def warm_model(data):
     """Load early (M5): the Code page opened, or an image was attached. Takes WORK.
 
@@ -1101,6 +1107,8 @@ def answer_model(role, choice=None, need_vision=False, background=False):
     saved = load_engine_settings()["roles"]
     if role in ("planner", "hard") and saved[role] is None:
         role = "chat"   # no choice of its own: the model Chat uses, as before these roles (M4)
+    elif role in ("planner", "hard"):
+        choice = None   # its own choice wins over Chat's sidebar pick (M8)
     # Automatic (M3): the role's own Automatic, or Code without a choice of its own following Chat's.
     automatic = (role if role in ("code", "planner", "hard") and saved[role] == AUTO
                  else "chat" if choice is None and saved["chat"] == AUTO
@@ -3133,7 +3141,7 @@ def answer_general_question(data):
     turns = general_context(general_history(load_general))
     found = problem = None
     settings = web_search_settings_for(data)
-    chosen = answer_model("chat", CHAT_CHOICE)
+    chosen = question_model(data)
     if settings is not None:
         proposal, found, problem = web_search_for(data, settings, chosen, question)
         if proposal is not None:
@@ -3283,7 +3291,7 @@ def answer_project_question(data):
     project_id = data.get("id")
     turns = [turn for turn in projects.load_conversation(project_id) if not turn.get('sources')]
     settings = web_search_settings_for(data)
-    chosen = answer_model("chat", CHAT_CHOICE)
+    chosen = question_model(data)
     found = problem = None
     if settings is not None:
         proposal, found, problem = web_search_for(data, settings, chosen, question)
@@ -3832,7 +3840,7 @@ def answer_question(data):
     # One model, and one loaded copy of it, for every step of this answer: the image's search
     # phrase and every Solve tool round. Nothing is loaded here; a model that isn't loaded stops.
     step = time.monotonic()
-    chosen_model = answer_model("chat", CHAT_CHOICE, need_vision=data.get("image") is not None)
+    chosen_model = question_model(data, need_vision=data.get("image") is not None)
     instance, name = chosen_model["instance"], chosen_model["name"]
     timing["model_setup"] = since(step)
     # Solve offers the calculator only to a model that reports tool use. Without it, an image question
