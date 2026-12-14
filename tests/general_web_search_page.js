@@ -41,17 +41,20 @@
     await waitFor(() => !question().disabled, 'General did not load');
     check(!shown($('generalWebToggle')), 'Web search shows before it is allowed');
 
-    // As if set up and allowed on the Engine page.
+    // Once SearXNG is set up, web search is on by default and asks nothing: the answer shows its sources.
     const info = await post('/api/web-search');
+    check(info.settings.allowed && !info.settings.ask_first, 'Web search should be on by default without asking');
     await post('/api/web-search-setup', {download: info.image.name});
-    await post('/api/web-search-settings', {allowed: true, ask_first: true});
     $('navDashboard').click();
     $('navGeneral').click();
-    await waitFor(() => shown($('generalWebToggle')), 'Web search did not appear once allowed');
-    check(!$('generalWeb').checked, 'Web search should start unchecked');
+    await waitFor(() => shown($('generalWebToggle')), 'Web search did not appear once set up');
+    check($('generalWeb').checked, 'Web search should start ticked');
+    await send('What is new in Python today?');
+    await waitFor(() => document.querySelector('#generalThread .web-sources'), 'The automatic search showed no sources');
+    check(!$('generalWebAsk'), 'An automatic search asked first');
 
-    // Ask with web search: the proposed phrase waits for approval.
-    $('generalWeb').click();
+    // With "Ask before each search", the proposed phrase waits for approval.
+    await post('/api/web-search-settings', {allowed: true, ask_first: true});
     await send('What changed in the newest Python?');
     await waitFor(() => shown($('generalWebAsk')), 'The search-phrase card did not appear');
     const phrase = $('generalWebPhrase');
@@ -62,9 +65,10 @@
 
     phrase.value = 'python whats new';
     $('generalWebGo').click();
-    await waitFor(() => document.querySelector('#generalThread .web-sources'), 'No web sources after searching');
+    await waitFor(() => document.querySelectorAll('#generalThread .web-sources').length === 2,
+      'No web sources after searching');
     check(!$('generalWebAsk'), 'The phrase card stayed after searching');
-    const turn = document.querySelector('#generalThread .web-sources').closest('.turn');
+    const turn = [...document.querySelectorAll('#generalThread .web-sources')].at(-1).closest('.turn');
     check(turn.querySelectorAll('.web-sources li').length === 2, 'Expected two web sources');
     check(turn.querySelector('.web-sources').textContent.includes('python whats new'), 'The searched phrase is not shown');
     const chips = [...turn.querySelectorAll('.answer .citation')].map(node => node.textContent);

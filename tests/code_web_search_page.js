@@ -46,10 +46,9 @@
     $('navDashboard').click();
     $('navCode').click();
     await waitFor(() => shown($('codeWebToggle')), 'Web search did not appear once allowed');
-    check(!$('codeWeb').checked, 'Web search should start unchecked');
+    check($('codeWeb').checked, 'Web search should start ticked');
 
-    // Ask with web search: no turn shows until the phrase is approved, then the answer shows its sources.
-    $('codeWeb').click();
+    // With "Ask before each search": no turn shows until the phrase is approved, then the answer shows its sources.
     send('What changed in the newest Python?');
     await waitFor(() => shown($('codeWebAsk')), 'The search-phrase card did not appear');
     check(turns().length === 0, 'A turn shows before the phrase is approved');

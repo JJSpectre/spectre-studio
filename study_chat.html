@@ -1338,9 +1338,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           <section class="instr" aria-labelledby="webAccessTitle">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span class="instr-label" id="webAccessTitle">Web search</span><span class="aside">off until you turn it on</span></h3>
             <ul class="web-switches">
-              <li><label><input type="checkbox" id="webAllowed" disabled> <b>Allow web search</b></label><small>Adds a Web search checkbox to General. It works with any model.</small></li>
-              <li><label><input type="checkbox" id="webAskFirst" checked disabled> <b>Ask before each search</b></label><small>You see the search phrase and can edit it or say no. Turned off, the phrase is searched right away and shown under the answer.</small></li>
-              <li><label><input type="checkbox" checked disabled> <b>Send only the search phrase</b></label><small>Always. Your question, the conversation, your notes and memories never leave this PC.</small></li>
+              <li><label><input type="checkbox" id="webAllowed" checked disabled> <b>Allow web search</b></label><small>On by default. The model decides when a question needs the web, in General, Projects and Code. Untick Web search there to keep one question offline. Works with any model.</small></li>
+              <li><label><input type="checkbox" id="webAskFirst" disabled> <b>Ask before each search</b></label><small>Off by default. Turned on, you see each search phrase first and can edit it or say no.</small></li>
+              <li><label><input type="checkbox" checked disabled> <b>Send only the search phrase</b></label><small>Always. The phrase is written from your question alone. The conversation, your notes, files and memories never leave this PC.</small></li>
             </ul>
             <p class="web-fine"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>No account, no key, no monthly limit. Models still run only on this PC.</span></p>
           </section>
@@ -3032,7 +3032,7 @@ async function askCode(base,extra){
   busy=true;
   controls();
   const {turn,reply,label}=makeTurn(question,null,extra.phrase?'Searching the web, then asking the Code assistant…':
-    extra.web?'Writing a search phrase…':'Asking the Code assistant…');
+    extra.web?'Asking the Code assistant (it may search the web)…':'Asking the Code assistant…');
   if(attachment?.upload) showCodeFilename(turn,attachment.upload.name);
   $('codeThread').append(turn);
   turn.scrollIntoView({block:'nearest'});
@@ -3095,6 +3095,7 @@ async function askCode(base,extra){
     });
     showAnswer(reply,result.answer,[...noteCitations,...fileCitations]);
     if(result.web) addCodeWeb(turn,reply,result.web,result.chat?.id,result.chat?.questions-1);
+    if(result.web_error) turn.append(make('p','foot','Answered without the web. '+result.web_error));
     const chips=codeRunChips(result.file_references||[],result.tool_usage||null,result.timing||null);
     if(chips) reply.after(chips);
     if(result.tool_usage){codeLastUsage=result.tool_usage;showCodeStrip()}
@@ -4281,12 +4282,18 @@ $('generalForm').addEventListener('submit',event=>{
   if(!busy&&!stopped&&generalReady&&!generalWebPending&&question) askGeneral(question,web?{web:true}:{});
 });
 // Web search W6. The checkbox shows only once web search is allowed on the Engine page.
-// Shows a page's Web search checkbox only while web search is allowed on the Engine page.
+// Shows a page's Web search checkbox while web search is allowed and SearXNG is set up. It starts ticked
+// (always on, user 2026-12-14); unticking it keeps the next questions on this page offline.
 async function refreshWebToggle(prefix){
-  let allowed=false;
-  try{allowed=(await api('web-search')).settings.allowed}catch(_){}
-  $(prefix+'WebToggle').hidden=!allowed;
-  if(!allowed) $(prefix+'Web').checked=false;
+  let usable=false;
+  try{
+    const info=await api('web-search');
+    usable=info.settings.allowed&&info.docker!=='missing'&&info.searxng!=='not_set_up';
+  }catch(_){}
+  const toggle=$(prefix+'WebToggle');
+  if(usable&&toggle.hidden) $(prefix+'Web').checked=true;
+  toggle.hidden=!usable;
+  if(!usable) $(prefix+'Web').checked=false;
 }
 function refreshGeneralWeb(){return refreshWebToggle('general')}
 // One question. With web search, the first reply may be a proposed phrase to approve (the phrase card).
@@ -4294,7 +4301,7 @@ async function askGeneral(question,extra){
   busy=true;
   controls();
   generalStatus(extra.phrase?'Searching the web, then asking the local model…':
-    extra.web?'Writing a search phrase…':'Asking the local model…');
+    extra.web?'Asking the local model (it may search the web)…':'Asking the local model…');
   try{
     const out=await apiWhenFree('general-ask',{question,...extra});
     if(out.proposal){
@@ -4306,7 +4313,7 @@ async function askGeneral(question,extra){
     if(out.model) $('generalModel').textContent=out.model;
     generalQuestion.value='';
     searchGeneral();
-    generalStatus(generalHint);
+    generalStatus(out.web_error?'Answered without the web. '+out.web_error:generalHint);
     scrollGeneralToLatest();
   }catch(error){
     if(extra.web){generalStatus(generalHint);showGeneralWebProblem(question,extra,error.message)}
@@ -4781,7 +4788,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     let failed=null;
     await run(async()=>{
       setStatus(extra.phrase?'Searching the web, then asking the local model…':
-        extra.web?'Writing a search phrase…':'Asking the local model…',false,conversationStatus);
+        extra.web?'Asking the local model (it may search the web)…':'Asking the local model…',false,conversationStatus);
       let out;
       try{out=await apiWhenFree('project-ask',{...base,...extra})}
       catch(error){if(!extra.web) throw error;failed=error.message;return}
@@ -4791,6 +4798,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
       readPath.value='';
       appendTurn(out.entry,out.model);
       question.value='';
+      if(out.web_error) setStatus('Answered without the web. '+out.web_error,false,conversationStatus);
     },'',conversationStatus);
     if(typeof failed==='string') web.problemCard(base,extra,failed);
     else if(failed===null&&$('shell').dataset.page==='projectsPage') question.focus();

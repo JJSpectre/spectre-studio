@@ -55,10 +55,9 @@
     await post('/api/web-search-settings', {allowed: true, ask_first: true});
     await openProject(project);
     await waitFor(() => shown($('projectWebToggle')), 'Web search did not appear once allowed');
-    check(!$('projectWeb').checked, 'Web search should start unchecked');
+    check($('projectWeb').checked, 'Web search should start ticked');
 
-    // Ask with web search: the phrase waits for approval, then the answer shows its web sources.
-    $('projectWeb').click();
+    // With "Ask before each search": the phrase waits for approval, then the answer shows its web sources.
     await send('What changed in the newest Python?');
     await waitFor(() => shown($('projectWebAsk')), 'The search-phrase card did not appear');
     check($('projectWebPhrase').value === 'python newest release changes', 'Unexpected phrase');

@@ -36,8 +36,9 @@
     const page = document.getElementById('enginePage');
     await waitFor(() => state() === 'Not set up', 'The SearXNG card did not say Not set up');
     check(page.textContent.includes('Web search · optional'), 'The web search group heading is missing');
-    check(!document.getElementById('webAllowed').checked, 'Web search should start turned off');
-    check(document.getElementById('webAskFirst').checked, 'Ask before each search should start on');
+    // Always on by default (user, 2026-12-14): allowed, and nothing asks first.
+    check(document.getElementById('webAllowed').checked, 'Web search should start turned on');
+    check(!document.getElementById('webAskFirst').checked, 'Ask before each search should start off');
     check(visible('webSetup') && !visible('webStart') && !visible('webStop') && !visible('webTest'),
       'Only Set up should be offered before SearXNG is set up');
 
@@ -70,13 +71,14 @@
     check(document.getElementById('webNote').textContent.includes('google'),
       'The engine that did not answer is not named');
 
+    // Turning it off is saved.
     document.getElementById('webAllowed').click();
     let saved = null;
-    for (let tries = 0; tries < 200 && !(saved && saved.allowed); tries++) {
+    for (let tries = 0; tries < 200 && !(saved && !saved.allowed); tries++) {
       saved = (await status()).settings;
-      if (!saved.allowed) await new Promise(resolve => setTimeout(resolve, 25));
+      if (saved.allowed) await new Promise(resolve => setTimeout(resolve, 25));
     }
-    check(saved.allowed && saved.ask_first, 'Allow web search was not saved');
+    check(!saved.allowed && !saved.ask_first, 'Turning web search off was not saved');
 
     document.getElementById('webStop').click();
     await waitFor(() => state() === 'Stopped', 'Stop did not end with SearXNG stopped');
