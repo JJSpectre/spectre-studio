@@ -59,7 +59,8 @@
       'The password was sent somewhere else');
 
     // Disconnect: back to the form, the list is cleared.
-    $('plannerDisconnect').click();
+    // Steps 5 + 7: each connected account has its own row and Disconnect button.
+    [...$('plannerConnected').querySelectorAll('button')].find(button => button.textContent === 'Disconnect').click();
     await waitFor(() => shown($('plannerConnect')), 'Disconnect did not show the form again');
     check(!$('plannerMail').querySelectorAll('li').length, 'Mail stayed listed after disconnecting');
 

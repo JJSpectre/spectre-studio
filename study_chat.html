@@ -819,6 +819,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .find-note{margin:0;color:var(--muted);font-size:13px}
 .planner-body{display:grid;gap:14px;align-content:start}
 .mail-connect p{margin:0;color:var(--quiet);font-size:13px;line-height:1.45}
+.mail-connect select{justify-self:start}
+#plannerConnected{display:grid;gap:6px}#plannerConnected[hidden]{display:none}
+.mail-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.mail-bar:not(:has(button:not([hidden]))){display:none}
 .account{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
 .account>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
 .mail-list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
@@ -1212,22 +1215,22 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
         <ul class="agenda" id="plannerAgenda"></ul>
         <p class="foot" id="plannerAgendaStatus" role="status"></p>
       </section>
-      <!-- Step 2: iCloud mail, read-only. Gmail and Hotmail come later. -->
+      <!-- Steps 2, 5 and 7: iCloud, Gmail and Hotmail mail, read-only. -->
       <section class="instr" id="plannerMailPanel" aria-labelledby="plannerMailLabel">
         <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="plannerMailLabel">Mail</span><span class="aside">read-only · nothing is marked read, moved, sent or deleted</span></h3>
+        <div class="accounts" id="plannerConnected" hidden></div>
+        <div class="mail-bar"><button type="button" class="button" id="plannerCheck" hidden>Check mail now</button>
+          <button type="button" class="button" id="plannerAddAccount" hidden>Connect another account</button></div>
         <form class="mail-connect" id="plannerConnect" hidden>
-          <p>Connect iCloud mail with an <b>app-specific password</b>, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security › App-Specific Passwords. It’s kept in Windows Credential Manager.</p>
+          <select id="plannerKind" aria-label="Mail account"></select>
+          <p id="plannerConnectHelp"></p>
           <div class="add-task">
-            <input type="email" id="plannerAddress" maxlength="254" placeholder="iCloud email address" aria-label="iCloud email address" autocomplete="off">
-            <input type="password" id="plannerPassword" maxlength="256" placeholder="App-specific password" aria-label="App-specific password" autocomplete="off">
-            <button type="submit" class="button primary">Connect</button>
+            <input type="email" id="plannerAddress" maxlength="254" placeholder="Email address" aria-label="Email address" autocomplete="off">
+            <input type="password" id="plannerPassword" maxlength="256" placeholder="App password" aria-label="App password" autocomplete="off">
+            <input id="plannerClientId" maxlength="36" placeholder="Client ID" aria-label="Client ID from your Microsoft app registration" autocomplete="off" spellcheck="false" hidden>
+            <button type="submit" class="button primary" id="plannerConnectButton">Connect</button>
           </div>
         </form>
-        <div class="account" id="plannerConnected" hidden>
-          <span class="lamp"></span><span>iCloud · <span id="plannerConnectedAddress"></span></span>
-          <button type="button" class="button" id="plannerCheck">Check mail now</button>
-          <button type="button" class="button" id="plannerDisconnect">Disconnect</button>
-        </div>
         <ul class="mail-list" id="plannerMail"></ul>
         <p class="foot" id="plannerMailStatus" role="status"></p>
       </section>
@@ -6143,18 +6146,54 @@ busy=true;showHome();checkOcr();
   };
   title.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
 
-  // Step 2: iCloud mail, read-only. The password is sent once, to connect, and the box is cleared after.
+  // Steps 2, 5 and 7: iCloud, Gmail and Hotmail mail, read-only. A password is sent once, to connect, and the box is
+  // cleared after. Hotmail signs in with Microsoft in the browser instead; its Client ID is public.
   const connectForm=$('plannerConnect'), address=$('plannerAddress'), password=$('plannerPassword'), mailList=$('plannerMail');
   const sayMail=(text,error=false)=>{$('plannerMailStatus').textContent=text;$('plannerMailStatus').classList.toggle('error',error)};
-  function showAccount(accounts){
-    const icloud=accounts.find(account=>account.kind==='icloud');
-    connectForm.hidden=icloud.connected;
-    $('plannerConnected').hidden=!icloud.connected;
-    $('plannerConnectedAddress').textContent=icloud.address;
-    $('plannerFindings').hidden=!icloud.connected;
-    if(!icloud.connected) mailList.replaceChildren();
-    return icloud.connected;
+  const accountHelp={
+    icloud:'Use an app-specific password, not your Apple Account password. Make one at account.apple.com, under Sign-In and Security › App-Specific Passwords.',
+    gmail:'Use a Gmail app password, not your Google password. Make one at myaccount.google.com, under Security › App passwords (it needs 2-Step Verification).',
+    hotmail:'Hotmail signs in with Microsoft in your browser. Paste the Client ID from your free app registration at entra.microsoft.com (personal Microsoft accounts, with the redirect http://localhost under Mobile and desktop).'};
+  let mailAccounts=[];
+  const connectedKinds=()=>mailAccounts.filter(account=>account.connected).map(account=>account.kind);
+  const accountName=kind=>(mailAccounts.find(account=>account.kind===kind)||{}).name||kind;
+  function chooseKind(){
+    const account=mailAccounts.find(item=>item.kind===$('plannerKind').value);
+    if(!account) return;
+    const microsoft=account.auth==='microsoft';
+    $('plannerConnectHelp').textContent=accountHelp[account.kind]+(microsoft?' The sign-in':' It')+'’s kept in Windows Credential Manager.';
+    password.hidden=microsoft;
+    $('plannerClientId').hidden=!microsoft;
+    if(microsoft&&!$('plannerClientId').value) $('plannerClientId').value=account.client_id||'';
+    address.placeholder=account.name+' email address';
+    address.setAttribute('aria-label',address.placeholder);
+    $('plannerConnectButton').textContent=microsoft?'Sign in with Microsoft':'Connect';
   }
+  $('plannerKind').onchange=chooseKind;
+  // Returns whether iCloud is connected: Coming up reads the iCloud calendar.
+  function showAccount(accounts){
+    mailAccounts=accounts;
+    const connected=accounts.filter(account=>account.connected), open=accounts.filter(account=>!account.connected);
+    $('plannerConnected').hidden=!connected.length;
+    $('plannerConnected').replaceChildren(...connected.map(account=>{
+      const row=make('div','account'), drop=make('button','button','Disconnect');
+      drop.type='button';
+      drop.onclick=()=>disconnectAccount(account);
+      row.append(make('span','lamp'),make('span','',account.name+' · '+account.address),drop);
+      return row;
+    }));
+    const kind=$('plannerKind'), was=kind.value;
+    kind.replaceChildren(...open.map(account=>{const option=make('option','',account.name);option.value=account.kind;return option}));
+    if(open.some(account=>account.kind===was)) kind.value=was;
+    chooseKind();
+    connectForm.hidden=!open.length||connected.length>0;
+    $('plannerAddAccount').hidden=!open.length||!connected.length;
+    $('plannerCheck').hidden=!connected.length;
+    $('plannerFindings').hidden=!connected.length;
+    if(!connected.length) mailList.replaceChildren();
+    return connected.some(account=>account.kind==='icloud');
+  }
+  $('plannerAddAccount').onclick=()=>{connectForm.hidden=false;$('plannerAddAccount').hidden=true;address.focus()};
   // Step 3: the model's suggestions. Mail text is untrusted, so every part is shown as text only.
   const sayFind=text=>{$('plannerFindStatus').textContent=text};
   // Step 4b: with Coming up read, a dated suggestion can go on the calendar. Its title matching an event already
@@ -6168,7 +6207,7 @@ busy=true;showHome();checkOcr();
     const kinds={event:'Event',task:'Due'};
     $('plannerFound').replaceChildren(...findings.filter(found=>found.status!=='dismissed').map(found=>{
       const card=make('article','find'+(found.status==='new'?'':' done')), top=make('div','find-top'), what=make('p','find-what');
-      top.append(make('span','acct icloud','iCloud'),make('b','',found.sender),' · '+found.subject);
+      top.append(make('span','acct '+found.account,accountName(found.account)),make('b','',found.sender),' · '+found.subject);
       what.append(kinds[found.kind]+': ',make('b','',found.title),found.due?' · '+when(found.due):'');
       card.append(top,what);
       if(found.quote) card.append(make('p','quote','“'+found.quote+'”'));
@@ -6211,25 +6250,37 @@ busy=true;showHome();checkOcr();
     button.disabled=true;
     sayFind('Your local model is reading new mail…');
     try{
-      const out=await api('planner-scan',{kind:'icloud'});
-      showFindings(out.findings);
-      sayFind(out.read?'Read '+out.read+' new message'+(out.read===1?'':'s')+'.':'No new mail to read.');
+      let read=0;
+      if(!mailAccounts.length) showAccount((await api('planner-accounts')).accounts);   // clicked before they loaded
+      for(const kind of connectedKinds()){
+        const out=await api('planner-scan',{kind});
+        read+=out.read;
+        showFindings(out.findings);
+      }
+      sayFind(read?'Read '+read+' new message'+(read===1?'':'s')+'.':'No new mail to read.');
     }catch(error){sayFind(error.message)}
     finally{button.disabled=false}
   };
   // Mail text is untrusted, so it's only ever shown as text.
+  // Every connected account's newest mail in one list, newest first, each saying which account it's from.
   async function checkMail(){
-    sayMail('Reading iCloud mail…');
-    try{
-      const {mail}=await api('planner-mail',{kind:'icloud'});
-      mailList.replaceChildren(...mail.slice(0,10).map(note=>{
-        const row=make('li'), stamp=make('time');
-        if(note.date){stamp.dateTime=note.date;stamp.textContent=new Date(note.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
-        row.append(make('b','',note.subject||'(no subject)'),stamp,make('small','',note.sender));
-        return row;
-      }));
-      sayMail(mail.length?'Newest '+Math.min(mail.length,10)+' messages. Finding events and tasks in them comes next.':'Your inbox is empty.');
-    }catch(error){sayMail(error.message,true)}
+    const kinds=connectedKinds();
+    if(!kinds.length) return;
+    sayMail('Reading your mail…');
+    const notes=[], problems=[];
+    for(const kind of kinds){
+      try{notes.push(...(await api('planner-mail',{kind})).mail.map(note=>({...note,kind})))}
+      catch(error){problems.push(error.message)}
+    }
+    notes.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0));
+    mailList.replaceChildren(...notes.slice(0,10).map(note=>{
+      const row=make('li'), stamp=make('time');
+      if(note.date){stamp.dateTime=note.date;stamp.textContent=new Date(note.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+      row.append(make('b','',note.subject||'(no subject)'),stamp,make('small','',note.sender+' · '+accountName(note.kind)));
+      return row;
+    }));
+    if(problems.length) sayMail(problems.join(' '),true);
+    else sayMail(notes.length?'Newest '+Math.min(notes.length,10)+' messages.':'Your inbox is empty.');
   }
   // Step 4a: Coming up. Event text is untrusted too: only the title, time, place and calendar are shown, as text.
   const sayAgenda=(text,error=false)=>{$('plannerAgendaStatus').textContent=text;$('plannerAgendaStatus').classList.toggle('error',error)};
@@ -6258,29 +6309,41 @@ busy=true;showHome();checkOcr();
   }
   async function loadAccounts(){
     try{
-      const connected=showAccount((await api('planner-accounts')).accounts);
-      loadAgenda(connected);
-      if(connected){await loadFindings();await checkMail()}else sayMail('');
+      const icloud=showAccount((await api('planner-accounts')).accounts);
+      loadAgenda(icloud);
+      if(connectedKinds().length){await loadFindings();await checkMail()}else sayMail('');
     }
     catch(error){sayMail(error.message,true)}
   }
   connectForm.onsubmit=async event=>{
     event.preventDefault();
-    sayMail('Signing in to iCloud…');
+    const kind=$('plannerKind').value, account=mailAccounts.find(item=>item.kind===kind);
+    if(!account) return;
+    const microsoft=account.auth==='microsoft';
+    sayMail(microsoft?'Finish signing in with Microsoft in your browser…':'Signing in to '+account.name+'…');
     try{
-      const {accounts}=await api('planner-account-connect',{kind:'icloud',address:address.value,password:password.value});
+      const {accounts}=await api('planner-account-connect',{kind,address:address.value,
+        ...(microsoft?{client_id:$('plannerClientId').value}:{password:password.value})});
       password.value='';
-      const connected=showAccount(accounts);
-      loadAgenda(connected);
-      if(connected) await checkMail();
-    }catch(error){sayMail(error.message,true)}
+      address.value='';
+      const icloud=showAccount(accounts);
+      if(kind==='icloud') loadAgenda(icloud);
+      await loadFindings();
+      await checkMail();
+    }catch(error){password.value='';sayMail(error.message,true)}
   };
   password.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();connectForm.requestSubmit()}});
   $('plannerCheck').onclick=checkMail;
-  $('plannerDisconnect').onclick=async()=>{
-    try{showAccount((await api('planner-account-disconnect',{kind:'icloud'})).accounts);loadAgenda(false);sayMail('Disconnected. The password was removed from Windows Credential Manager.')}
+  async function disconnectAccount(account){
+    try{
+      showAccount((await api('planner-account-disconnect',{kind:account.kind})).accounts);
+      if(account.kind==='icloud') loadAgenda(false);
+      await checkMail();   // the rest of the accounts' mail, without this one's
+      sayMail('Disconnected '+account.name+'. Its '+(account.auth==='microsoft'?'sign-in':'password')+
+        ' was removed from Windows Credential Manager.');
+    }
     catch(error){sayMail(error.message,true)}
-  };
+  }
   $('navPlanner').onclick=()=>{showPage('plannerPage');load();loadAccounts()};
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})

@@ -4879,7 +4879,7 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             try:
                 kind = data.get("kind")
                 if self.path == "/api/planner-account-connect":
-                    mail.connect(kind, data.get("address"), data.get("password"))
+                    mail.connect(kind, data.get("address"), data.get("password"), client_id=data.get("client_id"))
                 elif self.path == "/api/planner-account-disconnect":
                     mail.disconnect(kind)
                 elif self.path == "/api/planner-mail":
