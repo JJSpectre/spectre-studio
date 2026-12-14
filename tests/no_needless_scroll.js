@@ -29,8 +29,10 @@
         let bottom = 0;
         const walk = node => {
           for (const child of node.children) {
-            if (!child.checkVisibility({visibilityProperty: true})) continue;
             const style = getComputedStyle(child);
+            // A display:contents box has no box of its own (checkVisibility says false), but its children show.
+            if (style.display === 'contents') { walk(child); continue; }
+            if (!child.checkVisibility({visibilityProperty: true})) continue;
             const box = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(style.borderBottomWidth) > 0;
             if (box) bottom = Math.max(bottom, child.getBoundingClientRect().bottom - top);   // a card, with its padding
             if (child.children.length) walk(child);
