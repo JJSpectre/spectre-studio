@@ -940,6 +940,23 @@ def auto_model(role, *, vision=False, tools=False, background=False):
     return chosen["model"]
 
 
+def warm_model(data):
+    """Load early (M5): the Code page opened, or an image was attached. Takes WORK.
+
+    Warms only an Automatic role's model, as background work: it loads what fits next to what's loaded and
+    never unloads. A role set to a specific model is left alone. Returns the model now ready, or None and why.
+    """
+    kind = data.get("for")
+    if kind not in ("code", "image"):
+        raise AppError("Warm the model for code or for an image.")
+    try:
+        chosen = answer_model("code" if kind == "code" else "chat", CHAT_CHOICE, need_vision=kind == "image",
+                              background=True)
+    except AppError as error:
+        return {"ready": None, "note": str(error)}
+    return {"ready": chosen["id"], "note": None}
+
+
 def set_engine_preferred(data):
     """Save the order Automatic tries models in for one role. Loads and unloads nothing."""
     role, keys = data.get("role"), data.get("models")
@@ -1102,7 +1119,7 @@ def answer_model(role, choice=None, need_vision=False, background=False):
     model, used = installed[key], automatic or role
     if need_vision and model["vision"] is not True and saved["image"] == AUTO:
         # The model in use can't read images, and Image questions is Automatic: load one that can.
-        key = auto_model("image")
+        key = auto_model("image", background=background)
         model, used = {entry["id"]: entry for entry in engine_models()[0]}[key], "image"
     if need_vision and model["vision"] is not True:
         image = roles["image"]["model"]
@@ -4946,6 +4963,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 result = load_model(data)
             elif self.path == "/api/model-eject":
                 result = eject_model(data)
+            elif self.path == "/api/model-warm":
+                result = warm_model(data)
             elif self.path == "/api/notes":
                 if os.name != "nt":
                     raise AppError("Open the notes folder from your file manager.")

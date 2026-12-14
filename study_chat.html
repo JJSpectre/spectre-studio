@@ -2351,6 +2351,14 @@ function showPage(name){
     else $(nav).removeAttribute('aria-current');
   }
   pollGpus();
+  if(name==='codePage') warmModel('code');
+}
+// Load early (M5): an Automatic role's model starts loading before the question is sent. The server only
+// loads what fits beside what's loaded, never unloads, and leaves a specific model alone. If it's busy,
+// this is skipped; the question will load the model itself.
+function warmModel(kind){
+  if(busy||stopped) return;
+  api('model-warm',{for:kind}).catch(()=>{});
 }
 // Open a library or course in Chat. The chat is cleared only if the scope changes.
 function openScope(libraryId,scope){
@@ -3858,6 +3866,7 @@ async function attachImage(file,name=file.name){
   attached={blob:file,url,img,name:name||'Image',size:file.size};
   showAttachment();
   notice(hint);controls();el.question.focus();
+  warmModel('image');
 }
 // Frees the preview as soon as the image is replaced or removed.
 function clearImage(){
