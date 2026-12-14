@@ -83,6 +83,19 @@ class ProjectWebSearch(GeneralWebSearch):
                     self.assertIn(self.post("/api/project-open-web", data)["status"], (400, 404))
             opened.assert_called_once()
 
+    def test_without_ask_first_a_search_that_fails_still_answers(self):
+        self.allow(ask_first=False)
+        self.docker.engine = False
+        self.searxng.shutdown()
+        self.searxng.server_close()
+        self.replies = iter(["python newest release", "An answer without the web."])
+        sent = self.ask()
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertIn("Docker Desktop", sent["value"]["web_error"])
+        saved, = projects.load_conversation(self.project)
+        self.assertEqual(saved["answer"], "An answer without the web.")
+        self.assertNotIn("web", saved)
+
     def test_plain_project_questions_are_unchanged(self):
         sent = self.post("/api/project-ask", {"id": self.project, "question": "Hello"})
         self.assertEqual(sent["status"], 200, sent)

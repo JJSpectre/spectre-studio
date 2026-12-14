@@ -173,8 +173,9 @@ class Settings(unittest.TestCase):
             with self.assertRaises(web_search.WebSearchProblem):
                 web_search.profile_folder()
 
-    def test_defaults_are_off_and_ask_first(self):
-        self.assertEqual(web_search.load_settings(self.folder), {"allowed": False, "ask_first": True})
+    def test_defaults_are_on_without_asking_first(self):
+        # Always on (user, 2026-12-14): the model decides when a question needs the web.
+        self.assertEqual(web_search.load_settings(self.folder), {"allowed": True, "ask_first": False})
         self.assertFalse(self.folder.exists())
 
     def test_saved_settings_round_trip(self):
@@ -192,6 +193,7 @@ class Settings(unittest.TestCase):
         self.assertFalse(self.folder.exists())
 
     def test_damaged_file_falls_back_to_off(self):
+        # A damaged file may have said "off", so it never turns web search on.
         self.folder.mkdir(parents=True)
         (self.folder / "settings.json").write_text("{not json", encoding="utf-8")
         self.assertEqual(web_search.load_settings(self.folder), {"allowed": False, "ask_first": True})

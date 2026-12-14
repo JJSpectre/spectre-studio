@@ -43,7 +43,7 @@ class WebSearchRouteCase(RouteCase):
 class StatusAndSettings(WebSearchRouteCase):
     def test_status_reports_settings_docker_searxng_and_the_image(self):
         value = self.status()
-        self.assertEqual(value["settings"], {"allowed": False, "ask_first": True})
+        self.assertEqual(value["settings"], {"allowed": True, "ask_first": False})
         self.assertEqual(value["docker"], "running")
         self.assertEqual(value["searxng"], "running")
         self.assertEqual(value["image"], {"name": searxng_docker.IMAGE, "mb": searxng_docker.IMAGE_MB})

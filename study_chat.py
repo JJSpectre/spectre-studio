@@ -2631,9 +2631,14 @@ def conversation_messages(turns, system, current, budget):
 
 
 def propose_search_phrase(chosen, question):
-    """Ask the model for one search phrase, from the question alone (no memories, no earlier turns)."""
+    """Ask the model whether the question needs the web, and if so for one search phrase. Returns the phrase,
+    or None when the model says no search is needed. The model sees the question alone (no memories, notes,
+    files or earlier turns), so nothing private can end up in the phrase."""
     messages = [{"role": "system", "content": "Write one web search phrase of up to 12 words for the "
-                 "user's question. Reply with the phrase only."},
+                 "user's question when answering it well needs current or specific information from the web "
+                 "(recent events, releases, prices, versions, facts you aren't sure of). Reply NONE when it "
+                 "doesn't: general knowledge that doesn't change, writing, math, code you can explain, or the "
+                 "user's own notes and files. Reply with the phrase or NONE only."},
                 {"role": "user", "content": question}]
     try:
         text, _, _ = generate_answer(chosen["instance"], messages, label=chosen["name"],
@@ -2642,6 +2647,8 @@ def propose_search_phrase(chosen, question):
         text = ""
     line = next((line for line in text.splitlines() if line.strip()), "")
     line = re.sub(r"^\s*(search phrase|phrase)\s*:\s*", "", line, flags=re.I).strip().strip("\"'`“”‘’").strip()
+    if re.fullmatch(r"\W*none\W*", line, flags=re.I):
+        return None
     try:
         return web_search.clean_phrase(line)
     except web_search.WebSearchProblem:
@@ -2703,15 +2710,23 @@ def web_search_settings_for(data):
 
 
 def web_search_for(data, settings, chosen, question):
-    """Step one proposes a phrase (returned as a proposal when the user approves first); step two
-    searches the phrase the user approved. Returns (proposal, found); one of them is None."""
+    """The model decides whether the question needs the web and proposes a phrase; with "Ask before each
+    search" the phrase comes back as a proposal, and the second step searches the phrase the user approved.
+    Returns (proposal, found, problem): a proposal to show, or the search results (None when no search ran),
+    and, when an automatic search failed, why. A failed automatic search never stops the answer."""
     phrase = data.get("phrase")
     if phrase is None:
         phrase = propose_search_phrase(chosen, question)
+        if phrase is None:
+            return None, None, None
         if settings["ask_first"]:
             # Nothing is searched or saved until the user approves (or edits) the phrase.
-            return {"proposal": {"phrase": phrase}}, None
-    return None, run_web_search(phrase)
+            return {"proposal": {"phrase": phrase}}, None, None
+        try:
+            return None, run_web_search(phrase), None
+        except AppError as error:
+            return None, None, str(error)
+    return None, run_web_search(phrase), None
 
 
 def saved_web(found):
@@ -2729,11 +2744,11 @@ def answer_general_question(data):
         raise AppError("Enter a question of up to 4,000 characters.")
     question = question.strip()
     turns = general_context(general_history(load_general))
-    found = None
+    found = problem = None
     settings = web_search_settings_for(data)
     chosen = answer_model("chat", CHAT_CHOICE)
     if settings is not None:
-        proposal, found = web_search_for(data, settings, chosen, question)
+        proposal, found, problem = web_search_for(data, settings, chosen, question)
         if proposal is not None:
             return proposal
     context = chosen.get("context")
@@ -2775,7 +2790,12 @@ def answer_general_question(data):
         chosen["instance"], messages, label=chosen["name"], context=context
     )
     entry = general_history(lambda folder: save_general_turn(folder, question, answer, web))
-    return {"entry": entry, "model": chosen["name"], **({"web": web} if web is not None else {})}
+    return {"entry": entry, "model": chosen["name"], **web_reply(web, problem)}
+
+
+def web_reply(web, problem):
+    """What a reply adds about web search: the saved search, or why an automatic search didn't run."""
+    return {**({"web": web} if web is not None else {}), **({"web_error": problem} if problem else {})}
 
 
 def project_file_excerpt(resources, relative):
@@ -2877,9 +2897,9 @@ def answer_project_question(data):
     turns = [turn for turn in projects.load_conversation(project_id) if not turn.get('sources')]
     settings = web_search_settings_for(data)
     chosen = answer_model("chat", CHAT_CHOICE)
-    found = None
+    found = problem = None
     if settings is not None:
-        proposal, found = web_search_for(data, settings, chosen, question)
+        proposal, found, problem = web_search_for(data, settings, chosen, question)
         if proposal is not None:
             return proposal
     context = chosen.get("context")
@@ -2895,7 +2915,7 @@ def answer_project_question(data):
     messages = conversation_messages(turns, system, current, budget)
     answer, _, _ = generate_answer(chosen["instance"], messages, label=chosen["name"], context=context)
     entry = projects.save_turn(project_id, question, answer, sources=sources, web=web)
-    return {"entry": entry, "model": chosen["name"], **({"web": web} if web is not None else {})}
+    return {"entry": entry, "model": chosen["name"], **web_reply(web, problem)}
 
 
 def open_project_source(data):
@@ -3097,10 +3117,10 @@ def answer_code_question(data):
         scope = search_scope(f"library:{library_id}")
     settings = web_search_settings_for(data)
     chosen_model = answer_model("code", CHAT_CHOICE)
-    found = None
+    found = problem = None
     if settings is not None:
         # Before notes, tools or command outputs are used, so a proposal changes nothing.
-        proposal, found = web_search_for(data, settings, chosen_model, question)
+        proposal, found, problem = web_search_for(data, settings, chosen_model, question)
         if proposal is not None:
             return proposal
     context = chosen_model.get("context")
@@ -3158,8 +3178,7 @@ def answer_code_question(data):
     for entry, _ in ran:   # each output goes with one question only
         entry["sent"] = True
     result["sources"] = sources
-    if found is not None:
-        result["web"] = saved_web(found)
+    result.update(web_reply(saved_web(found) if found is not None else None, problem))
     asked = question
     if code_file is not None:   # follow-ups get the question and answer, never the file's text
         question += (f"\n\n(An attached code file, {code_file[0]}, isn't available now. "

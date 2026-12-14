@@ -99,6 +99,41 @@ class GeneralWebSearch(WebSearchRouteCase):
         self.assertEqual(self.searches(), [{"q": ["python newest release"], "format": ["json"]}])
         self.assertEqual(sent["value"]["entry"]["answer"], "Answer [W1].")
 
+    def test_the_model_can_decide_no_search_is_needed(self):
+        for ask_first in (False, True):
+            with self.subTest(ask_first=ask_first):
+                self.allow(ask_first=ask_first)
+                self.payloads.clear()
+                self.replies = iter(["NONE.", "Two plus two is four."])
+                sent = self.ask()
+                self.assertEqual(sent["status"], 200, sent)
+                self.assertEqual(sent["value"]["entry"]["answer"], "Two plus two is four.")
+                self.assertNotIn("web", sent["value"]["entry"])
+                self.assertEqual(self.searches(), [])
+                self.assertEqual(len(self.payloads), 2)
+                self.assertNotIn("Web search results", self.payloads[-1]["messages"][0]["content"])
+
+    def test_the_decision_prompt_lets_the_model_skip_the_web(self):
+        self.allow(ask_first=False)
+        self.replies = iter(["NONE"])
+        self.ask()
+        prompt = self.payloads[0]["messages"][0]["content"]
+        self.assertTrue(prompt.startswith("Write one web search phrase"))
+        self.assertIn("NONE", prompt)
+
+    def test_without_ask_first_a_search_that_fails_still_answers(self):
+        self.allow(ask_first=False)
+        self.docker.engine = False
+        self.searxng.shutdown()
+        self.searxng.server_close()
+        self.replies = iter(["python newest release", "An answer without the web."])
+        sent = self.ask()
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(sent["value"]["entry"]["answer"], "An answer without the web.")
+        self.assertNotIn("web", sent["value"]["entry"])
+        self.assertIn("Docker Desktop", sent["value"]["web_error"])
+        self.assertEqual(len(chats.load_general(self.general)), 1)
+
     def test_web_search_must_be_allowed_on_the_engine_page(self):
         self.allow(allowed=False)
         for data in ({}, {"phrase": "python"}):

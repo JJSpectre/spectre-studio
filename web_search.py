@@ -22,7 +22,10 @@ MAX_SNIPPET = 600
 MAX_REPLY = 2 * 1024 * 1024
 STATUS_TIMEOUT = 2
 SEARCH_TIMEOUT = 15
-DEFAULTS = {"allowed": False, "ask_first": True}
+# Always on (user, 2026-12-14): the model decides when a question needs the web, and nothing asks first.
+DEFAULTS = {"allowed": True, "ask_first": False}
+# A damaged settings file may have said "off", so it never turns web search on.
+DAMAGED = {"allowed": False, "ask_first": True}
 
 _LOCK = threading.RLock()
 # An empty ProxyHandler: a system proxy must never see the phrase or relay it.
@@ -41,14 +44,16 @@ def profile_folder():
 
 
 def load_settings(folder):
-    """Saved settings, or the defaults (off, ask first) when none are saved or the file is damaged."""
+    """Saved settings; the defaults (on, no asking) when none are saved; off when the file is damaged."""
     path = Path(folder) / "settings.json"
     with _LOCK:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             return _validate_settings(data)
-        except (OSError, ValueError, WebSearchProblem):
+        except FileNotFoundError:
             return dict(DEFAULTS)
+        except (OSError, ValueError, WebSearchProblem):
+            return dict(DAMAGED)
 
 
 def _validate_settings(data):

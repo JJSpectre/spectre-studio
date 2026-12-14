@@ -85,6 +85,28 @@ class CodeWebSearch(GeneralWebSearch):
         self.assertEqual(self.searches(), [{"q": ["python newest release"], "format": ["json"]}])
         self.assertEqual(sent["value"]["answer"], "Answer [W1].")
 
+    def test_the_model_can_decide_no_search_is_needed(self):
+        self.allow(ask_first=False)
+        self.replies = iter(["NONE", "Two plus two is four."])
+        sent = self.ask()
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(sent["value"]["answer"], "Two plus two is four.")
+        self.assertNotIn("web", sent["value"])
+        self.assertEqual(self.searches(), [])
+
+    def test_without_ask_first_a_search_that_fails_still_answers(self):
+        self.allow(ask_first=False)
+        self.docker.engine = False
+        self.searxng.shutdown()
+        self.searxng.server_close()
+        self.replies = iter(["python newest release", "An answer without the web."])
+        sent = self.ask()
+        self.assertEqual(sent["status"], 200, sent)
+        self.assertEqual(sent["value"]["answer"], "An answer without the web.")
+        self.assertNotIn("web", sent["value"])
+        self.assertIn("Docker Desktop", sent["value"]["web_error"])
+        self.assertNotIn("web", self.saved()[0]["turns"][0])
+
     def test_plain_code_questions_are_unchanged(self):
         sent = self.post("/api/code-ask", {"question": "Hello"})
         self.assertEqual(sent["status"], 200, sent)
