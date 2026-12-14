@@ -2994,6 +2994,36 @@ def add_code_notes(messages, sources):
         )
 
 
+def add_web_results(messages, found):
+    """Add an approved web search's results to a Code prompt's system message, as untrusted data."""
+    if found is not None:
+        messages[0]["content"] += web_results_text(found)
+
+
+def open_code_source(data):
+    """Open one saved web source of a Code answer in the default browser. Only saved addresses open."""
+    from urllib.parse import urlsplit
+
+    from chats import ChatProblem, load_chat
+    try:
+        chat = load_chat(CHATS, data.get("chat")) if isinstance(data.get("chat"), str) else None
+    except (ChatProblem, OSError, ValueError):
+        chat = None
+    turn, index = data.get("turn"), data.get("index")
+    turns = chat.get("turns") if isinstance(chat, dict) and chat.get("page") == "code" else None
+    if not isinstance(turns, list) or type(turn) is not int or not 0 <= turn < len(turns):
+        raise AppError("That web source wasn’t found.")
+    web = turns[turn].get("web") if isinstance(turns[turn], dict) else None
+    results = web.get("results") if isinstance(web, dict) else None
+    if not isinstance(results, list) or type(index) is not int or not 0 <= index < len(results):
+        raise AppError("That web source wasn’t found.")
+    url = results[index].get("url") if isinstance(results[index], dict) else None
+    if not isinstance(url, str) or urlsplit(url).scheme not in ("http", "https"):
+        raise AppError("That web source wasn’t found.")
+    webbrowser.open(url)
+    return {"ok": True}
+
+
 def finish_code_exchange(result, question, conversation_id, workspace_id, scope_key, previous, *, file_backed):
     """Record a completed Code exchange while its workspace is still current."""
     if file_backed:
@@ -3065,7 +3095,14 @@ def answer_code_question(data):
             with WORKSPACE_LOCK:
                 workspace_for(identifier)
         scope = search_scope(f"library:{library_id}")
+    settings = web_search_settings_for(data)
     chosen_model = answer_model("code", CHAT_CHOICE)
+    found = None
+    if settings is not None:
+        # Before notes, tools or command outputs are used, so a proposal changes nothing.
+        proposal, found = web_search_for(data, settings, chosen_model, question)
+        if proposal is not None:
+            return proposal
     context = chosen_model.get("context")
     sources = []
     if scope is not None:
@@ -3094,7 +3131,7 @@ def answer_code_question(data):
         result, used_workspace_results = generate_workspace_answer(
             identifier, question, chosen_model, attachment=attachment, context=context,
             note_sources=sources, history=history, code_file=code_file, edit=edit, run=run,
-            command_outputs=outputs, stats=stats,
+            command_outputs=outputs, stats=stats, web=found,
         )
     else:
         if identifier is not None:
@@ -3110,6 +3147,7 @@ def answer_code_question(data):
         add_code_file(messages, code_file)
         add_command_outputs(messages, outputs)
         add_code_notes(messages, sources)
+        add_web_results(messages, found)
         answer, reasoning, _ = generate_answer(
             chosen_model["instance"], messages, label=chosen_model["name"], context=context, stats=stats,
         )
@@ -3120,6 +3158,8 @@ def answer_code_question(data):
     for entry, _ in ran:   # each output goes with one question only
         entry["sent"] = True
     result["sources"] = sources
+    if found is not None:
+        result["web"] = saved_web(found)
     asked = question
     if code_file is not None:   # follow-ups get the question and answer, never the file's text
         question += (f"\n\n(An attached code file, {code_file[0]}, isn't available now. "
@@ -3149,7 +3189,7 @@ def save_code_turn(chat_id, question, result, *, library, folder, code_filename)
 
     turn = {"question": question, "mode": "code",
             **{key: result[key] for key in ("answer", "reasoning", "model", "sources", "file_references",
-                                            "file_activity", "tool_usage", "timing")
+                                            "file_activity", "tool_usage", "timing", "web")
                 if result.get(key) is not None}}
     if folder is not None:
         turn["folder"] = folder
@@ -3317,7 +3357,7 @@ def code_prompt_tokens():
 
 def generate_workspace_answer(identifier, question, chosen_model, *, attachment=None, context=None,
                               note_sources=(), history=(), code_file=None, edit=False, run=False,
-                              command_outputs=(), stats=None):
+                              command_outputs=(), stats=None, web=None):
     instance, name = chosen_model["instance"], chosen_model["name"]
     with WORKSPACE_LOCK:
         workspace_for(identifier)
@@ -3338,6 +3378,7 @@ def generate_workspace_answer(identifier, question, chosen_model, *, attachment=
     add_code_file(messages, code_file)
     add_command_outputs(messages, command_outputs)
     add_code_notes(messages, note_sources)
+    add_web_results(messages, web)
     answer, reasoning, _ = generate_answer(instance, messages, label=name, tools=tools, context=context,
                                            stats=stats)
     result = {"answer": answer, "reasoning": reasoning, "model": name, "proposals": tools["proposals"],
@@ -4373,13 +4414,15 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except (projects.ProjectProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
-                         "/api/web-search", "/api/general-open-web"):
+                         "/api/web-search", "/api/general-open-web", "/api/code-open-web"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
                 if self.path == "/api/web-search":
                     result = web_search_status()
                 elif self.path == "/api/general-open-web":
                     result = open_general_source(data)
+                elif self.path == "/api/code-open-web":
+                    result = open_code_source(data)
                 elif self.path == "/api/documents":
                     result = documents()
                 elif self.path == "/api/chats":
