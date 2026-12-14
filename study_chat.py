@@ -4866,11 +4866,19 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(200, {"task": task})
             except planner.PlannerProblem as error:
                 return self.reply(400, {"error": str(error)})
-        if self.path == "/api/planner-calendar":
-            # Planner step 4a: Coming up, read-only, with the iCloud sign-in kept for mail. No WORK: no model.
+        if self.path in ("/api/planner-calendar", "/api/planner-calendar-feed", "/api/planner-calendar-feeds"):
+            # Planner steps 4a and 6: Coming up, read-only, from iCloud (with the mail sign-in) and Google Calendar
+            # (its secret iCal address, which only goes in; no reply carries it). No WORK: no model.
             import calendars
             try:
-                return self.reply(200, {"events": calendars.coming_up(data.get("kind"))})
+                if self.path == "/api/planner-calendar":
+                    return self.reply(200, calendars.upcoming())
+                if self.path == "/api/planner-calendar-feed":
+                    kind = data.get("kind")
+                    found = calendars.disconnect_feed(kind) if data.get("remove") is True else \
+                        calendars.connect_feed(kind, data.get("url"))
+                    return self.reply(200, {"feeds": found})
+                return self.reply(200, {"feeds": calendars.feeds()})
             except calendars.CalendarProblem as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/planner-accounts", "/api/planner-account-connect", "/api/planner-account-disconnect",
