@@ -796,6 +796,17 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .mail-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px}
 .mail-list b{font-weight:600;overflow-wrap:anywhere}.mail-list small{grid-column:1/-1;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .mail-list time{color:var(--muted);font:11.5px var(--mono);white-space:nowrap}
+.found{display:grid;gap:10px}
+.acct{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border:1px solid var(--edge);border-radius:999px;color:var(--ink);font:11px var(--mono)}
+.acct::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.find{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--edge);border-radius:9px;background:var(--well)}
+.find-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.find-top b{color:var(--ink);font-size:13px;font-weight:600}
+.find-what{margin:0;font-size:14px;overflow-wrap:anywhere}
+.find .quote{margin:0;padding:6px 10px;border-left:2px solid var(--edge);color:var(--quiet);font-size:12.5px;font-style:italic;overflow-wrap:anywhere}
+.find-acts{display:flex;flex-wrap:wrap;gap:8px}.find-acts .button{padding:5px 11px;font-size:13px}
+.find.done{opacity:.65}.find .done-line{margin:0;color:var(--good);font-size:12.5px}
+.find-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}.find-bar .foot{margin:0}
 </style>
 </head>
 <body>
@@ -1142,6 +1153,13 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </header>
   <div class="scroll">
     <div class="planner-body">
+      <!-- Step 3: the loaded model's suggestions from mail. Nothing is added until a button is clicked. -->
+      <section class="instr" id="plannerFindings" aria-labelledby="plannerFindingsLabel" hidden>
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="plannerFindingsLabel">Found in your mail</span><span class="aside">nothing is added until you click</span></h3>
+        <div class="found" id="plannerFound"></div>
+        <div class="find-bar"><button type="button" class="button" id="plannerFind"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Find events and tasks</button>
+          <p class="foot" id="plannerFindStatus" role="status">Your loaded model reads new mail every 15 minutes while the app is open.</p></div>
+      </section>
       <section class="instr" aria-labelledby="plannerTasksLabel">
         <h3><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="instr-label" id="plannerTasksLabel">Tasks &amp; reminders</span></h3>
         <p class="planner-empty" id="plannerEmpty" hidden>No tasks yet. Add one below.</p>
@@ -5970,9 +5988,51 @@ busy=true;showHome();checkOcr();
     connectForm.hidden=icloud.connected;
     $('plannerConnected').hidden=!icloud.connected;
     $('plannerConnectedAddress').textContent=icloud.address;
+    $('plannerFindings').hidden=!icloud.connected;
     if(!icloud.connected) mailList.replaceChildren();
     return icloud.connected;
   }
+  // Step 3: the model's suggestions. Mail text is untrusted, so every part is shown as text only.
+  const sayFind=text=>{$('plannerFindStatus').textContent=text};
+  function showFindings(findings){
+    const kinds={event:'Event',task:'Due'};
+    $('plannerFound').replaceChildren(...findings.filter(found=>found.status!=='dismissed').map(found=>{
+      const card=make('article','find'+(found.status==='new'?'':' done')), top=make('div','find-top'), what=make('p','find-what');
+      top.append(make('span','acct icloud','iCloud'),make('b','',found.sender),' · '+found.subject);
+      what.append(kinds[found.kind]+': ',make('b','',found.title),found.due?' · '+when(found.due):'');
+      card.append(top,what);
+      if(found.quote) card.append(make('p','quote','“'+found.quote+'”'));
+      if(found.status==='added') card.append(make('p','done-line','✓ Added to your tasks'));
+      else{
+        const acts=make('div','find-acts');
+        for(const [label,action] of [['Make a task','task'],['Dismiss','dismiss']]){
+          const button=make('button','button'+(action==='task'?' primary':''),label);
+          button.type='button';
+          button.onclick=async()=>{
+            try{const out=await api('planner-finding-act',{id:found.id,action});showFindings(out.findings);if(out.task) await load()}
+            catch(error){sayFind(error.message)}
+          };
+          acts.append(button);
+        }
+        card.append(acts);
+      }
+      return card;
+    }));
+  }
+  async function loadFindings(){
+    try{showFindings((await api('planner-findings')).findings)}catch(error){sayFind(error.message)}
+  }
+  $('plannerFind').onclick=async()=>{
+    const button=$('plannerFind');
+    button.disabled=true;
+    sayFind('Your local model is reading new mail…');
+    try{
+      const out=await api('planner-scan',{kind:'icloud'});
+      showFindings(out.findings);
+      sayFind(out.read?'Read '+out.read+' new message'+(out.read===1?'':'s')+'.':'No new mail to read.');
+    }catch(error){sayFind(error.message)}
+    finally{button.disabled=false}
+  };
   // Mail text is untrusted, so it's only ever shown as text.
   async function checkMail(){
     sayMail('Reading iCloud mail…');
@@ -5988,7 +6048,7 @@ busy=true;showHome();checkOcr();
     }catch(error){sayMail(error.message,true)}
   }
   async function loadAccounts(){
-    try{if(showAccount((await api('planner-accounts')).accounts)) await checkMail();else sayMail('')}
+    try{if(showAccount((await api('planner-accounts')).accounts)){await loadFindings();await checkMail()}else sayMail('')}
     catch(error){sayMail(error.message,true)}
   }
   connectForm.onsubmit=async event=>{

@@ -33,6 +33,13 @@ def _store():
             db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, "
                        "due TEXT, remind INTEGER, done INTEGER NOT NULL DEFAULT 0, "
                        "reminded INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, finished TEXT)")
+            # Step 3: what the model found in mail, and which messages it has read (each is read once).
+            db.execute("CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY, account TEXT NOT NULL, "
+                       "uid INTEGER NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, received TEXT NOT NULL, "
+                       "kind TEXT NOT NULL, title TEXT NOT NULL, due TEXT, quote TEXT NOT NULL, "
+                       "status TEXT NOT NULL DEFAULT 'new', created TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS scanned (account TEXT NOT NULL, uid INTEGER NOT NULL, "
+                       "PRIMARY KEY (account, uid))")
             yield db
     except (OSError, sqlite3.Error):
         raise PlannerProblem("The Planner's storage couldn't be accessed.") from None
@@ -123,6 +130,58 @@ def delete_task(task_id):
     with _store() as db:
         _row(db, task_id)
         db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+
+
+FINDINGS_SHOWN = 30
+# Make a task from a finding: an event reminds an hour before, a deadline a day before.
+FINDING_REMINDER = {"event": 60, "task": 1440}
+
+
+def _finding(row):
+    return {key: row[key] for key in ("id", "account", "sender", "subject", "received", "kind", "title", "due",
+                                      "quote", "status")}
+
+
+def scanned(account, uid):
+    with _store() as db:
+        return db.execute("SELECT 1 FROM scanned WHERE account = ? AND uid = ?", (account, uid)).fetchone() is not None
+
+
+def save_findings(account, note, items):
+    """Keep what the model found in one message, and mark the message as read by the model."""
+    now = datetime.now().isoformat(timespec="seconds")
+    with _store() as db:
+        for item in items:
+            db.execute("INSERT INTO findings (account, uid, sender, subject, received, kind, title, due, quote, "
+                       "created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (account, note["uid"], note["sender"][:200], note["subject"][:300], note["date"],
+                        item["kind"], item["title"], item["when"], item["quote"], now))
+        db.execute("INSERT OR IGNORE INTO scanned (account, uid) VALUES (?, ?)", (account, note["uid"]))
+
+
+def list_findings():
+    """New findings first, newest mail first, then the latest ones acted on."""
+    with _store() as db:
+        rows = db.execute("SELECT * FROM findings ORDER BY status != 'new', received DESC, id LIMIT ?",
+                          (FINDINGS_SHOWN,)).fetchall()
+    return [_finding(row) for row in rows]
+
+
+def act_on_finding(finding_id, action):
+    """"task" makes a task from it, "dismiss" hides it. Returns the new task, or None."""
+    if action not in ("task", "dismiss"):
+        raise PlannerProblem("Choose what to do with it.")
+    with _store() as db:
+        if isinstance(finding_id, bool) or not isinstance(finding_id, int):
+            raise PlannerProblem("That suggestion isn't in the Planner.")
+        row = db.execute("SELECT * FROM findings WHERE id = ?", (finding_id,)).fetchone()
+        if row is None or row["status"] != "new":
+            raise PlannerProblem("That suggestion was already handled. Reload the page.")
+        db.execute("UPDATE findings SET status = ? WHERE id = ?",
+                   ("added" if action == "task" else "dismissed", finding_id))
+    if action == "dismiss":
+        return None
+    return add_task(row["title"], due=row["due"], remind=FINDING_REMINDER[row["kind"]] if row["due"] else None)
 
 
 def due_reminders(now):
