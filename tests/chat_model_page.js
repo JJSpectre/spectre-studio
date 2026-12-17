@@ -30,26 +30,33 @@
     headers: {'Content-Type': 'application/json', 'X-Study-Token': token}, body: JSON.stringify(body)})).json();
   const changes = async () => JSON.stringify((await post('/test-calls')).changes);
   const picker = () => document.getElementById('model');
-  const labels = () => [...picker().options].map(option => option.textContent);
+  const menu = () => document.getElementById('modelMenu');
+  const rows = () => [...menu().querySelectorAll('[role="option"]')];
+  const row = id => rows().find(option => option.value === id);
+  async function openPicker() {
+    if (!menu().matches(':popover-open')) picker().click();
+    await waitFor(() => rows().length > 0 && menu().matches(':popover-open'), 'The model list did not open');
+  }
   const roleLine = name => [...document.querySelectorAll('#modelCard .role-line')].find(line => line.querySelector('span').textContent === name);
-  const choose = value => {picker().value = value; picker().dispatchEvent(new Event('change', {bubbles: true}))};
 
   try {
     // 1. The Model field is in Chat's top bar; the sidebar shows a per-feature card instead of a picker.
-    await waitFor(() => labels().some(text => text.startsWith('Big 27B')), 'The Model field never filled');
+    document.getElementById('navChat').click();
+    await waitFor(() => picker().value === 'maker/big-27b' && !picker().disabled, 'The Model field never filled');
     check(picker().closest('.bar') && document.querySelector('label[for="model"]').textContent === 'Model', 'Model is not in Chat’s top bar');
     check(!document.querySelector('.side select'), 'The sidebar still has a picker');
     await waitFor(() => roleLine('Chat') && roleLine('Chat').textContent.includes('Big 27B'), 'The sidebar card has no Chat line');
     check(roleLine('Chat').querySelector('.dot.on') && roleLine('Code').textContent.includes('Big 27B'), 'Card: ' + document.getElementById('modelCard').textContent);
 
     // 2. Labels come from what the backend reports.
-    const shown = labels().join(' | ');
-    check(shown.includes('Big 27B · 27B · Chat default') && shown.includes('Coder 14B · 14B · not loaded') &&
-          shown.includes('Tiny 1.5B · 1.5B · kept loaded for another app'), 'Labels: ' + shown);
+    await openPicker();
+    const codes = id => [...row(id).querySelectorAll('abbr')].map(code => code.textContent).join(' ');
+    check(codes('maker/big-27b') === 'VIS TOOL' && codes('maker/coder-14b') === 'TOOL' &&
+          codes('maker/tiny-1.5b') === '', 'Model codes: ' + menu().textContent);
     check(document.getElementById('makeDefault').hidden, 'Make default shows for the default');
 
     // 3. Picking a model that isn't loaded asks first, with checkboxes: checked except Keep loaded.
-    choose('maker/coder-14b');
+    row('maker/coder-14b').click();
     const load = document.getElementById('loadDialog');
     await waitFor(() => load.open, 'Picking an unloaded model did not ask first');
     const boxes = [...load.querySelectorAll('#loadList input[type=checkbox]')];
@@ -70,7 +77,12 @@
     make.click();
     await waitFor(() => make.hidden, 'Make default did not hide after saving');
     check(JSON.stringify(sent.find(item => item[0] === '/api/engine-role')[1]) === '{"role":"chat","model":"maker/coder-14b"}', 'Saved: ' + JSON.stringify(sent));
-    await waitFor(() => labels().some(text => text === 'Coder 14B · 14B · Chat default'), 'The default label did not move: ' + labels().join(' | '));
+    const help = document.getElementById('modelHelp');
+    help.focus();
+    const details = document.getElementById(help.getAttribute('aria-controls'));
+    await waitFor(() => details.matches(':popover-open') && details.textContent.includes('Default for Chat'),
+      'The model help did not reflect the saved default');
+    details.hidePopover();
     check(!roleLine('Chat').textContent.includes('This session'), 'The card still says "This session"');
 
     // 5. The Chat model gets unloaded elsewhere: the question is kept and Load… is offered.

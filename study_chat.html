@@ -664,6 +664,40 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .docs td.cell[data-label]::before{content:attr(data-label)" "}.docs-tools,.doc-chips,.docs-note,.docs-list{padding-left:12px;padding-right:12px}
 }
 .files-button{width:100%;padding:7px 23px 7px 9px;border:1px solid var(--control);border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.files-button:hover:not(:disabled){background:var(--raised)}
+.model-trigger{padding:8px 34px 8px 38px}
+.bar .model-trigger{padding:7px 23px 7px 9px}
+@media(min-width:1500px){.bar .model-trigger{padding-left:38px}}
+.model-field-stack{flex:1;min-width:0}
+.model-picker-row{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.model-help-button{flex:none;width:22px;height:22px;padding:0;border:1px solid #497587;border-radius:50%;background:var(--well);color:var(--cyan);font:600 12px var(--mono)}
+.model-help-button:hover,.model-help-button[aria-expanded=true]{background:#153146}
+#modelHelp{anchor-name:--chat-model-help}
+#codeModelHelp{anchor-name:--code-model-help}
+#modelHelpPanel{position-anchor:--chat-model-help}
+#codeModelHelpPanel{position-anchor:--code-model-help}
+.menu.model-help{width:min(300px,calc(100vw - 24px));min-width:0;margin-block:0;padding:9px 10px;border-color:var(--edge);background:var(--well)}
+.model-help h3{margin:0 0 4px;color:var(--cyan);font-size:13px}
+.model-help p{margin:0;color:var(--quiet);font-size:12px}
+.model-scope{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-scope.error{color:var(--warn);white-space:normal}
+.menu.model-menu{width:min(370px,calc(100vw - 24px));min-width:0;padding:8px;border-color:var(--edge);background:var(--instr)}
+.menu.model-menu:popover-open{display:flex;flex-direction:column;max-height:min(340px,40dvh)}
+#modelMenu{position-area:bottom span-left}
+#codeModelMenu{position-area:bottom span-right}
+.model-search{display:flex;align-items:center;gap:6px;flex:none}
+.model-menu .model-search button{width:auto;padding:5px 7px}
+.model-search .search-box{flex:1;min-width:0}
+.model-search input{padding:6px 10px 6px 38px;background:var(--well)}
+.model-search input::-webkit-search-cancel-button{display:none}
+.model-location{display:block;margin:8px 4px 4px}
+.model-results{max-height:min(255px,40vh);overflow:auto}
+.model-menu .model-option{display:flex;width:100%;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid transparent;text-align:left}
+.model-menu .model-option:hover:not(:disabled),.model-menu .model-option.highlighted{background:#153146;border-color:#426680}
+.model-option[aria-selected=true] .model-option-name{color:var(--cyan)}
+.model-option-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.model-option-facts{display:flex;flex:none;gap:4px}
+.model-cap-code{padding:2px 5px;border:1px solid #30546a;border-radius:4px;background:#102737;color:#a8d6e7;font:600 10px var(--mono);text-decoration:none}
+.model-empty{margin:7px 4px 3px;color:var(--muted);font-size:13px}
 .menu.files-menu{position-area:bottom span-right;width:min(400px,calc(100vw - 24px));padding:8px}.files-menu .search-box{margin-bottom:6px}.files-menu .search-box input{padding:6px 10px 6px 38px}
 .files-list{max-height:min(320px,50vh);overflow:auto}.files-list label{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;font-size:14px}.files-list label:hover{background:var(--raised)}.files-list input{flex:none;width:auto;margin:0}.files-list span{flex:1;min-width:0;overflow-wrap:anywhere}.files-list small{color:var(--quiet);font-size:12px}
 .files-acts{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
@@ -962,7 +996,16 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
    <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
-   <div class="field wide" id="modelField"><label for="model">Model</label><div class="pick-box" id="modelPick"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><select id="model" disabled><option>Checking models…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <div class="field wide" id="modelField">
+     <label for="model">Model</label>
+     <div class="model-field-stack">
+       <div class="model-picker-row">
+         <div class="pick-box" id="modelPick"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><button type="button" class="files-button model-trigger" id="model" aria-describedby="chatModelScope" disabled>Checking models…</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
+         <button type="button" class="model-help-button" id="modelHelp" aria-label="About this model" hidden>?</button>
+       </div>
+       <span class="model-scope" id="chatModelScope" role="status" hidden></span>
+     </div>
+   </div>
    <button type="button" class="button make-default" id="makeDefault" hidden>Make default</button>
 </header>
 <main class="pages">
@@ -1284,12 +1327,13 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <div>
       <div class="field wide">
         <label for="codeModel">Model</label>
-        <div class="pick-box">
-          <svg class="icon" aria-hidden="true"><use href="#i-model"/></svg>
-          <select id="codeModel" aria-describedby="codeModelNote" disabled>
-            <option>Checking models…</option>
-          </select>
-          <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        <div class="model-picker-row">
+          <div class="pick-box">
+            <svg class="icon" aria-hidden="true"><use href="#i-model"/></svg>
+            <button type="button" class="files-button model-trigger" id="codeModel" aria-describedby="codeModelNote" disabled>Checking models…</button>
+            <svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </div>
+          <button type="button" class="model-help-button" id="codeModelHelp" aria-label="About this model" hidden>?</button>
         </div>
       </div>
       <p class="code-model-note" id="codeModelNote" role="status" hidden></p>
@@ -1628,6 +1672,17 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel">Cancel</button><button type="submit" class="button danger in-dialog">Remove file</button></div>
   </form>
 </dialog>
+<template id="modelPickerTemplate">
+  <div class="menu model-menu" popover>
+    <div class="model-search">
+      <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-label="Search models" placeholder="Search models" autocomplete="off" autofocus></div>
+      <button type="button" class="link" hidden>Clear</button>
+    </div>
+    <span class="instr-label model-location">On this PC</span>
+    <div class="model-results" role="listbox" aria-label="Installed models"></div>
+    <p class="model-empty" role="status" hidden>No matching models. Try a different name.</p>
+  </div>
+</template>
 <dialog id="loadDialog" aria-labelledby="loadTitle" aria-describedby="loadText">
   <form id="loadForm">
     <h2 id="loadTitle">Load this model?</h2>
@@ -1795,7 +1850,8 @@ function controls(){
   el.model.disabled=busy||stopped||!modelOptions.length;
   el.mode.disabled=busy||stopped;
   // The whole choice, in case the dropdown is too narrow to show it.
-  for(const select of [el.library,el.scope,el.model,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
+  for(const select of [el.library,el.scope,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
+  if(busy||stopped) document.querySelector('.model-menu:popover-open,.model-help:popover-open')?.hidePopover();
   for(const id of ['new','notes','update','quit','clip']) $(id).disabled=busy||stopped;
   for(const button of document.querySelectorAll('.choice,.open-scope,.in-dialog,.import-result button,#docAdd,#docUpdate,.docs-list .doc-acts .button')) button.disabled=busy||stopped;
   for(const button of document.querySelectorAll('.manage')) button.disabled=busy||stopped||library!=='ready'||Boolean(libraryProblem);
@@ -1806,7 +1862,6 @@ function controls(){
 // What a model reports: yes, no, or unknown when the backend doesn't say. Unknown is never shown as no.
 const capWords={vision:['vision','no vision','vision unknown'],tools:['tool use','no tool use','tool use unknown']};
 function capIndex(value){return value===true?0:value===false?1:2}
-function capText(model){return [model.name,capWords.vision[capIndex(model.vision)],capWords.tools[capIndex(model.tools)]].join(' · ')}
 function capChips(model){
   return ['vision','tools'].map(kind=>{
     const at=capIndex(model[kind]), chip=make('span','cap '+['yes','no','unknown'][at]);
@@ -1816,26 +1871,166 @@ function capChips(model){
   });
 }
 function modelSize(bytes){return typeof bytes==='number'?(bytes/1e9).toFixed(1)+' GB':''}
+function makeModelHelp(button){
+  const panel=make('div','menu model-help'), body=make('p');
+  panel.id=button.id+'Panel';
+  panel.setAttribute('popover','auto');
+  panel.setAttribute('role','tooltip');
+  panel.append(make('h3','','About this model'),body);
+  button.after(panel);
+  button.setAttribute('aria-controls',panel.id);
+  button.setAttribute('aria-describedby',panel.id);
+  button.setAttribute('aria-expanded','false');
+  button.setAttribute('popovertarget',panel.id);
+  let pinned=false, dismissTimer=0;
+  const isOpen=()=>panel.matches(':popover-open');
+  function show(){
+    clearTimeout(dismissTimer);
+    if(!button.hidden&&!busy&&!stopped&&!isOpen()) panel.showPopover({source:button});
+  }
+  function hide(){
+    clearTimeout(dismissTimer);
+    if(isOpen()) panel.hidePopover();
+  }
+  function leave(){
+    clearTimeout(dismissTimer);
+    dismissTimer=setTimeout(()=>{
+      if(!pinned&&!button.matches(':hover,:focus')&&!panel.matches(':hover')) hide();
+    },150);
+  }
+  panel.addEventListener('beforetoggle',event=>{
+    const open=event.newState==='open';
+    button.setAttribute('aria-expanded',String(open));
+    if(!open) pinned=false;
+  });
+  button.addEventListener('pointerenter',show);
+  button.addEventListener('pointerleave',leave);
+  button.addEventListener('focus',show);
+  button.addEventListener('blur',()=>{pinned=false;leave()});
+  panel.addEventListener('pointerenter',()=>clearTimeout(dismissTimer));
+  panel.addEventListener('pointerleave',leave);
+  button.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&isOpen()){event.preventDefault();hide()}
+  });
+  button.onclick=event=>{
+    event.preventDefault();
+    if(pinned) hide();
+    else{show();pinned=isOpen()}
+  };
+  return (model,chatDefault)=>{
+    button.hidden=!model;
+    if(!model){hide();body.textContent='';return}
+    const state={loaded:'Loaded on this PC.',loading:'Loading on this PC.',
+      'not-loaded':'Installed on this PC. The model is not loaded.'}[model.state]
+      ||'Installed on this PC. Load state is unavailable.';
+    const details=[
+      ['VIS reads images and diagrams.','Image input is unsupported.','Image input support is not reported.'][capIndex(model.vision)],
+      ['TOOL can use approved tools.','Tool use is unsupported.','Tool use support is not reported.'][capIndex(model.tools)],
+      state,
+      chatDefault?'Default for Chat.':'',
+      model.keep_loaded?'Keep Loaded is enabled for this model.':''
+    ].filter(Boolean).join(' ');
+    if(body.textContent!==details) body.textContent=details;
+  };
+}
+function makeModelPicker(trigger,onChoose){
+  const menu=$('modelPickerTemplate').content.firstElementChild.cloneNode(true);
+  const search=menu.querySelector('input'), list=menu.querySelector('[role=listbox]');
+  const clear=menu.querySelector('button'), empty=menu.querySelector('.model-empty');
+  menu.id=trigger.id+'Menu';
+  list.id=trigger.id+'Results';
+  search.setAttribute('aria-controls',list.id);
+  trigger.setAttribute('popovertarget',menu.id);
+  trigger.setAttribute('aria-expanded','false');
+  trigger.closest('.pick-box').after(menu);
+  const showHelp=makeModelHelp($(trigger.id+'Help'));
+  let models=[], activeId='';
+
+  function highlight(option,scroll=false){
+    list.querySelector('.highlighted')?.classList.remove('highlighted');
+    activeId=option?.value||'';
+    if(!option){search.removeAttribute('aria-activedescendant');return}
+    option.classList.add('highlighted');
+    search.setAttribute('aria-activedescendant',option.id);
+    if(scroll) option.scrollIntoView({block:'nearest'});
+  }
+  function showResults(){
+    const query=search.value.trim().toLocaleLowerCase();
+    const matches=models.filter(model=>model.name.toLocaleLowerCase().includes(query)||
+      model.id.toLocaleLowerCase().includes(query));
+    clear.hidden=!search.value;
+    empty.hidden=matches.length>0;
+    const options=matches.map((model,index)=>{
+      const option=make('button','model-option'), facts=make('span','model-option-facts');
+      option.type='button';
+      option.id=list.id+'-'+index;
+      option.value=model.id;
+      option.tabIndex=-1;
+      option.setAttribute('role','option');
+      option.setAttribute('aria-selected',String(model.id===trigger.value));
+      option.title=model.name;
+      for(const [kind,code,title] of [['vision','VIS','Vision'],['tools','TOOL','Tool use']]){
+        if(model[kind]!==true) continue;
+        const tag=make('abbr','model-cap-code',code);
+        tag.title=title;
+        tag.setAttribute('aria-label',title);
+        facts.append(tag);
+      }
+      option.append(make('span','model-option-name',model.name),facts);
+      return option;
+    });
+    list.replaceChildren(...options);
+    highlight(options.find(option=>option.value===activeId)||
+      options.find(option=>option.value===trigger.value)||options[0]);
+  }
+  function choose(option){
+    if(trigger.disabled||!option) return;
+    menu.hidePopover();
+    trigger.focus();
+    if(option.value!==trigger.value) onChoose(option.value);
+  }
+  menu.addEventListener('beforetoggle',event=>{
+    const open=event.newState==='open';
+    trigger.setAttribute('aria-expanded',String(open));
+    if(!open) return;
+    search.value=activeId='';
+    showResults();
+  });
+  search.addEventListener('input',()=>{activeId='';showResults()});
+  search.addEventListener('keydown',event=>{
+    const options=[...list.children], active=options.find(option=>option.value===activeId);
+    if(event.key==='Escape'){
+      event.preventDefault(); menu.hidePopover(); trigger.focus(); return;
+    }
+    if(event.key==='Enter'){event.preventDefault();choose(active);return}
+    if(event.key!=='ArrowDown'&&event.key!=='ArrowUp') return;
+    event.preventDefault();
+    const index=options.indexOf(active), step=event.key==='ArrowDown'?1:-1;
+    highlight(options[Math.max(0,Math.min(options.length-1,index+step))],true);
+  });
+  clear.onclick=()=>{search.value=activeId='';search.focus();showResults()};
+  list.onclick=event=>choose(event.target.closest('.model-option'));
+  return (updated,active,online,configuredDefault=null)=>{
+    models=updated;
+    const chosen=models.find(model=>model.id===active);
+    trigger.value=chosen?.id||'';
+    trigger.textContent=chosen?.name||(online?(models.length?'Select a model…':'No models available'):'Models unavailable');
+    trigger.title=trigger.textContent;
+    showHelp(chosen,chosen?.id===configuredDefault);
+    if(!menu.matches(':popover-open')) return;
+    if(models.length) showResults(); else menu.hidePopover();
+  };
+}
 function showModels(models,active){
   modelOptions=models;
   activeModel=active;
-  el.model.replaceChildren();
-  // E5 labels: size, Chat default, not loaded, kept loaded for another app. Never names.
-  for(const model of models){
-    const option=document.createElement('option');
-    option.value=model.id;
-    option.textContent=[model.name,model.params,model.id===chatInfo?.default?'Chat default':'',
-      model.state==='not-loaded'?'not loaded':'',model.keep_loaded?'kept loaded for another app':''].filter(Boolean).join(' · ');
-    option.title=capText(model);
-    el.model.append(option);
-  }
-  if(!models.some(model=>model.id===active)){
-    const option=document.createElement('option');
-    option.value='';
-    option.textContent=models.length?'Select a model…':'No models available';
-    el.model.append(option);
-    el.model.value='';
-  }else el.model.value=active;
+  const online=chatInfo?.online!==false, scope=$('chatModelScope');
+  chatModelPicker(models,active,online,chatInfo?.default);
+  scope.textContent=online?(chatInfo?.session?'This session · Chat, General, and Projects':'')
+    :(backendName||'Model backend')+' is unavailable. Check its status in Engine.';
+  scope.title=scope.textContent;
+  scope.hidden=!scope.textContent;
+  scope.classList.toggle('error',!online);
   // Make default: the model in use was picked for this session and isn't Chat's default.
   $('makeDefault').hidden=!(chatInfo?.session&&active&&chatInfo.model===active);
   controls();
@@ -2419,6 +2614,7 @@ for(const dialog of document.querySelectorAll('dialog')){
 }
 function onDashboard(){return $('shell').dataset.page==='dashboardPage'}
 function showPage(name){
+  document.querySelector('.model-menu:popover-open,.model-help:popover-open')?.hidePopover();
   $('shell').dataset.page=name;
   for(const [page,nav] of [
     ['dashboardPage','navDashboard'],
@@ -4100,7 +4296,7 @@ async function refreshModels(){
 // dialog, and only the models listed there are unloaded.
 // The Solve choice's Use buttons take the same path. Their then runs once after a successful switch.
 let afterSwitch=null, loadConfirmed=false;
-async function chooseModel(wanted,then=null){
+async function chooseModel(wanted,then=null,returnFocus=null){
   afterSwitch=then;
   busy=true;controls();
   let plan=null;
@@ -4108,8 +4304,8 @@ async function chooseModel(wanted,then=null){
   catch(error){notice(error.message,true)}
   finally{busy=false;controls()}
   if(!plan){afterSwitch=null;return showModels(modelOptions,activeModel)}
-  if(plan.model.state==='loaded') return switchModel(plan,[]);
-  openLoad(plan,false);
+  if(plan.model.state==='loaded') return switchModel(plan,[],returnFocus);
+  openLoad(plan,false,switchModel,returnFocus);
 }
 // Make default saves the session pick as Chat's default (the Engine page's Chat role). The server
 // then ends the session pick, so the field shows it as the default.
@@ -4125,12 +4321,8 @@ $('makeDefault').onclick=async()=>{
   await refreshModels();
 };
 $('toEngine').onclick=()=>$('navEngine').click();
-el.model.addEventListener('change',()=>{
-  const wanted=el.model.value;
-  if(!wanted||busy||stopped) return showModels(modelOptions,activeModel);
-  chooseModel(wanted);
-});
-let codeModels=[], selectedCodeModel='', codeContext=null, codePromptTokens=0;
+const chatModelPicker=makeModelPicker(el.model,wanted=>chooseModel(wanted,null,el.model));
+let codeModels=[], selectedCodeModel='', codeContext=null, codePromptTokens=0, codeModelOnline=null;
 function codeModelNote(text,error=false){
   const note=$('codeModelNote');
   note.textContent=text;
@@ -4138,27 +4330,22 @@ function codeModelNote(text,error=false){
   note.classList.toggle('error',error);
 }
 function showCodeModels(out){
-  const picker=$('codeModel');
   codeModels=out.models;
+  codeModelOnline=out.online;
   selectedCodeModel=out.model||'';
   codeContext=out.context??null;
   codeModelLoaded=out.loaded??null;
   codePromptTokens=out.prompt_tokens||0;
-  picker.replaceChildren(...codeModels.map(model=>new Option(capText(model),model.id)));
-  if(!codeModels.some(model=>model.id===selectedCodeModel)){
-    picker.prepend(new Option(codeModels.length?'Select a model…':'No models available',''));
-  }
-  picker.value=selectedCodeModel;
-  codeModelNote(out.saved?'Saved as your Code assistant':'');
+  codeModelPicker(codeModels,selectedCodeModel,out.online);
+  codeModelNote(out.online?(out.saved?'Saved as your Code assistant':'')
+    :(out.backend||'Model backend')+' is unavailable. Check its status in Engine.',!out.online);
   controls();
 }
 async function refreshCodeModels(){
   try{showCodeModels(await api('code-model'))}
   catch(error){codeModelNote(error.message,true)}
 }
-$('codeModel').addEventListener('change',async event=>{
-  const picker=event.currentTarget, wanted=picker.value;
-  picker.value=selectedCodeModel;
+async function chooseCodeModel(wanted){
   if(!wanted||busy||stopped) return;
   busy=true;
   controls();
@@ -4169,8 +4356,9 @@ $('codeModel').addEventListener('change',async event=>{
   finally{busy=false;controls()}
   if(!plan) return;
   if(plan.model.state==='loaded') await switchCodeModel(plan,[],false);
-  else openLoad(plan,false,switchCodeModel);
-});
+  else openLoad(plan,false,switchCodeModel,$('codeModel'));
+}
+const codeModelPicker=makeModelPicker($('codeModel'),chooseCodeModel);
 async function switchCodeModel(plan,unload,allowLoad=true){
   busy=true;
   controls();
@@ -4184,24 +4372,26 @@ async function switchCodeModel(plan,unload,allowLoad=true){
   finally{busy=false;controls()}
   if(out?.confirm){
     codeModelNote('');
-    openLoad(out.confirm,true,switchCodeModel);
+    openLoad(out.confirm,true,switchCodeModel,$('codeModel'));
   }else if(out){
     showCodeModels(out);
     pollModel();
   }
 }
 let loadRequest=null;
-function openLoad(plan,changed,confirm=switchModel){
-  loadRequest={plan,confirm};
+function openLoad(plan,changed,confirm=switchModel,returnFocus=null){
+  loadRequest={plan,confirm,returnFocus};
   showModels(modelOptions,activeModel);   // the picker stays on the model in use until Load
   const name=plan.model.name, size=modelSize(plan.model.size);
+  const selectionScope=confirm===switchCodeModel?' Once loaded, it is saved as your Code assistant.':
+    confirm===switchModel?' Once loaded, it applies to Chat, General, and Projects for this session.':'';
   // E5: every other loaded model gets a checkbox, checked to unload except Keep loaded ones.
   // Only the checked ones are unloaded.
   const kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
   $('loadTitle').textContent='Load '+name+'?';
   $('loadChanged').hidden=!changed;
-  $('loadText').textContent=name+(size?' ('+size+')':'')+' will be loaded in '+(backendName||'the model backend')+'. '+
-    (plan.unload.length?'To keep one large model at a time, first unload the checked models:':'Nothing else needs to be unloaded.');
+  $('loadText').textContent=name+(size?' ('+size+')':'')+' will be loaded in '+(backendName||'the model backend')+'.'+selectionScope+' '+
+    (plan.unload.length?'First unload the checked models:':'Nothing else needs to be unloaded.');
   $('loadList').classList.add('checks');
   $('loadList').replaceChildren(...plan.unload.map(item=>{
     const row=make('li'), label=make('label'), box=document.createElement('input'), words=make('span','',item.name);
@@ -4223,20 +4413,23 @@ function openLoad(plan,changed,confirm=switchModel){
 }
 $('loadForm').onsubmit=e=>{
   e.preventDefault();
-  const {plan,confirm}=loadRequest;
+  const {plan,confirm,returnFocus}=loadRequest;
   const unload=[...$('loadList').querySelectorAll('input:checked')].map(box=>box.value);
   plan.shown=plan.unload.map(item=>item.id);   // the server asks again if this list is out of date
   loadConfirmed=true;
   $('loadDialog').close();
-  confirm(plan,unload);
+  if(confirm===switchModel) confirm(plan,unload,returnFocus);
+  else confirm(plan,unload);
 };
 // Cancel, Esc and Load all put the picker back on the model in use. A confirmed load then updates it.
 $('loadDialog').addEventListener('close',()=>{
-  if(!loadConfirmed) afterSwitch=null;   // Cancel or Esc: nothing is asked again
+  const cancelled=!loadConfirmed;
+  if(cancelled) afterSwitch=null;   // Cancel or Esc: nothing is asked again
   loadConfirmed=false;
   showModels(modelOptions,activeModel);
+  if(cancelled) loadRequest?.returnFocus?.focus();
 });
-async function switchModel(plan,unload){
+async function switchModel(plan,unload,returnFocus=null){
   const name=plan.model.name, names=plan.unload.filter(item=>unload.includes(item.id)).map(item=>item.name);
   busy=true;controls();
   notice(plan.model.state==='loaded'?'Switching to '+name+'…':
@@ -4244,7 +4437,7 @@ async function switchModel(plan,unload){
   let next=null;
   try{
     const out=await apiWhenFree('model',{model:plan.model.id,unload,shown:plan.shown||plan.unload.map(item=>item.id)});
-    if(out.confirm){notice(hint);openLoad(out.confirm,true);return}   // a pending retry waits for this confirmation
+    if(out.confirm){notice(hint);openLoad(out.confirm,true,switchModel,returnFocus);return}   // a pending retry waits for this confirmation
     busy=false;
     showChatInfo(out);
     online(true);notice(out.name+' is ready.');
@@ -4339,6 +4532,10 @@ async function pollModel(){
   if(out&&!stopped){
     online(out.online);
     showChatInfo(out);
+    // Code's role and context stay authoritative on its existing endpoint. Refresh its
+    // picker when the shared poll observes catalog or backend-state changes.
+    if(!busy&&$('shell').dataset.page==='codePage'&&
+      (codeModelOnline!==out.online||JSON.stringify(codeModels)!==JSON.stringify(out.models))) refreshCodeModels();
   }
   if(modelWanted()) modelTimer=setTimeout(pollModel,5000);
 }

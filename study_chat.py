@@ -1185,6 +1185,13 @@ def answer_model(role, choice=None, need_vision=False, background=False):
             "role": used, "vision": model["vision"], "tools": model["tools"]}
 
 
+def model_picker_rows(models):
+    """The installed model facts shown by the Chat and Code pickers."""
+    fields = ("id", "name", "vision", "tools", "size", "params", "state", "keep_loaded",
+              "quantization", "context", "max_context")
+    return [{key: model.get(key) for key in fields} for model in models]
+
+
 def chat_models():
     """The sidebar picker: every installed chat model with what it reports, and the one Chat uses now.
 
@@ -1209,9 +1216,7 @@ def chat_models():
             "default": roles["chat"]["model"], "session": session,
             "code": {"model": roles["code"]["model"] if code_saved else selected, "saved": code_saved},
             "embedder": embedder,
-            "models": [{key: model.get(key) for key in ("id", "name", "vision", "tools", "size", "params", "state",
-                                                        "keep_loaded", "quantization", "context", "max_context")}
-                       for model in models]}
+            "models": model_picker_rows(models)}
 
 
 def tool_alternatives(current_id):
@@ -1332,7 +1337,7 @@ def code_model():
             "loaded": chosen["state"] == "loaded" if chosen else None,
             "context": chosen["context"] if chosen else None,
             "prompt_tokens": code_prompt_tokens(),
-            "models": [{field: model[field] for field in ("id", "name", "vision", "tools")} for model in models]}
+            "models": model_picker_rows(models)}
 
 
 def choose_code_model(data):
