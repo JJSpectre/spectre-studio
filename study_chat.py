@@ -961,8 +961,14 @@ def code_role(data):
 
 
 def question_model(data, need_vision=False):
-    """The model for one question on Chat, General or Projects: Chat's, or Hard questions' when the question
-    was sent with Think harder or Retry with the stronger model (harder: true, M8)."""
+    """Choose a loaded vision model for Spectre Auto images, or use the existing question role."""
+    if need_vision and data.get("model_mode") == "auto":
+        models, _ = engine_models()
+        for model in models:
+            if model["state"] == "loaded" and model["vision"] is True and not model["keep_loaded"]:
+                return loaded_answer_model(model, "image")
+        raise AppError("Spectre Auto couldn't find an eligible loaded model with vision. "
+                       "Load a vision model on the Engine page, then try again.")
     return answer_model("hard" if data.get("harder") is True else "chat", CHAT_CHOICE, need_vision=need_vision)
 
 
@@ -1170,6 +1176,12 @@ def answer_model(role, choice=None, need_vision=False, background=False):
                            "Pick it on the Code page to load it, or choose another Code assistant on the Engine page.")
         raise ModelNotLoaded(f"{name} isn't loaded. Your question is kept. Load it to ask, or pick a loaded model.",
                              model["id"])
+    return loaded_answer_model(model, used)
+
+
+def loaded_answer_model(model, role):
+    """Confirm the selected model's loaded instance and return its answer capabilities."""
+    name = model["name"]
     try:
         loaded_instances = getattr(BACKEND, "loaded_instances", None)
         if loaded_instances is None:
@@ -1182,7 +1194,7 @@ def answer_model(role, choice=None, need_vision=False, background=False):
         raise AppError(f"{BACKEND.name} didn't confirm that {name} is loaded. Try again.")
     instance, context = instances[0]
     return {"id": model["id"], "name": name, "instance": instance, "context": context,
-            "role": used, "vision": model["vision"], "tools": model["tools"]}
+            "role": role, "vision": model["vision"], "tools": model["tools"]}
 
 
 def model_picker_rows(models):
