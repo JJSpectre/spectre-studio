@@ -1727,7 +1727,7 @@ const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screen
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
   const out=await r.json();
-  if(!r.ok){const error=new Error(out.error||'Request failed.');error.status=r.status;error.load=out.load;throw error}
+  if(!r.ok){const error=new Error(out.error||'Request failed.');error.status=r.status;error.load=out.load;error.automaticPaused=out.automatic_paused;throw error}
   return out;
 }
 function notice(text,error=false){
@@ -3457,7 +3457,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
     showPlaceholder();
     online(true);
-    notice(hint);
+    notice(result.automatic_note||hint);
     if(result.chat?.id){
       if(currentChat?.id!==result.chat.id) currentChat={id:result.chat.id,title:result.chat.title,created:result.chat.created,...chatMeta()};
       showChatTitle();loadChats();
@@ -3483,7 +3483,7 @@ async function ask(question,mode,files=[],image=null,options={}){
       actions.append(choose,engine);
       reply.append(actions);
       notice('Your question and image are ready to retry.',true);
-    }else notice('You can retry the same question.',true);
+    }else notice(error.automaticPaused?error.message:'You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
 codeQuestion.addEventListener('input',controls);
@@ -6102,9 +6102,9 @@ function showEngineFit(){
   const parts=loaded.map(model=>model.name+' '+engineGb(model.size)).join(' + ');
   const total=loaded.length>1?parts+' = '+engineGb(used):loaded.length?parts:'Nothing loaded';
   $('engineFitText').textContent=budget?
-    total+', of '+engineGb(budget)+' for models in graphics memory and RAM. Automatic loads only what fits, and '+
-      'unloads a model only when there isn’t room. Keep loaded models are never unloaded.':
-    total+'. The memory isn’t known, so Automatic loads one large model at a time, as before.';
+    total+', of '+engineGb(budget)+' for models in graphics memory and RAM. Automatic reserves 12 GB of RAM in its '+
+      'estimate and checks available memory before loading. Keep Loaded models stay loaded.':
+    total+'. The installed memory budget is unavailable. Automatic waits for memory readings before loading.';
 }
 function engineBadge(state){
   const [cls,mark,text]=state==='loaded'?['b-indexed','check','Loaded']:state==='loading'?['b-new','refresh','Loading']:

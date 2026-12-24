@@ -818,12 +818,14 @@ def set_engine_role(data):
     return engine_status()
 
 
-def pick_model(role, models, preferred, *, memory, vision=False, tools=False, background=False):
+def pick_model(role, models, preferred, *, memory, vision=False, tools=False, background=False,
+               headroom=None, load_blocked=None):
     """Which model a role set to Automatic uses, and what that would load and unload. Only decides.
 
     models are engine_models() entries; preferred is the role's order of model ids; memory is the bytes the
-    models may use together (None when unknown). Image questions always need vision. Returns
-    {"model", "load", "unload"}; raises AppError with what to do when nothing can be used.
+    models may use together (None when unknown). Headroom limits a new load against current free memory.
+    A load_blocked reason leaves only already-loaded models eligible. Image questions always need vision.
+    Returns the model and planned changes, with a note when a memory guard led to a loaded fallback.
     The list's order wins: the first model in it that can do the job and is loaded, or can be loaded, is
     used. A loaded one is used with no wait; otherwise it's loaded, unloading only what's needed, largest
     first. A model lower in the list is used only when the ones above it lack what the job needs or can't
@@ -847,13 +849,23 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
         need = "can read images" if vision else "uses tools"
         raise AppError(f"No model in your {name} list {need}. Add one on the Engine page.")
     loaded = [entry for entry in models if entry["state"] == "loaded"]
+    pause = None
     for entry in listed:
         if not able(entry):
             continue
         if entry["state"] == "loaded":
-            return {"model": entry["id"], "load": False, "unload": []}
+            chosen = {"model": entry["id"], "load": False, "unload": []}
+            if pause:
+                chosen["note"] = f"{pause} Using {entry['name']}."
+            return chosen
+        if load_blocked:
+            pause = load_blocked
+            continue
         if entry["state"] == "loading":
             return {"model": entry["id"], "load": True, "unload": []}
+        if headroom is not None and (not entry["size"] or entry["size"] > headroom):
+            pause = LIVE_MEMORY_TOO_SMALL
+            continue
         others = sorted((other for other in loaded if not other["keep_loaded"]),
                         key=lambda other: -(other["size"] or 0))
         if memory is None:
@@ -869,6 +881,8 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
             free += gone["size"] or 0
         if (entry["size"] or 0) <= free:
             return {"model": entry["id"], "load": True, "unload": unload}
+    if pause:
+        raise AutomaticLoadPaused(pause)
     if background:
         raise AppError(f"There's no room to load a {name} model next to what's loaded, so it waits.")
     raise AppError(f"No model in your {name} list fits in memory. Add a smaller one on the Engine page.")
@@ -878,12 +892,15 @@ def pick_model(role, models, preferred, *, memory, vision=False, tools=False, ba
 # RAM for Windows and this app. Models can spill from video memory into RAM, so both count.
 VRAM_RESERVE = 2 * 1_000_000_000
 RAM_RESERVE = 12 * 1_000_000_000
+GPU_SAMPLE_MAX_AGE = 10  # seconds, matching the desktop GPU readout
+LIVE_MEMORY_TOO_SMALL = "Automatic paused model loading because no eligible model fits the available memory."
+MEMORY_UNAVAILABLE = "Automatic paused model loading because current RAM or graphics memory readings are unavailable."
 
 
-def total_ram():
-    """Installed RAM in bytes, or None where it can't be read."""
+def physical_memory():
+    """Installed and available Windows physical RAM in bytes."""
     if os.name != "nt":
-        return None
+        return None, None
     import ctypes
 
     class Status(ctypes.Structure):
@@ -893,9 +910,19 @@ def total_ram():
                     ("virtual_free", ctypes.c_ulonglong), ("extended", ctypes.c_ulonglong)]
 
     status = Status(length=ctypes.sizeof(Status))
-    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) or not status.total:
+        return None, None
+    return status.total, status.free
+
+
+def total_ram():
+    return physical_memory()[0]
+
+
+def installed_model_budget(vram, ram):
+    if not vram or not ram:
         return None
-    return status.total or None
+    return max(0, vram - VRAM_RESERVE) + max(0, ram - RAM_RESERVE)
 
 
 def model_memory():
@@ -903,24 +930,57 @@ def model_memory():
     from gpu_meter import snapshot
 
     vram = sum(card.get("total") or 0 for card in snapshot().get("adapters") or [])
-    ram = total_ram()
-    if not vram or not ram:
-        return None
-    return max(0, vram - VRAM_RESERVE) + max(0, ram - RAM_RESERVE)
+    return installed_model_budget(vram, total_ram())
 
 
-def auto_model(role, *, vision=False, tools=False, background=False):
+def automatic_memory():
+    """Installed budget, incremental headroom, and the reason a fresh load must wait."""
+    from gpu_meter import snapshot
+
+    ram, available = physical_memory()
+    gpu = snapshot()
+    adapters = gpu.get("adapters") or []
+    budget = installed_model_budget(sum(card.get("total") or 0 for card in adapters), ram)
+    if available is not None and available < RAM_RESERVE:
+        return budget, None, ("Automatic paused model loading. Windows reports less than 12 GB of available RAM "
+                              f"({available / 1_000_000_000:.2f} GB).")
+    if (budget is None or available is None or gpu.get("age", float("inf")) > GPU_SAMPLE_MAX_AGE
+            or any(not card.get("total") or card.get("dedicated") is None for card in adapters)):
+        return budget, None, MEMORY_UNAVAILABLE
+    free_vram = sum(max(0, card["total"] - card["dedicated"]) for card in adapters)
+    headroom = max(0, free_vram - VRAM_RESERVE) + available - RAM_RESERVE
+    return budget, headroom, None
+
+
+class AutomaticLoadPaused(AppError):
+    """A previously selected model can no longer be loaded within the memory guard."""
+
+
+def check_automatic_load(size):
+    _, headroom, reason = automatic_memory()
+    if reason:
+        raise AutomaticLoadPaused(reason)
+    if not size or size > headroom:
+        raise AutomaticLoadPaused(LIVE_MEMORY_TOO_SMALL)
+
+
+def auto_model(role, *, vision=False, tools=False, background=False, report=None):
     """Make sure the model Automatic picks for a role is loaded, and return its id. Callers hold WORK.
 
     The page's live line says which model is loading and why while it loads (AGENTS.md rule 5).
     """
     settings = load_engine_settings()
     models = engine_models()[0]
-    chosen = pick_model(role, models, settings["preferred"][role], memory=model_memory(), vision=vision,
-                        tools=tools, background=background)
+    preferred = settings["preferred"][role]
+    budget, headroom, reason = automatic_memory()
+    chosen = pick_model(role, models, preferred, memory=budget, vision=vision, tools=tools,
+                        background=background, headroom=headroom, load_blocked=reason)
     if not chosen["load"]:
+        if report and chosen.get("note"):
+            report(chosen["note"])
         return chosen["model"]
     names = {model["id"]: model["name"] for model in models}
+    candidate = next(model for model in models if model["id"] == chosen["model"])
     name, why = names[chosen["model"]], f"for {ROLE_NAMES[role]}"
     if chosen["unload"]:
         why += f", unloading {', '.join(names[key] for key in chosen['unload'])} to make room"
@@ -928,6 +988,7 @@ def auto_model(role, *, vision=False, tools=False, background=False):
     LIVE.update(phase="tool", detail=f"Loading {name} {why}", tokens=0, answer="")
     try:
         for key in chosen["unload"]:
+            check_automatic_load(candidate["size"])
             BACKEND.eject(key)
         if chosen["unload"]:
             states = BACKEND.states()
@@ -935,10 +996,18 @@ def auto_model(role, *, vision=False, tools=False, background=False):
             if still:
                 raise AppError(f"{', '.join(still)} is still loaded, so {name} wasn't loaded. "
                                f"Check {BACKEND.name}.")
-        if next(model for model in models if model["id"] == chosen["model"])["state"] == "loading":
+        if candidate["state"] == "loading":
             BACKEND.wait_until_loaded(chosen["model"])
         else:
+            check_automatic_load(candidate["size"])
             BACKEND.load(chosen["model"])
+    except AutomaticLoadPaused as error:
+        current = engine_models()[0]
+        fallback = pick_model(role, current, preferred, memory=None, vision=vision, tools=tools,
+                              background=background, load_blocked=str(error))
+        if report and fallback.get("note"):
+            report(fallback["note"])
+        return fallback["model"]
     except BackendError as error:
         raise AppError(f"Couldn't load {name} {why.split(',')[0]}: {error}") from error
     finally:
@@ -1139,7 +1208,9 @@ def answer_model(role, choice=None, need_vision=False, background=False):
                  else "chat" if choice is None and saved["chat"] == AUTO
                  and (role == "chat" or role == "code" and saved["code"] is None)
                  else None)
-    key = auto_model(automatic, vision=need_vision, background=background) if automatic else None
+    automatic_notes = []
+    key = auto_model(automatic, vision=need_vision, background=background,
+                     report=automatic_notes.append) if automatic else None
     models = engine_models()[0]
     installed = {model["id"]: model for model in models}
     roles = resolve_roles(saved, models)
@@ -1153,7 +1224,7 @@ def answer_model(role, choice=None, need_vision=False, background=False):
     model, used = installed[key], automatic or role
     if need_vision and model["vision"] is not True and saved["image"] == AUTO:
         # The model in use can't read images, and Image questions is Automatic: load one that can.
-        key = auto_model("image", background=background)
+        key = auto_model("image", background=background, report=automatic_notes.append)
         model, used = {entry["id"]: entry for entry in engine_models()[0]}[key], "image"
     if need_vision and model["vision"] is not True:
         image = roles["image"]["model"]
@@ -1176,7 +1247,10 @@ def answer_model(role, choice=None, need_vision=False, background=False):
                            "Pick it on the Code page to load it, or choose another Code assistant on the Engine page.")
         raise ModelNotLoaded(f"{name} isn't loaded. Your question is kept. Load it to ask, or pick a loaded model.",
                              model["id"])
-    return loaded_answer_model(model, used)
+    chosen = loaded_answer_model(model, used)
+    if automatic_notes:
+        chosen["automatic_note"] = automatic_notes[-1]
+    return chosen
 
 
 def loaded_answer_model(model, role):
@@ -3914,12 +3988,13 @@ def answer_question(data):
         SOLVE_APPROVALS.pop(approval, None)   # used once
     timing["retrieval"] = since(step)
     searched = {"label": scope.label, "files": scope.files}
+    status = {"automatic_note": chosen_model["automatic_note"]} if "automatic_note" in chosen_model else {}
     if phrase:
         searched["query"] = phrase
     if not sources:
         text = (f"I couldn't find notes about “{phrase}” in what you selected." if phrase
                 else "I couldn't find any notes in what you selected.")
-        return {"answer": text, "sources": [], "searched": searched}
+        return {"answer": text, "sources": [], "searched": searched, **status}
     # Solve mode gets the calculator and note search. search_notes adds
     # passages to this same sources list, so new citations line up.
     # It searches the same scope, including any file the question named.
@@ -3939,7 +4014,7 @@ def answer_question(data):
     if not solve_tools:
         answer = NO_TOOLS_NOTE + "\n\n" + answer
     return {"answer": answer, "reasoning": reasoning, "tools": tool_log, "sources": sources,
-            "searched": searched, "model": name, "timing": timing, "rate": rate_info(chosen_model)}
+            "searched": searched, "model": name, "timing": timing, "rate": rate_info(chosen_model), **status}
 
 
 def chunk_metadata(chunk):
@@ -5069,6 +5144,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             else:
                 return self.reply(404, {"error": "Not found."})
             return self.reply(200, result)
+        except AutomaticLoadPaused as error:
+            return self.reply(400, {"error": str(error), "automatic_paused": True})
         except ModelNotLoaded as error:
             return self.reply(400, {"error": str(error), "load": error.model})
         except projects.ProjectNotFound as error:

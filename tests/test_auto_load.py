@@ -46,7 +46,7 @@ class LoadingFake(ChatFake):
 class AutoCase(EngineCase):
     def setUp(self):
         super().setUp()
-        for name, value in (("ensure_lm", lambda: None), ("model_memory", lambda: 32 * GB),
+        for name, value in (("ensure_lm", lambda: None), ("automatic_memory", lambda: (32 * GB, 32 * GB, None)),
                             ("CHAT_CHOICE", None)):
             patch = mock.patch.object(study_chat, name, value)
             patch.start()
