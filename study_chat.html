@@ -1718,6 +1718,9 @@ let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='', backendName='';
+const spectreAuto={id:'@spectre-auto',name:'Spectre Auto',
+  help:'For images, Spectre Auto chooses an already-loaded vision model on this PC and skips models marked Keep Loaded. Text questions use your current Chat settings.'};
+let chatUsesAuto=false;
 // The files chosen within a course (empty: all files), and whether a missing one must be answered first.
 let scopeFiles=[], filesBlocked=false;
 const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
@@ -1752,11 +1755,14 @@ function showModelCard(){
   if(!chatInfo.online) return lines.replaceChildren(make('p','role-wait',(backendName||'The model server')+' isn’t answering'));
   const byId=new Map(chatInfo.models.map(model=>[model.id,model]));
   lines.replaceChildren(...[['Chat',chatInfo.model,chatInfo.session],['Code',chatInfo.code.model,false]].map(([role,id,session])=>{
-    const model=byId.get(id), line=make('div','role-line'), name=make('strong','',model?model.name:'Not chosen');
-    if(session) name.append(make('small','role-note','This session'));
+    const auto=role==='Chat'&&chatUsesAuto;
+    const model=auto?spectreAuto:byId.get(id), line=make('div','role-line'), name=make('strong','',model?model.name:'Not chosen');
+    if(session||auto) name.append(make('small','role-note','This session'));
+    line.append(make('span','',role),name);
+    if(auto) return line;
     const state=model?.state, dot=make('span','dot'+(state==='loaded'?' on':state==='loading'?' load':''));
     dot.title=!model?'Choose one on the Engine page':state==='loaded'?'Loaded':state==='loading'?'Loading':state==='not-loaded'?'Not loaded':'State unknown';
-    line.append(make('span','',role),name,dot);
+    line.append(dot);
     return line;
   }));
 }
@@ -1923,7 +1929,7 @@ function makeModelHelp(button){
     const state={loaded:'Loaded on this PC.',loading:'Loading on this PC.',
       'not-loaded':'Installed on this PC. The model is not loaded.'}[model.state]
       ||'Installed on this PC. Load state is unavailable.';
-    const details=[
+    const details=model.help||[
       ['VIS reads images and diagrams.','Image input is unsupported.','Image input support is not reported.'][capIndex(model.vision)],
       ['TOOL can use approved tools.','Tool use is unsupported.','Tool use support is not reported.'][capIndex(model.tools)],
       state,
@@ -2025,14 +2031,16 @@ function showModels(models,active){
   modelOptions=models;
   activeModel=active;
   const online=chatInfo?.online!==false, scope=$('chatModelScope');
-  chatModelPicker(models,active,online,chatInfo?.default);
-  scope.textContent=online?(chatInfo?.session?'This session · Chat, General, and Projects':'')
+  const canChooseAuto=online&&models.length>0;
+  chatModelPicker(canChooseAuto?[spectreAuto,...models]:models,
+    chatUsesAuto&&canChooseAuto?spectreAuto.id:active,online,chatInfo?.default);
+  scope.textContent=online?(chatUsesAuto?'This session · Chat only':chatInfo?.session?'This session · Chat, General, and Projects':'')
     :(backendName||'Model backend')+' is unavailable. Check its status in Engine.';
   scope.title=scope.textContent;
   scope.hidden=!scope.textContent;
   scope.classList.toggle('error',!online);
   // Make default: the model in use was picked for this session and isn't Chat's default.
-  $('makeDefault').hidden=!(chatInfo?.session&&active&&chatInfo.model===active);
+  $('makeDefault').hidden=chatUsesAuto||!(chatInfo?.session&&active&&chatInfo.model===active);
   controls();
 }
 // The scope's ID, "library:" or "course:" and a name, is all the server gets. It builds the search.
@@ -2111,7 +2119,7 @@ function showStarters(){
 let lastGpus=null;
 function chatModelEntry(){return chatInfo?.models?.find(item=>item.id===chatInfo.model)||null}
 function showChatDeck(){
-  const model=chatModelEntry(), number=n=>typeof n==='number'?n.toLocaleString():'';
+  const model=chatUsesAuto?null:chatModelEntry(), number=n=>typeof n==='number'?n.toLocaleString():'';
   const courses=scopeCourses(), counts=courses.map(course=>[course,courseCounts(course).passages]);
   const passages=counts.reduce((sum,[,n])=>typeof n==='number'?sum+n:sum,0);
   const scopeLabel=el.scope.value==='library:all'?'All libraries':
@@ -2120,6 +2128,7 @@ function showChatDeck(){
   const stripModel=$('stripModel');
   if(!chatInfo) stripModel.textContent='Checking…';
   else if(!chatInfo.online) stripModel.textContent=backendName+' offline';
+  else if(chatUsesAuto) stripModel.textContent=spectreAuto.name;
   else if(!model) stripModel.textContent='No model chosen';
   else{
     const lamp=make('span','lamp'+(model.state==='loaded'?'':model.state==='loading'?' warn':' off'));
@@ -2127,7 +2136,7 @@ function showChatDeck(){
     stripModel.replaceChildren(lamp,model.name);
   }
   const caps=model?[model.vision===true?'vision':'',model.tools===true?'tools':''].filter(Boolean).join(', '):'';
-  $('stripModelSub').textContent=model?[model.state==='loaded'?'loaded':model.state==='loading'?'loading':'not loaded',
+  $('stripModelSub').textContent=chatUsesAuto&&chatInfo?.online?'Chooses a loaded vision model for images':model?[model.state==='loaded'?'loaded':model.state==='loading'?'loading':'not loaded',
     [model.params,model.quantization].filter(Boolean).join(' '),caps].filter(Boolean).join(' · '):'';
   // Context, as the backend reports it for the loaded copy
   $('stripContext').textContent=model&&typeof model.context==='number'?number(model.context)+' tokens':model?'Not loaded':'';
@@ -2150,7 +2159,7 @@ function showChatDeck(){
     $('stripGpus').replaceChildren(row,meter,sub);
   }else if(lastGpus) $('stripGpus').replaceChildren(make('div','sub',lastGpus.error?'GPU readings unavailable':'No GPU readings'));
   // The Dashboard's strip (D4) shows the same model.
-  statusLine($('homeChatModel'),model?.state==='loaded',!chatInfo?'Checking…':!chatInfo.online?'Unavailable':!model?'No model chosen':
+  statusLine($('homeChatModel'),model?.state==='loaded',!chatInfo?'Checking…':!chatInfo.online?'Unavailable':chatUsesAuto?spectreAuto.name:!model?'No model chosen':
     model.name+(model.state==='loaded'?typeof model.context==='number'?' · '+number(model.context)+' context':' · loaded':' · not loaded'));
   // The deck
   // A Set, so All libraries isn't named twice (it's both the library and the scope).
@@ -2997,11 +3006,11 @@ function showChoices(turn,reply,choose,question,mode,image,options={}){
 // choice keeps this question and image. "Continue" sends the server's one-time approval for exactly this
 // question, image and model; if anything changed, the server shows the choice again. "Use" switches first
 // (asking before any load), then asks again once.
-function showCapabilityChoice(turn,reply,choice,question,mode,files,image){
+function showCapabilityChoice(turn,reply,choice,question,mode,files,image,options){
   const said=choice.tools===false?'doesn’t report tool use':'doesn’t say whether it supports tool use';
   reply.textContent=choice.model+' can read the image, but it '+said+', so it can’t check this problem’s arithmetic with the calculator. How do you want to continue?';
   if(!choice.alternatives.length) reply.append(make('p','','No installed model reports both vision and tool use.'));
-  const list=make('div','choices'), again=options=>{turn.remove();ask(question,mode,files,image,options)};
+  const list=make('div','choices'), again=next=>{turn.remove();ask(question,mode,files,image,next)};
   const button=(name,title,detail,act)=>{
     const node=make('button','choice'), text=make('span');
     node.type='button';
@@ -3015,7 +3024,7 @@ function showCapabilityChoice(turn,reply,choice,question,mode,files,image){
       ()=>chooseModel(model.id,()=>again({})));
   }
   button('send','Continue without the calculator check',choice.model+' answers; the answer says its arithmetic wasn’t checked',
-    ()=>again({solve_without_tools:choice.approval}));
+    ()=>again({...options,solve_without_tools:choice.approval}));
   reply.append(list);
 }
 // Format study answers with a small, fixed set of DOM elements. Model and note
@@ -3255,7 +3264,9 @@ el.form.addEventListener('submit',e=>{
   // The image goes with this question. Its preview moves to the thread, so it isn't freed here.
   const image=attached;
   attached=null;
-  ask(question,el.mode.value,[],image,takeHarder($('thinkHarder')));
+  const options=takeHarder($('thinkHarder'));
+  if(image&&chatUsesAuto) options.model_mode='auto';
+  ask(question,el.mode.value,[],image,options);
 });
 // M8: Think harder is on for one question only. Pressing it toggles; sending reads it and turns it off.
 function takeHarder(chip){
@@ -3416,7 +3427,7 @@ async function ask(question,mode,files=[],image=null,options={}){
       return;
     }
     if(result.capability_choice){
-      showCapabilityChoice(turn,reply,result.capability_choice,question,mode,files,image);
+      showCapabilityChoice(turn,reply,result.capability_choice,question,mode,files,image,options);
       notice('Choose how to continue.');
       return;
     }
@@ -3463,6 +3474,15 @@ async function ask(question,mode,files=[],image=null,options={}){
       offer.onclick=()=>{if(!busy&&!stopped) chooseModel(error.load,()=>el.form.requestSubmit())};
       reply.append(' ',offer);
       notice(hint);
+    }else if(options.model_mode==='auto'){
+      const actions=make('div','choices');
+      const choose=make('button','choice','Choose a model'), engine=make('button','choice','Open Engine');
+      choose.type=engine.type='button';
+      choose.onclick=()=>{if(!busy&&!stopped) el.model.click()};
+      engine.onclick=()=>{if(!busy&&!stopped) $('navEngine').click()};
+      actions.append(choose,engine);
+      reply.append(actions);
+      notice('Your question and image are ready to retry.',true);
     }else notice('You can retry the same question.',true);
   }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
 }
@@ -4216,7 +4236,7 @@ async function attachImage(file,name=file.name){
   attached={blob:file,url,img,name:name||'Image',size:file.size};
   showAttachment();
   notice(hint);controls();el.question.focus();
-  warmModel('image');
+  if(!chatUsesAuto) warmModel('image');
 }
 // Frees the preview as soon as the image is replaced or removed.
 function clearImage(){
@@ -4311,7 +4331,7 @@ async function chooseModel(wanted,then=null,returnFocus=null){
 // then ends the session pick, so the field shows it as the default.
 $('makeDefault').onclick=async()=>{
   const model=chatInfo?.model;
-  if(!model||busy||stopped) return;
+  if(!model||chatUsesAuto||busy||stopped) return;
   $('makeDefault').disabled=true;
   try{
     await api('engine-role',{role:'chat',model});
@@ -4321,7 +4341,13 @@ $('makeDefault').onclick=async()=>{
   await refreshModels();
 };
 $('toEngine').onclick=()=>$('navEngine').click();
-const chatModelPicker=makeModelPicker(el.model,wanted=>chooseModel(wanted,null,el.model));
+const chatModelPicker=makeModelPicker(el.model,wanted=>{
+  if(wanted!==spectreAuto.id) return chooseModel(wanted,null,el.model);
+  chatUsesAuto=true;
+  showModels(modelOptions,activeModel);
+  showModelCard();
+  showChatDeck();
+});
 let codeModels=[], selectedCodeModel='', codeContext=null, codePromptTokens=0, codeModelOnline=null;
 function codeModelNote(text,error=false){
   const note=$('codeModelNote');
@@ -4439,6 +4465,7 @@ async function switchModel(plan,unload,returnFocus=null){
     const out=await apiWhenFree('model',{model:plan.model.id,unload,shown:plan.shown||plan.unload.map(item=>item.id)});
     if(out.confirm){notice(hint);openLoad(out.confirm,true,switchModel,returnFocus);return}   // a pending retry waits for this confirmation
     busy=false;
+    chatUsesAuto=false;
     showChatInfo(out);
     online(true);notice(out.name+' is ready.');
     next=afterSwitch;
