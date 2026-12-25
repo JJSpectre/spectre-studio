@@ -2086,8 +2086,15 @@ def prepare_question(data, query=None, chosen=None, solve_tools=True):
             if isinstance(turn, dict) and isinstance(turn.get("question"), str):
                 prior.append(turn["question"][:350])
                 earlier_image = earlier_image or turn.get("image") is True
-    # Only carry context into retrieval when a question points back to earlier turns.
-    follow_up = re.search(r"^(?:why\b|how about\b|what about\b|(?:what|how)\b[^.!?]{0,35}\b(?:it|that|this|they|those|them)\b)", question, re.I)
+    # A leading "why" alone does not make a complete question a follow-up.
+    # Carry retrieval context for bare prompts or a subject that refers back, such as "Why does it ...".
+    follow_up = re.search(
+        r"^(?:why(?:\s+(?:not|so))?\s*[?.!]*$"
+        r"|why(?:['’]s|\s+(?:am|is|are|was|were|do|does|did|have|has|had|can|could|will|would|shall|should|may|might|must|\w+n['’]t))"
+        r"\s+(?:it|this|that|they|these|those|he|she)\b"
+        r"|how about\b|what about\b|(?:what|how)\b[^.!?]{0,35}\b(?:it|that|this|they|those|them)\b)",
+        question, re.I,
+    )
     files = named_files(question, scope, file_list(data.get("files", []))) if not query else []
     if query:
         # Image only: search the same scope with the phrase read from the image.
