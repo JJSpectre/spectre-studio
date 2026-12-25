@@ -3172,10 +3172,14 @@ def open_general_source(data):
     """Open one saved web source of a General answer in the default browser. Only saved addresses open."""
     from urllib.parse import urlsplit
 
-    from chats import load_general
+    from chats import load_general, load_shared_chat
     index = data.get("index")
-    entry = next((entry for entry in general_history(load_general)
-                  if entry["kind"] == "turn" and entry["id"] == data.get("id")), None)
+    if "chat" in data:
+        chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data["chat"])
+        turns = chat["turns"]
+    else:
+        turns = general_history(load_general)
+    entry = next((turn for turn in turns if turn.get("id") == data.get("id") and "question" in turn), None)
     web = entry.get("web") if entry else None
     results = web.get("results") if isinstance(web, dict) else None
     if (not isinstance(results, list) or not isinstance(index, int) or isinstance(index, bool)
@@ -3247,19 +3251,25 @@ def saved_web(found):
             "results": [{"title": row["title"], "url": row["url"]} for row in found["results"]]}
 
 
-def answer_general_question(data):
+def answer_general_question(data, *, conversation=None):
     """Answer from saved memories and General turns after the latest boundary."""
-    from chats import general_context, load_general, save_general_turn
+    from chats import general_context, load_general, save_general_turn, shared_context
 
     question = data.get("question")
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
         raise AppError("Enter a question of up to 4,000 characters.")
     question = question.strip()
-    turns = general_context(general_history(load_general))
+    if conversation is None:
+        turns = general_context(general_history(load_general))
+    else:
+        # Grounded answers can contain excerpts that were authorized for that turn only.
+        turns = [turn for turn in shared_context(conversation) if turn.get("mode") == "general"]
     found = problem = None
     settings = web_search_settings_for(data)
     chosen = question_model(data)
     if settings is not None:
+        if conversation is not None:
+            settings = {**settings, "ask_first": True}
         proposal, found, problem = web_search_for(data, settings, chosen, question)
         if proposal is not None:
             return proposal
@@ -3301,6 +3311,10 @@ def answer_general_question(data):
     answer, _, _ = generate_answer(
         chosen["instance"], messages, label=chosen["name"], context=context
     )
+    if conversation is not None:
+        result = {"answer": answer, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
+        result["chat"] = save_chat_turn(data, result, conversation=conversation)
+        return result
     entry = general_history(lambda folder: save_general_turn(folder, question, answer, web))
     return {"entry": entry, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
 
@@ -3447,16 +3461,65 @@ def open_project_source(data):
     return {"ok": True}
 
 
+def resume_grounded_chat(data, chat):
+    """Keep saved source restrictions until the request explicitly chooses a new selection."""
+    from chats import shared_context
+
+    previous = chat.get("scope") or {}
+    saved_id = previous.get("id")
+    saved_files = previous.get("files") or []
+    scope = data.get("scope", saved_id)
+    if not isinstance(scope, str) or not scope:
+        raise AppError("Choose what to search before continuing this chat.")
+    if "scope_files" not in data:
+        if saved_id and scope != saved_id:
+            raise AppError("Choose the source scope again before continuing this chat.")
+        data = {**data, "scope_files": saved_files or None}
+
+    files = data["scope_files"]
+    paths = {item["path"] for item in files if isinstance(item, dict) and isinstance(item.get("path"), str)} if isinstance(files, list) else set()
+    saved_paths = {item["path"] for item in saved_files if isinstance(item, dict) and isinstance(item.get("path"), str)}
+    history = []
+    if scope == saved_id and paths == saved_paths:
+        for turn in shared_context(chat)[-2:]:
+            searched = turn.get("searched") or {}
+            if turn.get("mode") not in ("explain", "solve") or (turn.get("scope") or previous).get("id") != scope:
+                continue
+            searched_files = searched.get("files") or []
+            if paths and (not searched_files or not set(searched_files) <= paths):
+                continue
+            history.append({"question": turn.get("question") or "Image: " + searched.get("query", ""),
+                            "files": searched_files, "image": bool(turn.get("had_image"))})
+    if "chat_meta" not in data and scope == saved_id:
+        data = {**data, "chat_meta": {"library": chat.get("library")}}
+    return {**data, "scope": scope, "history": history}
+
+
 def ask(data):
     """Answer a question, then save it to its chat. Errors, file choices and
     needs-context replies return early and are never saved."""
-    # Chat answers Explain and Solve. Code questions, code files and folders belong to the Code page,
-    # and are refused here before anything is searched or generated.
+    # Code questions, code files and folders belong to the Code page.
+    from chats import GENERAL_CHAT_ID, load_shared_chat
+
     if data.get("mode") in ("code", "agent") or "code_file" in data or "workspace_id" in data:
         raise AppError("Code questions moved to the Code page.")
+    conversation = None
+    if data.get("chat") is not None:
+        conversation = saved_chats(load_shared_chat, GENERAL_HISTORY, data["chat"])
+        if conversation.get("page") == "code":
+            raise AppError("Open this conversation on the Code page.")
+    if data.get("mode") == "general":
+        if data.get("image") is not None:
+            raise AppError("Choose library mode for an image question.")
+        return answer_general_question(data, conversation=conversation or {"turns": []})
+    if conversation is not None:
+        data = resume_grounded_chat(data, conversation)
     result = answer_question(data)
     if "answer" in result:
-        result["chat"] = save_chat_turn(data, result)
+        if conversation is not None and conversation["id"] == GENERAL_CHAT_ID:
+            result["chat"] = save_chat_turn(data, result, conversation=conversation)
+        else:
+            result["chat"] = save_chat_turn(data, result)
     return result
 
 
@@ -3921,15 +3984,21 @@ def generate_workspace_answer(identifier, question, chosen_model, *, attachment=
     return result, tools.get("used_workspace_results", False)
 
 
-def save_chat_turn(data, result):
+def save_chat_turn(data, result, *, conversation=None):
     """Add the answered question to its saved chat. The image itself is never saved."""
-    from chats import ChatProblem, save_turn
+    from chats import ChatProblem, GENERAL_CHAT_ID, new_id, save_turn
 
     def clean(value, keys):
         return {key: str(value.get(key, ""))[:300] for key in keys} if isinstance(value, dict) else {}
     meta = data.get("chat_meta") if isinstance(data.get("chat_meta"), dict) else {}
+    general = data.get("mode") == "general"
+    if general:
+        meta = conversation or {}
     files = meta.get("scope", {}).get("files") if isinstance(meta.get("scope"), dict) else None
     meta = {"library": clean(meta.get("library"), ("id", "name")), "scope": clean(meta.get("scope"), ("id", "label"))}
+    if not general and isinstance(data.get("scope"), str):
+        meta["scope"] = {"id": data["scope"], "label": (result.get("searched") or {}).get("label", "")}
+        files = data.get("scope_files")
     if isinstance(files, list):
         meta["scope"]["files"] = [{"path": item["path"][:1000], "size": item.get("size"), "mtime": item.get("mtime")}
                                   for item in files[:200] if isinstance(item, dict) and isinstance(item.get("path"), str)]
@@ -3937,9 +4006,15 @@ def save_chat_turn(data, result):
     turn = {"question": question.strip(), "had_image": data.get("image") is not None,
             "mode": data.get("mode") if data.get("mode") in ("explain", "solve") else "explain",
             **{key: result.get(key) for key in ("answer", "reasoning", "tools", "sources", "searched", "model", "timing")}}
+    if general:
+        turn.update(id=new_id(), mode="general")
+        if result.get("web") is not None:
+            turn["web"] = result["web"]
+    else:
+        turn["scope"] = meta["scope"]
     chat_id = data.get("chat") if isinstance(data.get("chat"), str) else None
     try:
-        saved = save_turn(CHATS, chat_id, meta, turn)
+        saved = save_turn(CHATS, chat_id, meta, turn, initial=conversation if chat_id == GENERAL_CHAT_ID else None)
     except (ChatProblem, OSError) as error:
         # The answer still shows; only saving failed.
         print(f"[chats] couldn't save an answer: {error}", flush=True)
@@ -4630,8 +4705,8 @@ def resolve_cited_page(source):
 
 def open_saved_chat(data):
     """A saved chat, with each cited file marked as still in notes or not."""
-    from chats import load_chat
-    chat = saved_chats(load_chat, data.get("id"))
+    from chats import load_shared_chat
+    chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data.get("id"))
     for turn in chat["turns"]:
         for source in turn.get("sources") or []:
             source["exists"] = notes_file(source_path(str(source.get("name", "")))) is not None
@@ -5045,7 +5120,8 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 elif self.path == "/api/chats":
                     from chats import list_chats
                     result = {"chats": list_chats(CHATS, on_damaged=lambda name, why: print(
-                        f"[chats] skipped {name}: {why}", flush=True))}
+                        f"[chats] skipped {name}: {why}", flush=True),
+                        legacy_general=GENERAL_HISTORY if data.get("shared") is True else None)}
                 elif self.path == "/api/memories":
                     result = {"memories": profile_memory(memories.load_memories)}
                 elif self.path == "/api/general-history":
@@ -5082,8 +5158,14 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             elif self.path == "/api/ask":
                 result = ask(data)
             elif self.path == "/api/general-fresh":
-                from chats import start_general_fresh
-                result = {"entry": general_history(start_general_fresh)}
+                from chats import load_shared_chat, start_chat_fresh, start_general_fresh
+                if "chat" in data:
+                    chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data["chat"])
+                    if chat.get("page") == "code":
+                        raise AppError("Open this conversation on the Code page.")
+                    result = {"entry": saved_chats(start_chat_fresh, chat)}
+                else:
+                    result = {"entry": general_history(start_general_fresh)}
             elif self.path == "/api/memory-add":
                 result = {"entry": profile_memory(memories.add_memory, data.get("text"))}
             elif self.path == "/api/memory-edit":

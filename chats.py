@@ -1,7 +1,7 @@
 """Saved chats: one JSON file per chat in a private folder on this PC. No web code here.
 
-A chat id is 16 hex characters and is checked before it becomes a file name, so an id from
-the page can never reach another file. Images are never saved, only that a question had one.
+Chat IDs are 16 hex characters, except for the reserved legacy General ID. Both forms are
+checked before being used as filenames. Images are never saved, only that a question had one.
 """
 import json
 import os
@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ID = re.compile(r"[0-9a-f]{16}")   # always used with fullmatch
+GENERAL_CHAT_ID = "general"  # Reserved outside the random saved-chat ID namespace.
 TITLE_LENGTH = 80
 _GENERAL_LOCK = threading.Lock()
 
@@ -30,7 +31,7 @@ def _now():
 
 
 def _path(folder, chat_id):
-    if not isinstance(chat_id, str) or not ID.fullmatch(chat_id):
+    if not isinstance(chat_id, str) or (chat_id != GENERAL_CHAT_ID and not ID.fullmatch(chat_id)):
         raise ChatProblem("That saved chat wasn't found.")
     return Path(folder) / f"{chat_id}.json"
 
@@ -123,6 +124,39 @@ def general_context(transcript):
     return transcript[:]
 
 
+def load_shared_chat(folder, legacy_folder, chat_id):
+    """Get a saved chat or present the legacy General transcript without writing to it."""
+    if chat_id != GENERAL_CHAT_ID or _path(folder, chat_id).exists():
+        return load_chat(folder, chat_id)
+    transcript = load_general(legacy_folder)
+    if not transcript:
+        raise ChatProblem("That saved chat wasn't found. It may have been deleted.")
+    chat = {"id": GENERAL_CHAT_ID, "title": "General", "created": transcript[0]["created"],
+            "updated": transcript[-1]["created"], "turns": [], "boundaries": []}
+    for entry in transcript:
+        if entry["kind"] == "fresh":
+            chat["boundaries"].append({"id": entry["id"], "created": entry["created"], "turn": len(chat["turns"])})
+        else:
+            chat["turns"].append({**entry, "mode": "general", "asked": entry["created"]})
+    return chat
+
+
+def shared_context(chat):
+    """Return the turns after the latest saved boundary, without changing citation indexes."""
+    boundaries = chat.get("boundaries") or []
+    return chat["turns"][boundaries[-1]["turn"]:] if boundaries else chat["turns"]
+
+
+def start_chat_fresh(folder, chat):
+    """Add a context boundary without adding a numbered answer to the chat."""
+    created = _now()
+    entry = {"id": new_id(), "kind": "fresh", "created": created, "turn": len(chat["turns"])}
+    chat.setdefault("boundaries", []).append(entry)
+    chat["updated"] = created
+    _write(_path(folder, chat["id"]), chat)
+    return entry
+
+
 def title_for(question, phrase=None):
     """The first question, shortened, or "Image: <phrase>" for an image-only question."""
     text = " ".join((question or "").split()) or (f"Image: {phrase}" if phrase else "Image question")
@@ -140,17 +174,21 @@ def summary(chat):
             **next(({"folder": turn["folder"]} for turn in reversed(turns) if turn.get("folder")), {})}
 
 
-def save_turn(folder, chat_id, meta, turn):
+def save_turn(folder, chat_id, meta, turn, *, initial=None):
     """Add one answered question. A missing or unknown chat_id starts a new chat. Returns its summary.
 
     meta is {"library": {"id","name"}, "scope": {"id","label"}}, plus "page": "code" for a chat from the
     Code page (kept from its first answer); turn holds the question and answer fields (never image bytes).
     """
+    if chat_id == GENERAL_CHAT_ID and meta.get("page") == "code":
+        raise ChatProblem("Choose a Code conversation before saving this answer.")
     path = None
     if chat_id:
         path = _path(folder, chat_id)
     if path is not None and path.exists():
         chat = _read(path)
+    elif initial is not None:
+        chat = initial
     else:
         chat_id = new_id()
         path = _path(folder, chat_id)
@@ -165,7 +203,7 @@ def save_turn(folder, chat_id, meta, turn):
     return summary(chat)
 
 
-def list_chats(folder, on_damaged=None):
+def list_chats(folder, on_damaged=None, *, legacy_general=None):
     """Every saved chat's summary, newest first. A damaged file is skipped (and reported)."""
     found = []
     for path in Path(folder).glob("*.json") if Path(folder).is_dir() else []:
@@ -176,6 +214,14 @@ def list_chats(folder, on_damaged=None):
         except (ChatProblem, KeyError, TypeError, IndexError) as error:
             if on_damaged is not None:
                 on_damaged(path.name, str(error))
+    if legacy_general is not None and (
+        _path(folder, GENERAL_CHAT_ID).exists() or (Path(legacy_general) / "transcript.json").exists()
+    ):
+        try:
+            found.append(summary(load_shared_chat(folder, legacy_general, GENERAL_CHAT_ID)))
+        except (ChatProblem, KeyError, TypeError, IndexError) as error:
+            if on_damaged is not None:
+                on_damaged(GENERAL_CHAT_ID, str(error))
     return sorted(found, key=lambda chat: chat["updated"], reverse=True)
 
 
@@ -219,6 +265,8 @@ def set_command_outcome(folder, chat_id, command_id, outcome):
 
 def delete_chat(folder, chat_id):
     path = _path(folder, chat_id)
+    if chat_id == GENERAL_CHAT_ID:
+        raise ChatProblem("The shared General conversation cannot be deleted here.")
     try:
         path.unlink()
     except FileNotFoundError:
