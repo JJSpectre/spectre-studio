@@ -2737,7 +2737,7 @@ function showPlaceholder(){
 function reset(){
   history=[];
   showPlaceholder();
-  for(const turn of el.thread.querySelectorAll('.turn')) turn.remove();
+  for(const node of el.thread.querySelectorAll('.turn,.general-fresh-marker')) node.remove();
   // The thread's image previews go with it, and so does any image waiting in the composer.
   clearImage();
   for(const url of sentImages) URL.revokeObjectURL(url);
@@ -5478,7 +5478,9 @@ function showImportResult(result){
 }
 // Saved chats. The server saves each answered question; the page lists, reopens, renames and deletes them.
 let currentChat=null, chatList=[], renaming=null, deleting=null;
-const modeName=mode=>mode==='solve'?'Solve':mode==='code'?'Code':'Explain';
+// The legacy General conversation is listed with the saved chats under this reserved ID. It can't be renamed or deleted.
+const GENERAL_CHAT='general';
+const modeName=mode=>mode==='solve'?'Solve':mode==='code'?'Code':mode==='general'?'Ask anything':'Explain';
 function when(iso){
   const date=new Date(iso), now=new Date(), day=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
   const days=Math.round((day(now)-day(date))/864e5), time=date.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -5495,11 +5497,11 @@ function showChatTitle(){
   strip.hidden=!currentChat;
   if(!currentChat) return;
   const where=[currentChat.library?.name,currentChat.scope?.label].filter(Boolean).join(' · ');
-  const saved=make('span','saved-dot'), rename=make('button','square');
+  const saved=make('span','saved-dot'), rename=make('button','square'), general=currentChat.id===GENERAL_CHAT;
   saved.append(icon('check'),'Saved');
   rename.type='button';rename.title='Rename';rename.setAttribute('aria-label','Rename this chat');rename.append(icon('pencil'));
   rename.onclick=()=>askRename(currentChat);
-  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,rename);
+  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(general?'general':el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,...(general?[]:[rename]));
   if(currentChat.missing) strip.append(make('span','missing','This chat searched '+(currentChat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.'));
 }
 // Open original for a cited file that's still in notes, or say it's gone. The saved excerpt stays either way.
@@ -5533,7 +5535,7 @@ async function apiWhenFree(path,data){
 }
 let chatsProblem='';
 async function loadChats(){
-  try{chatList=(await apiWhenFree('chats')).chats}catch(error){chatsProblem=error.message;notice(error.message,true);return}
+  try{chatList=(await apiWhenFree('chats',{shared:true})).chats}catch(error){chatsProblem=error.message;notice(error.message,true);return}
   // An earlier failure of this list is cleared once it loads, but never a newer message.
   if(chatsProblem&&el.message.textContent===chatsProblem) notice(hint);
   chatsProblem='';
@@ -5557,7 +5559,7 @@ function showChats(){
     small.append([chat.library?.name,chat.scope?.label].filter(Boolean).join(' · ')+' ',make('span','mode-chip',modeName(chat.mode)),' · '+chat.questions+' question'+(chat.questions===1?'':'s')+images);
     text.append(make('b','',chat.title),small);
     open.append(icon('chat'),text,make('span','when',when(chat.updated)));
-    row.append(open,...chatMenu(chat));
+    row.append(open,...(chat.id===GENERAL_CHAT?[]:chatMenu(chat)));
     box.append(row);
   }
 }
@@ -5608,14 +5610,18 @@ async function openChat(id){
   else{showScope('','');reset();showLibraries();showHome()}
   const last=chat.turns.at(-1);
   el.mode.value=last?.mode==='solve'?'solve':'explain';
-  const scopeMissing=!known;
+  const scopeMissing=!known&&(chat.id!==GENERAL_CHAT||Boolean(scope));   // General never had a scope to lose
   currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:scopeMissing};
   const chosen=(chat.scope?.files||[]).map(file=>({...file,name:file.path.split('/').pop()}));
   if(known&&chosen.length){
     if(chosen.some(file=>file.state==='missing')) showFilesProblem(chosen);
     else setScopeFiles(chosen);
   }
+  const showBoundaries=index=>{
+    if(chat.boundaries?.some(entry=>entry.turn===index)) el.thread.append(make('p','general-fresh-marker','Started fresh · Earlier messages stay visible but out of context.'));
+  };
   for(const [index,saved] of chat.turns.entries()){
+    showBoundaries(index);
     const {turn,reply,label}=addTurn(saved.question);
     if(saved.had_image){const chip=make('span','no-image');chip.append(icon('image'),'Image (not saved)');turn.querySelector('.bubble').prepend(chip)}
     if(saved.code_filename) showCodeFilename(turn,saved.code_filename,true);
@@ -5625,6 +5631,7 @@ async function openChat(id){
     const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
     showAnswer(reply,saved.answer,citations);
   }
+  showBoundaries(chat.turns.length);
   history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
   showPlaceholder();showChatTitle();showPage('chatPage');controls();
   const moved=codeTurns?'Code questions moved to the Code page. ':'';
