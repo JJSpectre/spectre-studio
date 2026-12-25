@@ -7,7 +7,6 @@ import json
 import os
 import re
 import secrets
-import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +14,6 @@ from pathlib import Path
 ID = re.compile(r"[0-9a-f]{16}")   # always used with fullmatch
 GENERAL_CHAT_ID = "general"  # Reserved outside the random saved-chat ID namespace.
 TITLE_LENGTH = 80
-_GENERAL_LOCK = threading.Lock()
 
 
 class ChatProblem(Exception):
@@ -69,7 +67,7 @@ def _read(path):
 
 
 def load_general(folder):
-    """Read the ordered General transcript, including context boundaries."""
+    """Read the transcript the old General page kept, including context boundaries. Nothing writes to it."""
     path = Path(folder) / "transcript.json"
     try:
         transcript = json.loads(path.read_text(encoding="utf-8"))
@@ -89,39 +87,6 @@ def load_general(folder):
         ):
             raise ChatProblem("The General conversation couldn't be read.")
     return transcript
-
-
-def _append_general(folder, entry):
-    with _GENERAL_LOCK:
-        transcript = load_general(folder)
-        record = {"id": new_id(), "created": _now(), **entry}
-        transcript.append(record)
-        _write(Path(folder) / "transcript.json", transcript)
-        return record
-
-
-def save_general_turn(folder, question, answer, web=None):
-    """Save one completed exchange in the General conversation.
-
-    web is None, or the search behind the answer: {"phrase", "results": [{"title", "url"}], "engines"}.
-    """
-    entry = {"kind": "turn", "question": question, "answer": answer}
-    if web is not None:
-        entry["web"] = web
-    return _append_general(folder, entry)
-
-
-def start_general_fresh(folder):
-    """Persist a context boundary in the same conversation."""
-    return _append_general(folder, {"kind": "fresh"})
-
-
-def general_context(transcript):
-    """Return the turns after the most recent Start fresh marker."""
-    for index in range(len(transcript) - 1, -1, -1):
-        if transcript[index]["kind"] == "fresh":
-            return transcript[index + 1:]
-    return transcript[:]
 
 
 def load_shared_chat(folder, legacy_folder, chat_id):
@@ -223,6 +188,28 @@ def list_chats(folder, on_damaged=None, *, legacy_general=None):
             if on_damaged is not None:
                 on_damaged(GENERAL_CHAT_ID, str(error))
     return sorted(found, key=lambda chat: chat["updated"], reverse=True)
+
+
+def search_chats(folder, text, *, legacy_general=None):
+    """The chats whose questions or answers contain text, as {id: a short excerpt around the first match}."""
+    text = " ".join(text.split()) if isinstance(text, str) else ""
+    if not 1 <= len(text) <= 120:
+        raise ChatProblem("Enter up to 120 characters to search for.")
+    wanted, found = re.compile(re.escape(text), re.I), {}
+    for row in list_chats(folder, legacy_general=legacy_general):
+        try:
+            turns = load_shared_chat(folder, legacy_general, row["id"])["turns"]
+        except ChatProblem:   # deleted since it was listed
+            continue
+        for message in (turn.get(key) for turn in turns for key in ("question", "answer")):
+            message = " ".join(message.split()) if isinstance(message, str) else ""
+            match = wanted.search(message)
+            if match:
+                # Start at a word a little before the match, so the match shows in the narrow list.
+                start, end = message.rfind(" ", 0, max(0, match.start() - 12)) + 1, match.end() + 60
+                found[row["id"]] = ("…" if start else "") + message[start:end] + ("…" if end < len(message) else "")
+                break
+    return found
 
 
 def load_chat(folder, chat_id):

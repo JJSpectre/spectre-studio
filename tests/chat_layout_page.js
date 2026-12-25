@@ -65,6 +65,15 @@
     byId('historySearch').value = 'grounded';
     byId('historySearch').dispatchEvent(new Event('input', {bubbles: true}));
     check(rows().length === 1 && row('Synthetic grounded chat'), 'Search did not narrow the list');
+    byId('historySearch').value = 'cells use';   // only in an answer
+    byId('historySearch').dispatchEvent(new Event('input', {bubbles: true}));
+    await waitFor(() => rows().length === 1, 'Search did not look inside messages');
+    check(rows()[0].title === 'Synthetic grounded chat' && rows()[0].querySelector('small')?.textContent === 'Cells use energy [1].',
+      'The matching message is not shown: ' + rows()[0].textContent);
+    check(byId('historyList').scrollWidth <= byId('historyList').clientWidth, 'The excerpt makes the history scroll sideways');
+    byId('historySearch').value = 'not in any chat';
+    byId('historySearch').dispatchEvent(new Event('input', {bubbles: true}));
+    await waitFor(() => byId('historyList').textContent === 'No chats match.', 'No result is not explained');
     byId('historySearch').value = '';
     byId('historySearch').dispatchEvent(new Event('input', {bubbles: true}));
     row('General').click();

@@ -96,9 +96,8 @@ class ProjectRouteTests(RouteCase):
         self.assertEqual(self.post("/api/project-history", {"id": second_id}),
                          {"status": 200, "value": {"transcript": [other_entry]}})
 
-        self.assertEqual(self.post("/api/general-history"),
-                         {"status": 200, "value": {"transcript": []}})
-        reply = self.post("/api/general-ask", {"question": general})
+        self.assertEqual(self.post("/api/chats", {"shared": True})["value"]["chats"], [])
+        reply = self.post("/api/ask", {"mode": "general", "question": general})
         self.assertEqual(reply["status"], 200, reply)
         self.assertFalse(any(original in message["content"]
                              for message in self.payloads[-1]["messages"]))

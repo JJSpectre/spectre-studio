@@ -779,6 +779,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .history-list p{margin:4px 2px;color:var(--muted);font-size:12.5px}
 .history-row{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-size:13px;text-align:left}
 .history-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-row .icon{flex:none;width:16px;height:16px;color:var(--muted)}
+.history-row small{display:block;overflow:hidden;color:var(--muted);font-size:12px;text-overflow:ellipsis}
 .history-row:hover{background:var(--raised)}.history-row[aria-current=true]{border-color:#22495a;background:#0f2a3a}.history-row[aria-current=true] .icon{color:var(--cyan)}
 .bar h1{margin:0 auto 0 8px;font-size:20px}.bar>.button{display:inline-flex;align-items:center;flex:none;gap:6px;padding:7px 11px;font-size:13.5px}.bar>.button .icon{width:16px;height:16px}
 #chatPage .chat-strip{grid-row:1}#chatPage .chat-body{grid-row:2}#chatPage>.bottom{grid-row:3}
@@ -3446,7 +3447,7 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
   }
   return citations;
 }
-// Chat's web search cards. Every search waits for the phrase to be approved. base is {question,harder}.
+// Chat's web search cards, used when Ask before each search is on. base is {question,harder}.
 const chatWebCards=webCards({prefix:'chat',thread:el.thread,
   ask:(base,extra)=>{el.question.value='';ask(base.question,'general',[],null,{...extra,...(base.harder?{harder:true}:{})})},
   setPending:value=>{chatWebPending=value;controls()},scroll:()=>el.thread.lastElementChild?.scrollIntoView({block:'nearest'}),
@@ -3515,6 +3516,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     showAnswer(reply,result.answer,citations);
     replyChip(label,general?'Ask anything':result.searched?.label);
     if(general){clearRun();addChatWeb(turn,reply,result.web,result.chat?.id,result.chat?.turn)}
+    if(result.web_error) turn.append(make('p','foot','Answered without the web. '+result.web_error));
     rateAnswer(turn,general?'general':'chat',question,result.answer,result.rate);
     if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,phrase:undefined,harder:true}));
     history.push({question:question||'Image: '+(result.searched?.query||''),files:result.searched?.files||[],image:Boolean(image)});
@@ -5431,19 +5433,34 @@ async function loadChats(){
   showChats();showHistory();showRecent();showCodeRecent();showChatDeck();
 }
 // The chats beside Chat. Code's chats are listed on the Code page and under Saved chats.
+// Titles match while you type; historyFound.matches adds the chats whose messages match, with an excerpt.
+let historyFound={text:'',matches:{}}, historyTimer;
 function showHistory(){
-  const term=$('historySearch').value.trim().toLocaleLowerCase(), all=chatList.filter(chat=>chat.page!=='code'&&chat.mode!=='code');
-  const rows=all.filter(chat=>chat.title.toLocaleLowerCase().includes(term));
+  const typed=$('historySearch').value.trim(), term=typed.toLocaleLowerCase(), searched=historyFound.text===typed, matches=searched?historyFound.matches:{};
+  const titled=chat=>chat.title.toLocaleLowerCase().includes(term), all=chatList.filter(chat=>chat.page!=='code'&&chat.mode!=='code');
+  const rows=all.filter(chat=>titled(chat)||matches[chat.id]);
   $('historyList').replaceChildren(...rows.map(chat=>{
     const open=make('button','history-row');
     open.type='button';open.title=chat.title;
     if(chat.id===currentChat?.id) open.setAttribute('aria-current','true');
-    open.append(icon('chat'),make('span','',chat.title));
+    const text=make('span','',chat.title);
+    if(!titled(chat)) text.append(make('small','',matches[chat.id]));
+    open.append(icon('chat'),text);
     open.onclick=()=>{if($('chatHistory').matches(':popover-open')) $('chatHistory').hidePopover();openChat(chat.id)};
     return open;
-  }),...(rows.length?[]:[make('p','',all.length?'No chat titles match.':'No saved chats yet.')]));
+  }),...(rows.length?[]:[make('p','',!all.length?'No saved chats yet.':searched?'No chats match.':'Searching messages…')]));
 }
-$('historySearch').addEventListener('input',showHistory);
+$('historySearch').addEventListener('input',()=>{
+  const text=$('historySearch').value.trim();
+  clearTimeout(historyTimer);
+  showHistory();
+  if(text) historyTimer=setTimeout(async()=>{
+    let matches={};
+    try{matches=(await api('chat-search',{text})).matches}catch(error){notice(error.message,true)}
+    if($('historySearch').value.trim()!==text) return;   // the search changed while this ran
+    historyFound={text,matches};showHistory();
+  },250);
+});
 function showChats(){
   const box=$('chatList'), typed=$('chatSearch').value.trim(), term=typed.toLocaleLowerCase();
   box.replaceChildren();

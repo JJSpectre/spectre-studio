@@ -3169,17 +3169,13 @@ def propose_search_phrase(chosen, question):
 
 
 def open_general_source(data):
-    """Open one saved web source of a General answer in the default browser. Only saved addresses open."""
+    """Open one saved web source of an Ask anything answer in the default browser. Only saved addresses open."""
     from urllib.parse import urlsplit
 
-    from chats import load_general, load_shared_chat
+    from chats import load_shared_chat
     index = data.get("index")
-    if "chat" in data:
-        chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data["chat"])
-        turns = chat["turns"]
-    else:
-        turns = general_history(load_general)
-    entry = next((turn for turn in turns if turn.get("id") == data.get("id") and "question" in turn), None)
+    chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data.get("chat"))
+    entry = next((turn for turn in chat["turns"] if turn.get("id") == data.get("id") and "question" in turn), None)
     web = entry.get("web") if entry else None
     results = web.get("results") if isinstance(web, dict) else None
     if (not isinstance(results, list) or not isinstance(index, int) or isinstance(index, bool)
@@ -3251,25 +3247,21 @@ def saved_web(found):
             "results": [{"title": row["title"], "url": row["url"]} for row in found["results"]]}
 
 
-def answer_general_question(data, *, conversation=None):
-    """Answer from saved memories and General turns after the latest boundary."""
-    from chats import general_context, load_general, save_general_turn, shared_context
+def answer_general_question(data, conversation):
+    """Answer an Ask anything question from saved memories and the chat's own Ask anything turns after its latest
+    boundary."""
+    from chats import shared_context
 
     question = data.get("question")
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
         raise AppError("Enter a question of up to 4,000 characters.")
     question = question.strip()
-    if conversation is None:
-        turns = general_context(general_history(load_general))
-    else:
-        # Grounded answers can contain excerpts that were authorized for that turn only.
-        turns = [turn for turn in shared_context(conversation) if turn.get("mode") == "general"]
+    # Grounded answers can contain excerpts that were authorized for that turn only.
+    turns = [turn for turn in shared_context(conversation) if turn.get("mode") == "general"]
     found = problem = None
     settings = web_search_settings_for(data)
     chosen = question_model(data)
     if settings is not None:
-        if conversation is not None:
-            settings = {**settings, "ask_first": True}
         proposal, found, problem = web_search_for(data, settings, chosen, question)
         if proposal is not None:
             return proposal
@@ -3311,12 +3303,9 @@ def answer_general_question(data, *, conversation=None):
     answer, _, _ = generate_answer(
         chosen["instance"], messages, label=chosen["name"], context=context
     )
-    if conversation is not None:
-        result = {"answer": answer, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
-        result["chat"] = save_chat_turn(data, result, conversation=conversation)
-        return result
-    entry = general_history(lambda folder: save_general_turn(folder, question, answer, web))
-    return {"entry": entry, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
+    result = {"answer": answer, "model": chosen["name"], "rate": rate_info(chosen), **web_reply(web, problem)}
+    result["chat"] = save_chat_turn(data, result, conversation=conversation)
+    return result
 
 
 def web_reply(web, problem):
@@ -3511,7 +3500,7 @@ def ask(data):
     if data.get("mode") == "general":
         if data.get("image") is not None:
             raise AppError("Choose library mode for an image question.")
-        return answer_general_question(data, conversation=conversation or {"turns": []})
+        return answer_general_question(data, conversation or {"turns": []})
     if conversation is not None:
         data = resume_grounded_chat(data, conversation)
     result = answer_question(data)
@@ -4548,15 +4537,6 @@ def saved_chats(action, *args):
         raise AppError(str(error)) from None
 
 
-def general_history(action):
-    """Run a storage action for the local General conversation."""
-    from chats import ChatProblem
-    try:
-        return action(GENERAL_HISTORY)
-    except ChatProblem as error:
-        raise AppError(str(error)) from None
-
-
 def profile_memory(action, *args):
     """Use the current Windows profile for every memory operation."""
     try:
@@ -5105,7 +5085,7 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                 return self.reply(200, {"accounts": mail.accounts()})
             except mail.MailProblem as error:
                 return self.reply(400, {"error": str(error)})
-        if self.path in ("/api/chats", "/api/chat", "/api/documents", "/api/general-history", "/api/memories",
+        if self.path in ("/api/chats", "/api/chat", "/api/chat-search", "/api/documents", "/api/memories",
                          "/api/web-search", "/api/general-open-web", "/api/code-open-web"):
             # Read-only: these only read files, so they don't wait for other work.
             try:
@@ -5124,9 +5104,10 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                         legacy_general=GENERAL_HISTORY if data.get("shared") is True else None)}
                 elif self.path == "/api/memories":
                     result = {"memories": profile_memory(memories.load_memories)}
-                elif self.path == "/api/general-history":
-                    from chats import load_general
-                    result = {"transcript": general_history(load_general)}
+                elif self.path == "/api/chat-search":
+                    from chats import search_chats
+                    result = {"matches": saved_chats(
+                        lambda folder: search_chats(folder, data.get("text"), legacy_general=GENERAL_HISTORY))}
                 else:
                     result = open_saved_chat(data)
                 return self.reply(200, result)
@@ -5158,14 +5139,11 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             elif self.path == "/api/ask":
                 result = ask(data)
             elif self.path == "/api/general-fresh":
-                from chats import load_shared_chat, start_chat_fresh, start_general_fresh
-                if "chat" in data:
-                    chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data["chat"])
-                    if chat.get("page") == "code":
-                        raise AppError("Open this conversation on the Code page.")
-                    result = {"entry": saved_chats(start_chat_fresh, chat)}
-                else:
-                    result = {"entry": general_history(start_general_fresh)}
+                from chats import load_shared_chat, start_chat_fresh
+                chat = saved_chats(load_shared_chat, GENERAL_HISTORY, data.get("chat"))
+                if chat.get("page") == "code":
+                    raise AppError("Open this conversation on the Code page.")
+                result = {"entry": saved_chats(start_chat_fresh, chat)}
             elif self.path == "/api/memory-add":
                 result = {"entry": profile_memory(memories.add_memory, data.get("text"))}
             elif self.path == "/api/memory-edit":
@@ -5173,8 +5151,6 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             elif self.path == "/api/memory-delete":
                 profile_memory(memories.delete_memory, data.get("id"))
                 result = {"ok": True}
-            elif self.path == "/api/general-ask":
-                result = answer_general_question(data)
             elif self.path == "/api/planner-scan":
                 # Uses the loaded model, so it waits its turn like any other model work.
                 result = scan_mail(data.get("kind"))

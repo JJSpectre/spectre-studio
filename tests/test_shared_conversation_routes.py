@@ -163,14 +163,6 @@ class SharedConversationRoutes(RouteCase):
         self.assertEqual([turn["question"] for turn in turns], [EARLIER_TEXT, RECENT_TEXT, "Continue the discussion."])
         self.assertEqual(self.transcript_path.read_bytes(), self.transcript_before)
 
-    def test_legacy_general_boundary_control(self):
-        result = self.post("/api/general-ask", {"question": "Continue the discussion."})
-        self.assertEqual(result["status"], 200, result)
-        payload, = self.payloads
-        self.assertIn(RECENT_TEXT, json.dumps(payload["messages"]))
-        self.assertNotIn(EARLIER_TEXT, json.dumps(payload["messages"]))
-        self.assertEqual(self.retrieval_scopes, [])
-
     def test_start_fresh_on_a_shared_chat_keeps_its_history_and_saved_memories(self):
         memory = "SHARED-MEMORY-FIXTURE"
         add_memory(profile_folder(), memory)

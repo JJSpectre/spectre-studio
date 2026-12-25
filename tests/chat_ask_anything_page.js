@@ -95,6 +95,7 @@
     check(!shown(byId('chatWebToggle')), 'Web search shows before it is set up');
     const info = await post('/api/web-search');
     await post('/api/web-search-setup', {download: info.image.name});
+    await post('/api/web-search-settings', {allowed: true, ask_first: true});
     byId('navDashboard').click();
     byId('navChat').click();
     await waitFor(() => shown(byId('chatWebToggle')) && byId('chatWeb').checked, 'Web search did not appear');

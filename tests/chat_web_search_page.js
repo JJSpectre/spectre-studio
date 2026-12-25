@@ -50,7 +50,14 @@
     await waitFor(() => shown($('chatWebToggle')), 'Web search did not appear once set up');
     check($('chatWeb').checked, 'Web search should start ticked');
 
-    // The proposed phrase always waits for approval in Chat.
+    // The model decides on its own: the search runs and the answer lists its sources, with no card.
+    await send('What changed in Python this week?');
+    await waitFor(() => document.querySelectorAll('#thread .web-sources').length === 1 && !question().disabled,
+      'Chat did not search the web on its own');
+    check(!$('chatWebAsk'), 'The phrase card appeared although asking first is off');
+
+    // Ask before each search (Engine page): the proposed phrase waits for approval.
+    await post('/api/web-search-settings', {allowed: true, ask_first: true});
     await send('What changed in the newest Python?');
     await waitFor(() => shown($('chatWebAsk')), 'The search-phrase card did not appear');
     const phrase = $('chatWebPhrase');
@@ -61,7 +68,7 @@
 
     phrase.value = 'python whats new';
     $('chatWebGo').click();
-    await waitFor(() => document.querySelectorAll('#thread .web-sources').length === 1,
+    await waitFor(() => document.querySelectorAll('#thread .web-sources').length === 2,
       'No web sources after searching');
     check(!$('chatWebAsk'), 'The phrase card stayed after searching');
     const turn = [...document.querySelectorAll('#thread .web-sources')].at(-1).closest('.turn');
@@ -126,6 +133,15 @@
     $('chatWebWithout').click();
     await waitFor(() => !$('chatWebProblem') &&
       document.querySelectorAll('#thread .turn .rate').length === before + 3, 'Answering without web failed');
+
+    // Not asking first, a search that can't run never stops the answer, and the answer says so.
+    await post('/api/web-search-settings', {allowed: true, ask_first: false});
+    await send('Another question while Docker is down');
+    await waitFor(() => document.querySelectorAll('#thread .turn .rate').length === before + 4, 'No answer without the web');
+    const offline = [...document.querySelectorAll('#thread .turn')].at(-1);
+    check([...offline.querySelectorAll('.foot')].some(node => node.textContent.startsWith('Answered without the web.')),
+      'The answer does not say the web search failed');
+    check(!$('chatWebProblem') && !offline.querySelector('.web-sources'), 'A failed automatic search shows a card or sources');
 
     check(document.documentElement.scrollWidth <= innerWidth, 'The page scrolls sideways');
     result.textContent = 'PASS';

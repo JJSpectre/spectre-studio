@@ -19,6 +19,12 @@ class ProjectWebSearch(GeneralWebSearch):
         return self.post("/api/project-ask", {"id": self.project, "question": "What changed in the newest Python?",
                                               "web": True, **data})
 
+    def answered(self, sent):
+        return sent["value"]["entry"]
+
+    def saved(self):
+        return projects.load_conversation(self.project)
+
     def test_first_step_proposes_a_phrase_and_saves_nothing(self):
         self.assertEqual(self.post("/api/project-ask", {"id": self.project, "question": "An earlier private question."}
                                    )["status"], 200)

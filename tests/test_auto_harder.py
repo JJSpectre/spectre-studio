@@ -73,9 +73,7 @@ class EveryPageUsesIt(unittest.TestCase):
 
     def test_general(self):
         data = {"question": "Why?", "harder": True}
-        call = self.picked(study_chat.answer_general_question, data,
-                           mock.patch.object(study_chat, "general_history", return_value=[]),
-                           mock.patch("chats.general_context", return_value=[]))
+        call = self.picked(lambda data: study_chat.answer_general_question(data, {"turns": []}), data)
         self.assertEqual(call, mock.call(data))
 
     def test_projects(self):

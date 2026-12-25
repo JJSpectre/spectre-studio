@@ -11,10 +11,9 @@ class MemoryRouteTests(RouteCase):
         super().setUp()
         self.profile = self.root / "local-app-data"
         self.memory_file = self.profile / "Spectre Studio" / "memory" / "memories.json"
-        self.general = self.root / "general_history"
         for setting in (
             patch.dict("os.environ", {"LOCALAPPDATA": str(self.profile)}),
-            patch.object(study_chat, "GENERAL_HISTORY", self.general),
+            patch.object(study_chat, "GENERAL_HISTORY", self.root / "general_history"),
         ):
             setting.start()
             self.addCleanup(setting.stop)
@@ -40,32 +39,33 @@ class MemoryRouteTests(RouteCase):
     def test_saved_memory_survives_start_fresh_and_changes_future_replies(self):
         original = self.add("Prefer examples about astronomy.")
         earlier_question = "An earlier question about woodworking."
-        first = self.post("/api/general-ask", {"question": earlier_question})
+        first = self.ask(earlier_question)
         self.assertEqual(first["status"], 200, first)
+        chat = first["value"]["chat"]["id"]
         self.assertIn(original["text"], self.model_input())
 
-        self.assertEqual(self.post("/api/general-fresh")["status"], 200)
+        self.assertEqual(self.post("/api/general-fresh", {"chat": chat})["status"], 200)
         current_question = "Give me a simple example."
-        fresh = self.post("/api/general-ask", {"question": current_question})
+        fresh = self.ask(current_question, chat)
         self.assertEqual(fresh["status"], 200, fresh)
         self.assertIn(original["text"], self.model_input())
         self.assertNotIn(earlier_question, self.model_input())
-        self.assertNotIn(first["value"]["entry"]["answer"], self.model_input())
+        self.assertNotIn(first["value"]["answer"], self.model_input())
         self.assertEqual(self.payloads[-1]["messages"][-1],
                          {"role": "user", "content": current_question})
 
         edited = {**original, "text": "Prefer examples about geology."}
         self.assertEqual(self.post("/api/memory-edit", edited)["status"], 200)
-        revised = self.post("/api/general-ask", {"question": "Give me another example."})
+        revised = self.ask("Give me another example.", chat)
         self.assertEqual(revised["status"], 200, revised)
         self.assertIn(edited["text"], self.model_input())
         self.assertNotIn(original["text"], self.model_input())
 
         self.assertEqual(self.post("/api/memory-delete", {"id": original["id"]})["status"], 200)
-        later = self.post("/api/general-ask", {"question": "What should I try next?"})
+        later = self.ask("What should I try next?", chat)
         self.assertEqual(later["status"], 200, later)
         self.assertNotIn(edited["text"], self.model_input())
-        self.assertEqual(chats.load_general(self.general)[0], first["value"]["entry"])
+        self.assertEqual(chats.load_chat(self.chats, chat)["turns"][0]["question"], earlier_question)
 
     def test_saved_memory_fits_the_model_input_budget(self):
         for index in range(4):
@@ -73,13 +73,16 @@ class MemoryRouteTests(RouteCase):
         brief = self.add("Prefer small examples.")
         chosen = {**study_chat.answer_model("chat"), "context": 256}
         with patch.object(study_chat, "answer_model", return_value=chosen):
-            sent = self.post("/api/general-ask", {"question": "Show me an example."})
+            sent = self.ask("Show me an example.")
 
         self.assertEqual(sent["status"], 200, sent)
         self.assertIn(brief["text"], self.model_input())
         payload, = self.payloads
         self.assertLessEqual(study_chat.estimated_model_input_tokens(payload) + payload["max_tokens"],
                              chosen["context"])
+
+    def ask(self, question, chat=None):
+        return self.post("/api/ask", {"mode": "general", "question": question, "chat": chat})
 
     def model_input(self):
         return "\n".join(message["content"] for message in self.payloads[-1]["messages"])
@@ -121,11 +124,11 @@ class MemoryRouteTests(RouteCase):
         self.assertEqual(self.memory_file.read_text(encoding="utf-8"), "{truncated")
 
     def test_changes_do_not_touch_transcripts_or_call_the_model(self):
-        old = chats.save_general_turn(self.general, "Earlier question", "Earlier answer")
+        old = chats.save_turn(self.chats, None, {}, {"mode": "general", "question": "Earlier question",
+                                                     "answer": "Earlier answer"})
         entry = self.add("Use concise explanations.")
         self.assertEqual(self.post("/api/memory-delete", {"id": entry["id"]})["status"], 200)
-        self.assertEqual(chats.load_general(self.general), [old])
-        self.assertEqual(self.post("/api/chats")["value"]["chats"], [])
+        self.assertEqual(self.post("/api/chats")["value"]["chats"], [old])
         self.assertEqual(self.payloads, [])
 
     def test_list_can_run_during_an_answer_and_changes_wait(self):
