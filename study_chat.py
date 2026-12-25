@@ -4021,7 +4021,7 @@ def save_chat_turn(data, result, *, conversation=None):
         return {"error": "This answer couldn't be added to Saved chats."}
     # questions tells the page which turn this answer is (questions - 1), for "Open cited page".
     return {"id": saved["id"], "title": saved["title"], "created": saved["created"],
-            "questions": saved["questions"]}
+            "questions": saved["questions"], **({"turn": turn["id"]} if general else {})}
 
 
 def answer_question(data):

@@ -49,6 +49,7 @@
 .run-inspector{display:none;min-height:0;overflow:auto;border-left:1px solid var(--edge);background:#0a131f;padding:14px;gap:12px;align-content:start}
 .chat-body.has-run .run-inspector{display:grid}
 .deck{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:14px;align-items:start}
+.deck.ask-anything :is(.deck-pipe,#chatStarterPanel,.deck-stack>:first-child){display:none}
 .deck-head{grid-column:1/-1}.deck-head .instr-label{display:block;margin-bottom:4px}.deck-head h2{font-size:24px}.deck-head p{margin:2px 0 0;color:var(--muted)}
 .deck-pipe{grid-column:1/-1}
 .pipe{display:flex;align-items:stretch}
@@ -781,6 +782,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .tool-meter{margin:6px 0 10px;color:var(--quiet);font-size:12px}
 #generalPage{grid-template-rows:auto minmax(0,1fr) auto;background:var(--deck)}
 #generalPage.away{overflow:hidden;contain:paint}
+#generalMemoryDialog{visibility:visible}   /* Chat opens it too, while the General page is hidden */
 .general-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 22px;border-bottom:1px solid var(--edge);background:var(--side)}
 .general-head h1{margin:0;font-size:20px}
 .general-head p,.general-help{margin:0;color:var(--quiet);font-size:13px}
@@ -998,13 +1000,15 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
   <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
     <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
-   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="general" title="Ask anything, without searching your notes">Ask anything</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
    <div class="field wide" id="modelField">
      <label for="model">Model</label>
      <div class="model-field-stack">
        <div class="model-picker-row">
          <div class="pick-box" id="modelPick"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><button type="button" class="files-button model-trigger" id="model" aria-describedby="chatModelScope" disabled>Checking models…</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
          <button type="button" class="model-help-button" id="modelHelp" aria-label="About this model" hidden>?</button>
+         <button type="button" class="square" id="chatOptions" popovertarget="chatOptionsMenu" title="Chat options" aria-label="Chat options"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+         <div class="menu" id="chatOptionsMenu" popover><button type="button" id="chatFresh" disabled><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Start fresh</button><button type="button" id="chatMemory" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Saved memories</button></div>
        </div>
        <span class="model-scope" id="chatModelScope" role="status" hidden></span>
      </div>
@@ -1065,7 +1069,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <div class="files-banner" id="filesBanner" role="alert" hidden></div>
     <div class="files-line" id="filesLine" hidden></div>
     <section class="welcome deck" id="welcome">
-      <div class="deck-head"><span class="instr-label" id="deckLine"></span><h2>Ask your notes</h2><p>Every answer cites the passages it used. If your notes don’t cover it, it says so.</p></div>
+      <div class="deck-head"><span class="instr-label" id="deckLine"></span><h2 id="deckTitle">Ask your notes</h2><p id="deckText">Every answer cites the passages it used. If your notes don’t cover it, it says so.</p></div>
       <section class="instr deck-pipe" aria-label="How a question is answered">
         <h3><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="instr-label">Retrieval pipeline</span><span class="aside">what happens when you ask</span></h3>
         <div class="pipe">
@@ -1098,7 +1102,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </div>
   <div class="bottom">
     <form class="composer" id="form">
-      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><span id="chatWebSlot" hidden><label class="web-toggle" id="chatWebToggle" hidden><input type="checkbox" id="chatWeb" aria-label="Web search" title="Web search"><span>Web search</span></label></span><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
@@ -1716,7 +1720,7 @@ let codeConversationId=null;
 // answer yet, so choosing a folder keeps it on screen instead of starting over.
 let codeChat=null, codeReopened=false;
 // Web search P4: true while the search-phrase card or the problem card waits for a choice.
-let codeWebPending=false;
+let codeWebPending=false, chatWebPending=false;
 let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
@@ -1851,13 +1855,17 @@ function controls(){
     codeFit()==='too-large';
   // Chat's Explain and Solve always search notes; an attached image counts as a question.
   const hasInput=el.question.value.trim()||!$('attachments').hidden;
-  el.send.disabled=busy||stopped||!hasInput||filesBlocked||!indexed.length||!el.scope.value;
-  $('filesButton').disabled=busy||stopped;
+  // Ask anything never searches notes, so it needs no scope.
+  const askAnything=el.mode.value==='general';
+  el.send.disabled=busy||stopped||chatWebPending||!hasInput||(!askAnything&&(filesBlocked||!indexed.length||!el.scope.value));
+  $('chatFresh').disabled=busy||stopped||chatWebPending||!currentChat||!el.thread.querySelector('.turn');
+  $('chatWeb').disabled=$('chatOptions').disabled=busy||stopped||chatWebPending;
+  $('filesButton').disabled=busy||stopped||askAnything;
   el.question.disabled=busy||stopped;
-  el.library.disabled=busy||stopped||!indexed.length;
+  el.library.disabled=busy||stopped||askAnything||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
   el.model.disabled=busy||stopped||!modelOptions.length;
-  el.mode.disabled=busy||stopped;
+  el.mode.disabled=busy||stopped||chatWebPending;
   // The whole choice, in case the dropdown is too narrow to show it.
   for(const select of [el.library,el.scope,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
   if(busy||stopped) document.querySelector('.model-menu:popover-open,.model-help:popover-open')?.hidePopover();
@@ -2093,13 +2101,14 @@ function showScope(libraryId='',scope=''){
   showStarters();
   showFilesPicker();
 }
-function changeScope(libraryId,scope){
+function changeScope(libraryId,scope,keep=false){
   showScope(libraryId,scope);
   setScopeFiles([]);
   // A reopened chat whose library or course is gone keeps its answers while a new scope is chosen.
   if(currentChat?.missing){
     if(el.scope.value){currentChat.missing=false;Object.assign(currentChat,chatMeta());showChatTitle();notice(hint)}
-  }else reset();
+  // Picking what to search in a chat that never searched notes keeps the conversation.
+  }else if(!(keep&&currentChat&&!currentChat.scope?.id)) reset();
   showLibraries();
   showHome();
   api('scope',{scope:el.scope.value}).catch(()=>{});
@@ -2148,8 +2157,9 @@ function showChatDeck(){
   $('stripContext').textContent=model&&typeof model.context==='number'?number(model.context)+' tokens':model?'Not loaded':'';
   $('stripContextSub').textContent=model&&typeof model.max_context==='number'?'max '+number(model.max_context):'';
   // Retrieval
-  $('stripScope').textContent=scopeLabel;
-  $('stripScopeSub').textContent=library==='ready'&&courses.length?amount(courses.length,'course')+' · '+amount(passages,'passage'):'';
+  const askAnything=el.mode.value==='general';
+  $('stripScope').textContent=askAnything?'Notes not searched':scopeLabel;
+  $('stripScopeSub').textContent=askAnything?'':library==='ready'&&courses.length?amount(courses.length,'course')+' · '+amount(passages,'passage'):'';
   // Embedder
   const embedder=chatInfo?.embedder;
   $('stripEmbed').textContent=embedder?embedder.model.split('/').pop():'';
@@ -2169,7 +2179,7 @@ function showChatDeck(){
     model.name+(model.state==='loaded'?typeof model.context==='number'?' · '+number(model.context)+' context':' · loaded':' · not loaded'));
   // The deck
   // A Set, so All libraries isn't named twice (it's both the library and the scope).
-  $('deckLine').textContent=[...new Set([el.mode.selectedOptions[0]?.textContent,chosenLibrary()?.name,scopeLabel].filter(Boolean))].join(' · ');
+  $('deckLine').textContent=[...new Set([el.mode.selectedOptions[0]?.textContent,...(askAnything?[]:[chosenLibrary()?.name,scopeLabel])].filter(Boolean))].join(' · ');
   $('stageEmbed').textContent=embedder?embedder.model.split('/').pop()+' on '+embedder.device:'turned into a vector';
   $('stagePassages').textContent=library==='ready'&&courses.length?'from '+amount(passages,'passage')+' in this scope':'from the notes you chose';
   $('stageModel').textContent=model?model.name+(typeof model.context==='number'?', '+Math.round(model.context/1024)+'K context':''):'the model you chose';
@@ -2650,6 +2660,7 @@ function showPage(name){
   }
   pollGpus();
   if(name==='codePage') warmModel('code');
+  if(name==='chatPage'&&el.mode.value==='general') refreshWebToggle('chat');
 }
 // Load early (M5): an Automatic role's model starts loading before the question is sent. The server only
 // loads what fits beside what's loaded, never unloads, and leaves a specific model alone. If it's busy,
@@ -2731,20 +2742,30 @@ function showCourses(out){
   controls();
 }
 function showPlaceholder(){
-  el.question.placeholder=history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':
+  const general=el.mode.value==='general';
+  $('chatWebSlot').hidden=!general;
+  document.querySelector('#chatPage .scope-line').hidden=general;
+  el.welcome.classList.toggle('ask-anything',general);
+  $('deckTitle').textContent=general?'Ask anything':'Ask your notes';
+  $('deckText').textContent=general?'Ask a question, draft something, or think through an idea. Your notes aren’t searched.':
+    'Every answer cites the passages it used. If your notes don’t cover it, it says so.';
+  el.question.maxLength=general?4000:1800;
+  el.question.placeholder=general?'Ask anything…':history.length?'Ask a follow-up question…':el.mode.value==='solve'?'Type or paste a problem to solve…':
     'Ask a question about your notes…';
 }
+function clearRun(){$('runInspector').replaceChildren();$('chatBody').classList.remove('has-run')}
 function reset(){
   history=[];
   showPlaceholder();
-  for(const node of el.thread.querySelectorAll('.turn,.general-fresh-marker')) node.remove();
+  for(const node of el.thread.querySelectorAll('.turn,.general-fresh-marker,.web-ask,.web-problem')) node.remove();
+  chatWebPending=false;
   // The thread's image previews go with it, and so does any image waiting in the composer.
   clearImage();
   for(const url of sentImages) URL.revokeObjectURL(url);
   sentImages.clear();
   currentChat=null;showChatTitle();
   el.welcome.hidden=false;
-  $('runInspector').replaceChildren();$('chatBody').classList.remove('has-run');
+  clearRun();
   el.question.value='';
   notice(hint);
   controls();
@@ -2787,9 +2808,9 @@ function makeTurn(question,imageUrl,pendingText){
   turn.append(you,avatar('brain','ai'),label,reply);
   return {turn,reply,label};
 }
-function addTurn(question,imageUrl){
+function addTurn(question,imageUrl,pending='Searching your notes and asking the study model…'){
   el.welcome.hidden=true;
-  const result=makeTurn(question,imageUrl,'Searching your notes and asking the study model…');
+  const result=makeTurn(question,imageUrl,pending);
   el.thread.append(result.turn);
   follow=true;dragging=false;bottom();
   return result;
@@ -3272,6 +3293,7 @@ el.form.addEventListener('submit',e=>{
   attached=null;
   const options=takeHarder($('thinkHarder'));
   if(image&&chatUsesAuto) options.model_mode='auto';
+  if(el.mode.value==='general'&&!$('chatWebToggle').hidden&&$('chatWeb').checked) options.web=true;
   ask(question,el.mode.value,[],image,options);
 });
 // M8: Think harder is on for one question only. Pressing it toggles; sending reads it and turns it off.
@@ -3412,8 +3434,21 @@ function addWorkspaceEvidence(turn,references=[],activity=[],{offset=0,open=null
   }
   return citations;
 }
+// Chat's web search cards. Every search waits for the phrase to be approved. base is {question,harder}.
+const chatWebCards=webCards({prefix:'chat',thread:el.thread,
+  ask:(base,extra)=>{el.question.value='';ask(base.question,'general',[],null,{...extra,...(base.harder?{harder:true}:{})})},
+  setPending:value=>{chatWebPending=value;controls()},scroll:()=>el.thread.lastElementChild?.scrollIntoView({block:'nearest'}),
+  focusQuestion:()=>{el.welcome.hidden=Boolean(el.thread.querySelector('.turn'));el.question.focus()}});
+// The web sources of an Ask anything answer. id is the saved turn's, so only saved addresses open.
+function addChatWeb(turn,reply,web,chat,id){
+  if(!web) return;
+  markWebAnswer(reply,web);
+  turn.append(webSourcesPanel(web,index=>api('general-open-web',{chat,id,index}),notice));
+}
+function freshMarker(){el.thread.append(make('p','general-fresh-marker','Started fresh · Earlier messages stay visible but out of context.'))}
 async function ask(question,mode,files=[],image=null,options={}){
-  const {turn,reply,label}=addTurn(question,image?.url);
+  const general=mode==='general';
+  const {turn,reply,label}=addTurn(question,image?.url,general?'Asking the local model…':undefined);
   if(image) sentImages.add(image.url);
   busy=true;notice('Working locally…');controls();
   // Poll for live progress. "waiting" stops a late poll from
@@ -3424,9 +3459,17 @@ async function ask(question,mode,files=[],image=null,options={}){
   },600);
   try {
     if(image&&!image.sent) image.sent=await shrinkImage(image);
-    const request=api('ask',
+    const request=api('ask',general?{question,mode,image:image?.sent||null,chat:currentChat?.id||null,...options}:
       {question,scope:el.scope.value,mode,search_notes:true,files,history:history.slice(-2),image:image?.sent||null,chat:currentChat?.id||null,chat_meta:chatMeta(),scope_files:scopeFiles.length?scopeFiles.map(fileFacts):null,...options});
     const result=await request.finally(()=>{waiting=false;clearInterval(poll)});
+    if(result.proposal){
+      // Nothing is searched, answered or saved until the phrase is approved.
+      turn.remove();
+      el.question.value=question;
+      chatWebCards.askCard({question,harder:options.harder===true},result.proposal.phrase);
+      notice(hint);
+      return;
+    }
     if(result.choose){
       showChoices(turn,reply,result.choose,question,mode,image,options);
       notice('Pick a file to continue.');
@@ -3455,21 +3498,30 @@ async function ask(question,mode,files=[],image=null,options={}){
     addReasoning(turn,result.reasoning);
     addToolLog(turn,result.tools);
     const citationTurn=result.chat?.id?{chat:result.chat.id,turn:result.chat.questions-1}:null;
-    if(result.model) label.textContent='Spectre Studio · '+result.model;   // before addSources, which reads it
-    const citations=addSources(turn,result.sources,result.timing,result.searched,citationTurn);
+    if(result.model) label.textContent='Spectre Studio · '+result.model+(result.web?' · with web search':'');   // before addSources, which reads it
+    const citations=general?[]:addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     showAnswer(reply,result.answer,citations);
-    rateAnswer(turn,'chat',question,result.answer,result.rate);
-    if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,harder:true}));
-    history.push({question:question||'Image: '+(result.searched.query||''),files:result.searched.files,image:Boolean(image)});
+    if(general){clearRun();addChatWeb(turn,reply,result.web,result.chat?.id,result.chat?.turn)}
+    rateAnswer(turn,general?'general':'chat',question,result.answer,result.rate);
+    if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,phrase:undefined,harder:true}));
+    history.push({question:question||'Image: '+(result.searched?.query||''),files:result.searched?.files||[],image:Boolean(image)});
     showPlaceholder();
     online(true);
     notice(result.automatic_note||hint);
     if(result.chat?.id){
-      if(currentChat?.id!==result.chat.id) currentChat={id:result.chat.id,title:result.chat.title,created:result.chat.created,...chatMeta()};
+      if(currentChat?.id!==result.chat.id) currentChat={id:result.chat.id,title:result.chat.title,created:result.chat.created,...(general?{library:{},scope:{}}:chatMeta())};
+      else if(!general) Object.assign(currentChat,chatMeta());   // General gains a scope once it searches notes
       showChatTitle();loadChats();
     }else if(result.chat?.error) notice(result.chat.error,true);
   }catch(error){
     clearInterval(poll);
+    if(general&&options.phrase&&!error.load){
+      turn.remove();
+      el.question.value=question;
+      chatWebCards.problemCard({question,harder:options.harder===true},{web:true,phrase:options.phrase},error.message);
+      notice(hint);
+      return;
+    }
     reply.textContent=error.message;reply.classList.add('error');
     if(!el.question.value) el.question.value=question;
     putBack(image);
@@ -3490,7 +3542,12 @@ async function ask(question,mode,files=[],image=null,options={}){
       reply.append(actions);
       notice('Your question and image are ready to retry.',true);
     }else notice(error.automaticPaused?error.message:'You can retry the same question.',true);
-  }finally{busy=false;controls();(turn.querySelector('.choice')||el.question).focus();land(turn);pollModel()}
+  }finally{
+    busy=false;controls();
+    if(chatWebPending) ($('chatWebPhrase')||$('chatWebRetry')).focus();
+    else{(turn.querySelector('.choice')||el.question).focus();land(turn)}
+    pollModel();
+  }
 }
 codeQuestion.addEventListener('input',controls);
 $('codeUseNotes').addEventListener('change',controls);
@@ -3617,6 +3674,7 @@ const codeWebCards=webCards({prefix:'code',thread:$('codeThread'),ask:(base,extr
 el.question.addEventListener('input',controls);
 el.mode.addEventListener('change',()=>{
   showPlaceholder();
+  if(el.mode.value==='general') refreshWebToggle('chat');
   controls();
   el.question.focus();
 });
@@ -4307,8 +4365,8 @@ el.form.addEventListener('drop',e=>{
 // A file dropped anywhere else would open in place of the app, so it's ignored there.
 window.addEventListener('dragover',e=>{if(hasFiles(e)) e.preventDefault()});
 window.addEventListener('drop',e=>{if(hasFiles(e)) e.preventDefault()});
-el.library.addEventListener('change',()=>{homeId='';changeScope(el.library.value)});
-el.scope.addEventListener('change',()=>changeScope(el.library.value,el.scope.value));
+el.library.addEventListener('change',()=>{homeId='';changeScope(el.library.value,undefined,true)});
+el.scope.addEventListener('change',()=>changeScope(el.library.value,el.scope.value,true));
 // The picker's list, read again without waiting for other work.
 let modelsAsking=false;
 async function refreshModels(){
@@ -4903,7 +4961,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
   const button=$('generalMemory'), dialog=$('generalMemoryDialog'), done=$('generalMemoryDone');
   const fields=$('generalMemoryFields'), text=$('generalMemoryText'), save=$('generalMemorySave');
   const list=$('generalMemoryList'), cancel=$('generalMemoryCancel'), status=$('generalMemoryStatus');
-  let entries=[], editing=null, pending=false;
+  let entries=[], editing=null, pending=false, opener=button;
 
   function setStatus(message,error=false){
     status.textContent=message;
@@ -4964,7 +5022,8 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     return true;
   }
 
-  button.onclick=async()=>{
+  const open=async from=>{
+    opener=from;
     edit();
     list.replaceChildren();
     dialog.showModal();
@@ -4977,11 +5036,13 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     fields.disabled=!loaded;
     (loaded?text:done).focus();
   };
+  button.onclick=()=>open(button);
+  $('chatMemory').onclick=()=>{$('chatOptionsMenu').hidePopover();open($('chatOptions'))};
 
   dialog.addEventListener('cancel',event=>{
     if(pending) event.preventDefault();
   });
-  dialog.addEventListener('close',()=>button.focus());
+  dialog.addEventListener('close',()=>opener.focus());
   cancel.onclick=()=>{
     edit();
     setStatus('');
@@ -5501,7 +5562,7 @@ function showChatTitle(){
   saved.append(icon('check'),'Saved');
   rename.type='button';rename.title='Rename';rename.setAttribute('aria-label','Rename this chat');rename.append(icon('pencil'));
   rename.onclick=()=>askRename(currentChat);
-  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(general?'general':el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,...(general?[]:[rename]));
+  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,...(general?[]:[rename]));
   if(currentChat.missing) strip.append(make('span','missing','This chat searched '+(currentChat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.'));
 }
 // Open original for a cited file that's still in notes, or say it's gone. The saved excerpt stays either way.
@@ -5607,10 +5668,10 @@ async function openChat(id){
   const group=searchGroups().find(item=>item.id===chat.library?.id), scope=chat.scope?.id||'';
   const known=Boolean(group)&&(scope==='library:'+group.id?group.id!=='unsorted'&&group.courses.length>0:scope.startsWith('course:')&&group.courses.includes(scope.slice(7)));
   if(known) changeScope(group.id,scope);
-  else{showScope('','');reset();showLibraries();showHome()}
-  const last=chat.turns.at(-1);
-  el.mode.value=last?.mode==='solve'?'solve':'explain';
-  const scopeMissing=!known&&(chat.id!==GENERAL_CHAT||Boolean(scope));   // General never had a scope to lose
+  else{showScope('','');setScopeFiles([]);reset();showLibraries();showHome()}
+  const last=chat.turns.at(-1), general=last?last.mode==='general':chat.id===GENERAL_CHAT;
+  el.mode.value=general?'general':last?.mode==='solve'?'solve':'explain';
+  const scopeMissing=!known&&(!general||Boolean(scope));   // Ask anything chats may never have had a scope to lose
   currentChat={id:chat.id,title:chat.title,created:chat.created,library:chat.library,scope:chat.scope,missing:scopeMissing};
   const chosen=(chat.scope?.files||[]).map(file=>({...file,name:file.path.split('/').pop()}));
   if(known&&chosen.length){
@@ -5618,7 +5679,7 @@ async function openChat(id){
     else setScopeFiles(chosen);
   }
   const showBoundaries=index=>{
-    if(chat.boundaries?.some(entry=>entry.turn===index)) el.thread.append(make('p','general-fresh-marker','Started fresh · Earlier messages stay visible but out of context.'));
+    if(chat.boundaries?.some(entry=>entry.turn===index)) freshMarker();
   };
   for(const [index,saved] of chat.turns.entries()){
     showBoundaries(index);
@@ -5630,13 +5691,31 @@ async function openChat(id){
     if(saved.model) label.textContent='Spectre Studio · '+saved.model;   // before addSources, which reads it
     const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
     showAnswer(reply,saved.answer,citations);
+    addChatWeb(turn,reply,saved.web,chat.id,saved.id);
   }
+  if(general) clearRun();
   showBoundaries(chat.turns.length);
   history=chat.turns.slice(-2).map(saved=>({question:saved.question||'Image: '+(saved.searched?.query||''),files:saved.searched?.files||[],image:Boolean(saved.had_image)}));
-  showPlaceholder();showChatTitle();showPage('chatPage');controls();
+  showPlaceholder();showChatTitle();showChatDeck();showPage('chatPage');controls();
   const moved=codeTurns?'Code questions moved to the Code page. ':'';
   notice(scopeMissing?moved+'This chat searched '+(chat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.':moved+hint,scopeMissing);
 }
+// Start fresh: later answers don't see the earlier turns. They stay on screen, and saved memories still apply.
+$('chatFresh').onclick=async()=>{
+  $('chatOptionsMenu').hidePopover();
+  if(busy||stopped||!currentChat) return;
+  busy=true;controls();
+  try{
+    await apiWhenFree('general-fresh',{chat:currentChat.id});
+    history=[];
+    freshMarker();
+    showPlaceholder();
+    el.thread.lastElementChild.scrollIntoView({block:'nearest'});
+    notice('Started fresh. Earlier messages stay visible, and saved memories still apply.');
+    loadChats();
+  }catch(error){notice(error.message,true)}
+  finally{busy=false;controls();el.question.focus()}
+};
 function askRename(chat){
   renaming=chat;
   $('renameInput').value=chat.title;

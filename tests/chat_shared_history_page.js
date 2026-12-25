@@ -80,7 +80,7 @@
       check(!byId('chatTitle').querySelector('button'), 'General offers Rename');
       byId('question').value = 'A draft';
       byId('question').dispatchEvent(new Event('input', {bubbles: true}));
-      check(byId('send').disabled, 'Send is on before General can be continued here');
+      check(!byId('send').disabled, 'General cannot be continued in Chat');
       await openHistory();
       check(!rows('General')[0].querySelector('.menu-button') && rows(CHAT_TITLE)[0].querySelector('.menu-button'), 'The row menus are wrong');
       check(rows('General').length === 1, 'After reopening, General is listed ' + rows('General').length + ' times');

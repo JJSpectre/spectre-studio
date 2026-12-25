@@ -1,5 +1,5 @@
 // Inject as /test.js on a desktop-enabled scratch server with a fake model and its own empty saved_chats.
-// Chat keeps Explain and Solve only (C7f). A chat saved in Chat's old Code mode reopens on the Code page;
+// Chat has Explain, Solve and Ask anything, never Code or Agent (C7f). A chat saved in Chat's old Code mode reopens on the Code page;
 // a chat that mixed modes reopens in Chat as Explain. Both are made-up data returned in place of the
 // server's list and chat, since the server no longer answers Chat's old Code mode.
 (async () => {
@@ -60,16 +60,15 @@
 
   try {
     await waitFor(() => !document.getElementById('send').disabled || document.getElementById('question'), 'The page did not start');
-    // 1. Chat's Mode menu: Explain and Solve only, with no Agent workspace or code file attach.
+    // 1. Chat's Mode menu: Explain, Solve and Ask anything, with no Agent workspace or code file attach.
     const modes = [...document.getElementById('mode').options].map(option => option.value);
-    check(JSON.stringify(modes) === '["explain","solve"]', 'Chat still offers: ' + modes.join(', '));
+    check(JSON.stringify(modes) === '["explain","solve","general"]', 'Chat still offers: ' + modes.join(', '));
     check(!document.getElementById('workspaceCard'), 'Chat still has the Agent workspace card');
     check(!document.getElementById('attachCode') && !document.getElementById('codeFile'),
           'Chat still offers "Attach a code file"');
     check(document.getElementById('attachImage') && document.getElementById('addFile'), 'Chat lost its other attach items');
 
     // 2. Chat's server refuses Code questions now; old Code-mode chats are only reopened.
-    await waitFor(() => document.getElementById('codeModel').value, 'The Code model never appeared');
     const refused = await (await originalFetch('/api/ask', {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Study-Token': token},
       body: JSON.stringify({question: 'A new Code-mode question', mode: 'code'})})).json();
