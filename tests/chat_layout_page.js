@@ -87,7 +87,13 @@
     byId('chatOptions').click();
     byId('chatRename').click();
     check(byId('renameDialog').open && byId('renameInput').value === 'Synthetic grounded chat', 'Rename chat did not open');
-    byId('renameDialog').close();
+    const long = 'A long chat title that cannot fit beside the chat without being shortened';
+    byId('renameInput').value = long;
+    byId('renameForm').requestSubmit();
+    await waitFor(() => !byId('renameDialog').open && row(long), 'The new name is not in the history');
+    await history();
+    check(byId('historyList').scrollWidth <= byId('historyList').clientWidth, 'A long title makes the history scroll sideways');
+    if (!wide) byId('chatHistory').hidePopover();
     byId('new').click();
     check(turns().length === 0 && byId('source').value === 'general', 'New chat did not start in Ask anything');
     output.textContent = 'PASS';

@@ -4,7 +4,7 @@
 
 I built it because hunting through a semester's worth of PDFs for one formula or definition was slow. Spectre Studio turns that into a few seconds.
 
-![An earlier version of Spectre Studio answering a question from the sample notes, with source passages expanded](docs/screenshot.png)
+![Spectre Studio answering a question from the sample notes, with a source passage expanded](docs/screenshot.png)
 
 ## What it does
 
