@@ -70,6 +70,21 @@ class Checks(RunnerCase):
         self.assertTrue(Path(checked["program"]).is_absolute())
         self.assertEqual(checked["argv"][1:], ["-m", "unittest", "discover", "-s", "my tests", "-p", "test_*.py"])
 
+    def test_the_microsoft_store_shortcut_is_not_taken_for_python(self):
+        # Windows puts a python.exe here that only opens the Store, often before the real one on PATH.
+        shortcuts = self.folder.parent / "Microsoft" / "WindowsApps"
+        real, tool = self.folder.parent / "Python312", self.folder.parent / "tools"
+        for folder, name in ((shortcuts, "python.exe"), (shortcuts, "winget.exe"), (real, "python.exe"),
+                             (tool, "winget.exe")):
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / name).write_bytes(b"")
+        with mock.patch.dict(os.environ, {"PATH": os.pathsep.join(map(str, (shortcuts, real, tool)))}):
+            self.assertEqual(self.check("python -V")["program"], str(real / "python.exe"))
+            self.assertEqual(self.check("winget -v")["program"], str(shortcuts / "winget.exe"))   # other names as before
+        with mock.patch.dict(os.environ, {"PATH": str(shortcuts)}):
+            # No other Python on PATH: the one Spectre Studio itself was installed with.
+            self.assertEqual(self.check("python -V")["program"], str(Path(sys._base_executable).resolve()))
+
     def test_chaining_redirection_and_variables_are_refused(self):
         for text in ("python -V && del x", "python -V | more", "python -V > out.txt", "python -V; dir",
                      "python -V < in.txt", "python %PATH%", "python ^-V", "python -c `x`", "python -V\ndir"):

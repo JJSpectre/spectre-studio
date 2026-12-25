@@ -12,6 +12,7 @@ import codecs
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -92,8 +93,14 @@ def check_command(workspace, text):
     if extension and extension not in PROGRAM_EXTENSIONS:
         raise CommandProblem("Only programs (.exe, .com, .bat or .cmd) can be run.")
     names = [name] if extension else [stem + suffix for suffix in PROGRAM_EXTENSIONS]
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
-        folder = folder.strip().strip('"')
+    folders = [folder.strip().strip('"') for folder in os.environ.get("PATH", "").split(os.pathsep)]
+    if stem in ("python", "python3"):
+        # The python.exe in WindowsApps is usually a shortcut that only opens the Microsoft Store. Use another
+        # Python on PATH, or the one Spectre Studio was installed with.
+        folders = [folder for folder in folders if not folder.lower().rstrip("\\").endswith(r"\microsoft\windowsapps")]
+        folders.append(os.path.dirname(sys._base_executable))
+        names.append("python.exe")
+    for folder in folders:
         if not folder or not os.path.isabs(folder):
             continue
         for candidate in names:
