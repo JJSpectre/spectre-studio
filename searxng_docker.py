@@ -143,7 +143,7 @@ def start(runner=None):
     with _LOCK:
         current = _require_docker(runner)
         if current["searxng"] == "not_set_up":
-            raise DockerProblem("SearXNG isn’t set up yet. Use Set up SearXNG on the Engine page.")
+            raise DockerProblem("SearXNG isn’t set up yet. Use Set up SearXNG in Settings.")
         if current["searxng"] != "running":
             code, _, _ = _docker(runner, "start", CONTAINER)
             if code != 0:

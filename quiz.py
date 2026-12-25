@@ -232,6 +232,16 @@ def quizzes():
         return listed
 
 
+def delete(ids):
+    """Delete the chosen quizzes for good, with every try and score. Ones already gone are skipped."""
+    if not isinstance(ids, list) or not ids or not all(isinstance(item, str) for item in ids):
+        raise QuizProblem("Choose what to delete first.")
+    if _file().is_file():
+        with _store() as db:
+            db.executemany("DELETE FROM attempts WHERE quiz = ?", [(item,) for item in ids])
+            db.executemany("DELETE FROM quizzes WHERE id = ?", [(item,) for item in ids])
+
+
 def start(quiz_id):
     """Continue the unfinished try, or begin another. Questions called wrong aren't asked again."""
     if not isinstance(quiz_id, str) or not _file().is_file():

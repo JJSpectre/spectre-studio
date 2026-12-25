@@ -62,7 +62,7 @@ class ProjectWebSearch(GeneralWebSearch):
         self.allow(allowed=False)
         sent = self.ask(phrase="python")
         self.assertEqual(sent["status"], 400, sent)
-        self.assertIn("Engine page", sent["value"]["error"])
+        self.assertIn("Settings", sent["value"]["error"])
         self.assertEqual(self.searches(), [])
 
     def test_searxng_that_cannot_start_saves_nothing(self):

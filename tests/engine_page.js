@@ -41,8 +41,8 @@
   const press = (scope, label) => [...scope.querySelectorAll('button')].find(item => item.textContent.trim() === label).click();
 
   try {
-    // 1. Engine is last in the sidebar and opens its page.
-    const navs = [...document.querySelectorAll('nav .nav')];
+    // 1. Engine is last in the sidebar, before Settings, and opens its page.
+    const navs = [...document.querySelectorAll('nav .nav:not(#navSettings)')];
     check(navs.at(-1).id === 'navEngine' && navs.at(-1).textContent.includes('Engine'), 'Engine is not last in the sidebar');
     navs.at(-1).click();
     check(document.getElementById('shell').dataset.page === 'enginePage', 'The Engine page did not open');

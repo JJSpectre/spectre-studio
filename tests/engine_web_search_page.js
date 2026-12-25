@@ -1,4 +1,4 @@
-// Web search W5: the Engine page's web search group. Run with the scratch server, its fake docker
+// Web search W5: the Settings page's web search group. Run with the scratch server, its fake docker
 // command and fake SearXNG (docs/private/tools/run_page_test.py), at 1360x860 and 690x510.
 (async () => {
   const result = document.createElement('output');
@@ -32,10 +32,12 @@
   const state = () => document.getElementById('webState').textContent.trim();
 
   try {
-    document.getElementById('navEngine').click();
-    const page = document.getElementById('enginePage');
+    document.getElementById('navSettings').click();
+    document.getElementById('setPick').value = 'web';
+    document.getElementById('setPick').dispatchEvent(new Event('change'));
+    const page = document.getElementById('settingsPage');
     await waitFor(() => state() === 'Not set up', 'The SearXNG card did not say Not set up');
-    check(page.textContent.includes('Web search · optional'), 'The web search group heading is missing');
+    check(page.textContent.includes('Allow web search'), 'The web search group is missing');
     // Always on by default (user, 2026-12-14): allowed, and nothing asks first.
     check(document.getElementById('webAllowed').checked, 'Web search should start turned on');
     check(!document.getElementById('webAskFirst').checked, 'Ask before each search should start off');

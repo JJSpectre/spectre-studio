@@ -151,6 +151,15 @@ def add_step(lesson_id, number, content):
     return _change(lesson_id, change)
 
 
+def delete(ids):
+    """Delete the chosen lessons for good. Ones already gone are skipped."""
+    if not isinstance(ids, list) or not ids or not all(isinstance(item, str) for item in ids):
+        raise LessonProblem("Choose what to delete first.")
+    if _file().is_file():
+        with _store() as db:
+            db.executemany("DELETE FROM lessons WHERE id = ?", [(item,) for item in ids])
+
+
 def _step(steps, number):
     if type(number) is not int or not 0 <= number < len(steps) or steps[number]["content"] is None:
         raise LessonProblem("That step isn't written yet.")

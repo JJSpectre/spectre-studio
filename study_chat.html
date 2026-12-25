@@ -629,12 +629,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .engine .docs small{display:block;color:var(--quiet);font-size:12.5px}.engine-extra{margin:10px 0 0;color:var(--quiet);font-size:12.5px}
 .checked-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--quiet);font-size:13px}.fixed-row{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.fixed-row span{color:var(--quiet)}
 @media(max-width:720px){.engine{gap:10px;padding:10px 12px 12px}}
-/* Web search W5: the Engine page's web search group (approved mockup-web-search.html). */
-.web-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
-.web-switches{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}
-.web-switches label{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}.web-switches input{flex:none;width:16px;height:16px;accent-color:var(--accent)}
-.web-switches small{display:block;margin:2px 0 0 24px;color:var(--muted);font-size:12px}
-.web-fine{display:flex;gap:8px;align-items:flex-start;margin:0;padding-top:8px;border-top:1px solid var(--edge);color:var(--muted);font-size:12px}.web-fine .icon{flex:none;width:14px;height:14px;color:var(--good)}
+/* Web search W5: the Settings page's web search group (approved mockup-web-search.html). */
 .web-card h3 .aside{display:flex;align-items:center;gap:6px;color:var(--ink)}
 .web-card .mid{overflow-wrap:anywhere}
 .web-card .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -1013,9 +1008,36 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 @media(max-width:1000px){.learn-body{grid-template-columns:minmax(0,1fr);padding:12px}.learn-steps{position:relative;top:0}.learn-steps ol,.learn-steps>h3{display:none}.learn-pick{display:flex;align-items:center;gap:10px;margin-bottom:8px}.learn-pick select{min-width:0;max-width:100%;padding:7px 10px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font:inherit;font-size:14px}.learn-pick span{flex:none;color:var(--quiet);font:500 13px var(--mono)}}
 @media(max-width:720px),(max-height:620px){#learnPage .general-head{padding:8px 12px}#learnAbout{display:none}.learn-text{padding:14px}}
 @media(max-width:560px){.learn-flow{display:grid;gap:8px}.learn-flow li+li{margin-left:0}.learn-flow li+li::before,.learn-flow li+li::after{display:none}}
+/* Settings (user, 2026-12-25), from docs/private/mockups/mockup-settings.html. Text size zooms the pages and dialogs, not the sidebar. */
+.main,dialog{zoom:var(--text-size,1)}dialog{width:min(560px,calc((100vw - 32px)/var(--text-size,1)));max-height:calc((100dvh - 32px)/var(--text-size,1))}
+:root[data-text=small]{--text-size:.9}:root[data-text=large]{--text-size:1.15}
+.calm *,.calm *::before,.calm *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+#settingsPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.set-body{display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;align-items:start;max-width:1080px;margin:0 auto;padding:16px 20px}
+.set-list{position:sticky;top:16px;display:grid;gap:2px}.set-list button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-size:14px;text-align:left}
+.set-list button:hover{background:var(--raised)}.set-list [aria-current]{border-color:var(--accent);background:var(--active)}.set-list .icon{width:16px;height:16px;color:var(--cyan)}
+.set-main{display:grid;gap:14px;min-width:0}.set-main[hidden]{display:none}
+.set-rows{display:grid;margin:0;padding:0;list-style:none}.set-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:13px 0;border-top:1px solid var(--edge)}.set-rows li:first-child{padding-top:2px;border-top:0}.set-rows li:last-child{padding-bottom:2px}
+.set-rows b{display:block;font-size:15px;font-weight:600}.set-rows small{display:block;margin-top:2px;color:var(--quiet);font-size:13px;line-height:1.45;overflow-wrap:anywhere}.set-rows small.error{color:var(--bad)}.set-rows small:empty{display:none}
+.set-rows .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.set-rows .button{padding:6px 12px;font-size:13.5px}.set-rows .size{align-self:center;color:var(--quiet);font:500 13px var(--mono)}
+.set-rows select,.set-pick select{min-width:190px;max-width:260px;padding:8px 10px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font-size:14px}
+.set-rows .seg label{position:relative;padding:7px 14px;border:1px solid var(--control);border-radius:8px;background:var(--well);font-size:14px;cursor:pointer}.set-rows .seg label:has(:checked){border-color:var(--accent);background:var(--active)}
+.set-rows input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}.set-note{margin:0;color:var(--quiet);font-size:13px;line-height:1.5}.set-pick{display:none}#setStatus:empty{display:none}
+.set-rows .web-state{display:flex;align-items:center;gap:8px}#savedDialog .files-list{margin:10px 0}
+@media(max-width:1000px){.set-body{grid-template-columns:minmax(0,1fr);padding:12px}.set-list{display:none}.set-pick{display:block}.set-pick select{width:100%;max-width:none}}
+@media(max-width:720px){#navSettings{position:absolute;top:9px;right:118px;padding:5px 9px;border:1px solid var(--control);border-radius:7px;font-size:13px}#navSettings .icon{display:block;width:15px;height:15px}#navSettings[aria-current]{border-color:var(--accent)}}
+@media(max-width:720px),(max-height:620px){#settingsPage .general-head{padding:8px 12px}#settingsPage .general-head p{display:none}}
+@media(max-width:560px){.set-rows li{grid-template-columns:minmax(0,1fr)}.set-rows .acts{justify-content:flex-start}}
 </style>
 </head>
 <body>
+<script type="application/json" id="savedSettings">__SETTINGS__</script>
+<script>
+// Before the page is drawn, so the text doesn't change size in front of the user.
+const appSettings=JSON.parse(document.getElementById('savedSettings').textContent);
+const showReading=()=>{document.documentElement.dataset.text=appSettings.text;document.documentElement.classList.toggle('calm',appSettings.calm)};
+showReading();
+</script>
 <!-- Icons from Lucide 1.79.0 (ISC license), see vendor/lucide. -->
 <svg hidden aria-hidden="true">
 <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 01-3-4 4.17 4.17 0 01-3 4"/><path d="M17.707 6.294A3 3 0 1012 5a3 3 0 10-5.707 1.294"/><path d="M17.996 5.125a4 4 0 012.526 5.77"/><path d="M18 18a4 4 0 002-7.465"/><path d="M19.967 17.482a4 4 0 11-7.967.517 4 4 0 11-7.967-.517"/><path d="M6 18a4 4 0 01-2-7.465"/><path d="M6.004 5.125a4 4 0 00-2.526 5.77"/></symbol>
@@ -1093,6 +1115,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
     <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
     <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
+    <button type="button" class="nav" id="navSettings"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg>Settings</button>
   </nav>
   <!-- Beside Chat it's part of the sidebar; in a narrow window the History button opens it as a popover. -->
   <section class="chat-history" id="chatHistory" popover aria-labelledby="chatHistoryTitle">
@@ -1293,7 +1316,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
                   <small id="projectReadHint">Optional. Uses an excerpt from the first 40 lines.</small>
                 </label>
               </div>
-              <!-- Web search P2: shown once web search is allowed on the Engine page. -->
+              <!-- Web search P2: shown once web search is allowed in Settings. -->
               <label class="web-toggle" id="projectWebToggle" hidden><input type="checkbox" id="projectWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
               <textarea id="projectQuestion" rows="1" maxlength="4000" aria-label="Your project question" placeholder="Ask about this project…" disabled></textarea>
               <button type="button" class="think-chip" id="projectThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
@@ -1594,7 +1617,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     </div>
     <div class="code-notes-field">
       <label><input type="checkbox" id="codeUseNotes">Use my notes</label>
-      <!-- Web search P4: shown once web search is allowed on the Engine page. -->
+      <!-- Web search P4: shown once web search is allowed in Settings. -->
       <label id="codeWebToggle" hidden><input type="checkbox" id="codeWeb">Web search</label>
       <div class="pick-box" id="codeNotesLibrary" hidden>
         <select id="codeLibrary" aria-label="Library to search" disabled>
@@ -1784,38 +1807,71 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
         <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="engineSearchTitle">Notes search</span></h3>
         <div class="fixed-row" id="engineEmbedder"></div>
       </section>
-      <!-- Web search W5: SearXNG on this PC, the one thing on this page that goes online. -->
-      <section class="engine-group" aria-labelledby="webTitle">
-        <h2 class="engine-h2"><span class="instr-label" id="webTitle">Web search · optional</span><span>The one thing on this page that goes online. Nothing is sent unless you turn it on here.</span></h2>
-        <div class="web-grid">
-          <section class="instr" aria-labelledby="webAccessTitle">
-            <h3><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span class="instr-label" id="webAccessTitle">Web search</span><span class="aside">off until you turn it on</span></h3>
-            <ul class="web-switches">
-              <li><label><input type="checkbox" id="webAllowed" checked disabled> <b>Allow web search</b></label><small>On by default. The model decides when a question needs the web, in Projects and Code. Chat always shows you the phrase first. Untick Web search there to keep one question offline. Works with any model.</small></li>
-              <li><label><input type="checkbox" id="webAskFirst" disabled> <b>Ask before each search</b></label><small>Off by default. Turned on, you see each search phrase first and can edit it or say no.</small></li>
-              <li><label><input type="checkbox" checked disabled> <b>Send only the search phrase</b></label><small>Always. The phrase is written from your question alone. The conversation, your notes, files and memories never leave this PC.</small></li>
-            </ul>
-            <p class="web-fine"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>No account, no key, no monthly limit. Models still run only on this PC.</span></p>
-          </section>
-          <article class="instr model-panel web-card" aria-labelledby="webCardTitle">
-            <h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="name" id="webCardTitle">SearXNG</span><span class="aside"><span class="lamp off" id="webLamp"></span><span id="webState" role="status">Checking…</span></span></h3>
-            <div class="mid">Local search engine · <span id="webAddress">http://127.0.0.1:8888</span> · only this PC can reach it</div>
-            <p class="web-note" id="webNote"></p>
-            <div class="chips" id="webEngines" hidden></div>
-            <div class="web-buttons">
-              <button type="button" class="button primary" id="webSetup" hidden>Set up SearXNG…</button>
-              <button type="button" class="button" id="webDocker" hidden>Open Docker Desktop</button>
-              <button type="button" class="button" id="webStart" hidden>Start</button>
-              <button type="button" class="button" id="webStop" hidden>Stop</button>
-              <button type="button" class="button" id="webTest" hidden>Test search</button>
-              <button type="button" class="button" id="webCheck"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Check again</button>
-            </div>
-          </article>
-        </div>
-      </section>
     </div>
   </div>
   <div class="bottom"><div class="foot" id="engineMessage" role="status"></div></div>
+</section>
+<!-- Settings (user, 2026-12-25), from the approved mockup. A change is saved when it's made. Models stay on Engine. -->
+<section class="main away" id="settingsPage" aria-labelledby="settingsHeading">
+  <header class="general-head"><div><h1 id="settingsHeading">Settings</h1><p>Changes are saved right away, on this PC.</p></div></header>
+  <div class="scroll" id="settingsScroll">
+    <div class="set-body">
+      <div class="set-list" id="setList" role="group" aria-label="Settings sections"><button type="button" data-set="general"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>General</button><button type="button" data-set="study"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Studying</button><button type="button" data-set="web"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Web search</button><button type="button" data-set="accounts"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Accounts</button><button type="button" data-set="data"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Your data</button><button type="button" data-set="about"><svg class="icon" aria-hidden="true"><use href="#i-brain"/></svg>About</button></div>
+      <div class="set-pick"><select id="setPick" aria-label="Section"><option value="general">General</option><option value="study">Studying</option><option value="web">Web search</option><option value="accounts">Accounts</option><option value="data">Your data</option><option value="about">About</option></select></div>
+      <div class="set-main" data-set="general">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg><span class="instr-label">When Spectre Studio opens</span></h3><ul class="set-rows">
+          <li><div><b>Start on</b><small>The page you see first.</small></div><select id="setStart" aria-label="Start on"><option value="dashboard">Dashboard</option><option value="chat">Chat</option><option value="last">The page I used last</option></select></li>
+          <li><div><b>Library and course</b><small>What Chat, Learn and Quiz have chosen at first.</small></div><select id="setScope" aria-label="Library and course"><option value="">The one I used last</option></select></li>
+        </ul></section>
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg><span class="instr-label">Reading</span></h3><ul class="set-rows">
+          <li><div><b>Text size</b><small>Makes the text bigger or smaller on every page.</small></div><div class="seg" role="group" aria-label="Text size"><label><input type="radio" name="setText" value="small">Small</label><label><input type="radio" name="setText" value="normal">Normal</label><label><input type="radio" name="setText" value="large">Large</label></div></li>
+          <li><div><b>Less motion</b><small>Turns off moving and fading effects.</small></div><input type="checkbox" id="setCalm" aria-label="Less motion"></li>
+        </ul></section>
+      </div>
+      <div class="set-main" data-set="study">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><span class="instr-label">What new lessons and quizzes start with</span></h3><ul class="set-rows">
+          <li><div><b>Lesson length</b><small>Each step takes your model a while, so shorter lessons are ready sooner.</small></div><div class="seg" role="group" aria-label="Lesson length"><label><input type="radio" name="setLesson" value="3">Short · 3 steps</label><label><input type="radio" name="setLesson" value="5">Full · 5 steps</label></div></li>
+          <li><div><b>Quiz length</b><small>You can still change it for each quiz.</small></div><div class="seg" role="group" aria-label="Quiz length"><label><input type="radio" name="setQuiz" value="5">5</label><label><input type="radio" name="setQuiz" value="10">10</label><label><input type="radio" name="setQuiz" value="20">20</label></div></li>
+          <li><div><b>Quiz difficulty</b></div><div class="seg" role="group" aria-label="Quiz difficulty"><label><input type="radio" name="setLevel" value="easy">Easy</label><label><input type="radio" name="setLevel" value="medium">Medium</label><label><input type="radio" name="setLevel" value="hard">Hard</label></div></li>
+          <li><div><b>Show the answer and explanation</b></div><select id="setReveal" aria-label="Show the answer and explanation"><option value="each">After each question</option><option value="end">At the end, like a test</option></select></li>
+        </ul></section>
+      </div>
+      <div class="set-main" data-set="web">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span class="instr-label">Web search</span><span class="aside">no account, no key</span></h3><ul class="set-rows">
+          <li><div><b>Allow web search</b><small>The model decides when a question needs the web. Untick Web search beside a question to keep that one offline.</small></div><input type="checkbox" id="webAllowed" aria-label="Allow web search" checked disabled></li>
+          <li><div><b>Ask before each search</b><small>You see each search phrase first, and can edit it or say no.</small></div><input type="checkbox" id="webAskFirst" aria-label="Ask before each search" disabled></li>
+          <li><div><b>Only the search phrase is sent</b><small>It’s written from your question alone. The conversation, your notes, files and memories never leave this PC.</small></div><span class="size">Always</span></li>
+        </ul></section>
+        <section class="instr" aria-labelledby="webCardTitle"><h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="instr-label" id="webCardTitle">SearXNG</span><span class="aside">the search engine on this PC</span></h3><ul class="set-rows">
+          <li><div><b class="web-state"><span class="lamp off" id="webLamp"></span><span id="webState" role="status">Checking…</span></b><small id="webNote"></small><small>Only this PC can reach it, at <span id="webAddress">http://127.0.0.1:8888</span>.</small><div class="chips" id="webEngines" hidden></div></div>
+          <div class="acts web-buttons"><button type="button" class="button primary" id="webSetup" hidden>Set up SearXNG…</button><button type="button" class="button" id="webDocker" hidden>Open Docker Desktop</button><button type="button" class="button" id="webStart" hidden>Start</button><button type="button" class="button" id="webStop" hidden>Stop</button><button type="button" class="button" id="webTest" hidden>Test search</button><button type="button" class="button" id="webCheck">Check again</button></div></li>
+        </ul></section>
+      </div>
+      <div class="set-main" data-set="accounts">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="instr-label">Mail and calendars</span><span class="aside">used by the Planner</span></h3><ul class="set-rows" id="setAccounts">
+        </ul></section>
+        <p class="set-note">You type every password yourself. They’re kept in Windows Credential Manager, not in Spectre Studio’s files.</p>
+      </div>
+      <div class="set-main" data-set="data">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg><span class="instr-label">Saved on this PC</span></h3><ul class="set-rows">
+          <li><div><b>Chats</b><small id="saved-chats">Counting…</small></div><div class="acts"><span class="size" id="size-chats"></span><button type="button" class="button" id="savedChats">Open Saved chats</button></div></li>
+          <li><div><b>Lessons</b><small id="saved-lessons">Counting…</small></div><div class="acts"><span class="size" id="size-lessons"></span><button type="button" class="button" id="savedLessons">Choose and delete…</button></div></li>
+          <li><div><b>Quizzes and scores</b><small id="saved-quizzes">Counting…</small></div><div class="acts"><span class="size" id="size-quizzes"></span><button type="button" class="button" id="savedQuizzes">Choose and delete…</button></div></li>
+          <li><div><b>Memories</b><small id="saved-memories">Counting…</small></div><div class="acts"><span class="size" id="size-memories"></span><button type="button" class="button" id="savedMemories">Manage…</button></div></li>
+          <li><div><b>Answer ratings</b><small id="saved-ratings">Counting…</small></div><div class="acts"><span class="size" id="size-ratings"></span><button type="button" class="button" id="savedExport">Export</button><button type="button" class="button" id="savedClear">Clear…</button></div></li>
+        </ul></section>
+      </div>
+      <div class="set-main" data-set="about">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-brain"/></svg><span class="instr-label">Spectre Studio</span></h3><ul class="set-rows">
+          <li><div><b>Version</b><small id="aboutVersion"></small></div><div class="acts"><button type="button" class="button" id="aboutGithub">View on GitHub</button></div></li>
+          <li><div><b>Models</b><small>Chosen and loaded on the Engine page.</small></div><div class="acts"><button type="button" class="button" id="aboutEngine">Open Engine</button></div></li>
+          <li><div><b>Notes folder</b><small>Where your course notes are.</small></div><div class="acts"><button type="button" class="button" id="aboutNotes">Open folder</button></div></li>
+          <li><div><b>Log</b><small>What the app did, and any errors. It can contain your questions.</small></div><div class="acts"><button type="button" class="button" id="aboutLog">Open log</button></div></li>
+        </ul></section>
+      </div>
+      <p class="foot" id="setStatus" role="status"></p>
+    </div>
+  </div>
 </section>
 </main>
 </div>
@@ -1880,6 +1936,15 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     </fieldset>
     <p class="error" id="conflictError" role="alert"></p>
     <div class="dialog-buttons"><button type="button" class="button in-dialog cancel" id="conflictCancel">Cancel</button><button type="submit" class="button primary in-dialog" id="conflictGo">Continue</button></div>
+  </form>
+</dialog>
+<dialog id="savedDialog" aria-labelledby="savedTitle">
+  <form id="savedForm">
+    <h2 id="savedTitle"></h2>
+    <p id="savedText"></p>
+    <div class="files-list" id="savedList"></div>
+    <p class="error" id="savedError" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" class="button cancel" id="savedCancel">Cancel</button><button type="submit" class="button primary" id="savedDelete" disabled>Delete</button></div>
   </form>
 </dialog>
 <dialog id="renameDialog" aria-labelledby="renameTitle">
@@ -2881,7 +2946,8 @@ function showPage(name){
     ['codePage','navCode'],
     ['chatsPage','navChats'],
     ['documentsPage','navDocuments'],
-    ['enginePage','navEngine']
+    ['enginePage','navEngine'],
+    ['settingsPage','navSettings']
   ]){
     const on=page===name;
     $(page).classList.toggle('away',!on);
@@ -4933,7 +4999,7 @@ function webSourcesPanel(web,open,say){
   if(web.engines.length) panel.append(make('p','run-note','Found through SearXNG by '+web.engines.join(', ')+'.'));
   return panel;
 }
-// Web search W6. The checkbox shows only once web search is allowed on the Engine page.
+// Web search W6. The checkbox shows only once web search is allowed in Settings.
 // Shows a page's Web search checkbox while web search is allowed and SearXNG is set up. It starts ticked
 // (always on, user 2026-12-14); unticking it keeps the next questions on this page offline.
 async function refreshWebToggle(prefix){
@@ -5093,6 +5159,7 @@ function webCards({prefix,thread,ask,setPending,scroll,focusQuestion}){
     (loaded?text:done).focus();
   };
   $('chatMemory').onclick=()=>{$('chatOptionsMenu').hidePopover();open()};
+  $('savedMemories').onclick=open;
 
   dialog.addEventListener('cancel',event=>{
     if(pending) event.preventDefault();
@@ -6234,7 +6301,8 @@ function showRatings(){
   }
   $('ratingsExport').disabled=$('ratingsClear').disabled=!usable||!ratings.totals.count;
 }
-$('ratingsExport').onclick=async()=>{
+// Used by Engine and Settings. say shows what happened on the page that asked.
+async function exportRatings(say){
   try{
     const {jsonl,count}=await api('ratings-export');
     const link=document.createElement('a');
@@ -6242,19 +6310,19 @@ $('ratingsExport').onclick=async()=>{
     link.download='spectre-ratings.jsonl';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),10000);
-    engineMessage('Exported '+count+' rating'+(count===1?'':'s')+' as spectre-ratings.jsonl.');
-  }catch(error){engineMessage(error.message,true)}
-};
-$('ratingsClear').onclick=async()=>{
-  const count=engine?.ratings?.totals?.count||0;
+    say('Exported '+count+' rating'+(count===1?'':'s')+' as spectre-ratings.jsonl.');
+  }catch(error){say(error.message,true)}
+}
+async function clearRatings(count,say){
   if(!window.confirm('Delete all '+count+' rating'+(count===1?'':'s')+'? This can’t be undone.')) return;
   try{
-    engine.ratings=await api('ratings-clear');
-    showEngineRoles();
-    showRatings();
-    engineMessage('Ratings cleared.');
-  }catch(error){engineMessage(error.message,true)}
-};
+    const ratings=await api('ratings-clear');
+    if(engine){engine.ratings=ratings;showEngineRoles();showRatings()}
+    say('Ratings cleared.');
+  }catch(error){say(error.message,true)}
+}
+$('ratingsExport').onclick=()=>exportRatings(engineMessage);
+$('ratingsClear').onclick=()=>clearRatings(engine?.ratings?.totals?.count||0,engineMessage);
 async function saveEnginePreferred(role,models){
   engineMessage('Saving…');
   try{
@@ -6474,11 +6542,12 @@ $('ejectForm').onsubmit=async e=>{
     afterEngineChange();
   }
 };
-$('navEngine').onclick=()=>{showPage('enginePage');refreshEngine(true);refreshWeb()};
+$('navEngine').onclick=()=>{showPage('enginePage');refreshEngine(true)};
 $('engineCheck').onclick=()=>refreshEngine(true);
-// Web search W5: the Engine page's web search settings and SearXNG card, from /api/web-search.
+// Web search W5: the Settings page's web search settings and SearXNG card, from /api/web-search.
 // webBusy is false, or the label shown while an action runs.
 let webInfo=null,webBusy=false,webTested=null;
+let connectAccount;   // Settings opens the Planner's form for one account
 const WEB_STATES={
   missing:['off','Docker not installed','SearXNG runs in Docker Desktop. Install Docker Desktop, then check again.'],
   docker_stopped:['warn','Docker isn’t running','Open Docker Desktop and wait until it says it’s running.'],
@@ -6940,6 +7009,18 @@ busy=true;showHome();checkOcr();
     catch(error){sayMail(error.message,true)}
   }
   $('navPlanner').onclick=()=>{showPage('plannerPage');load();loadAccounts()};
+  // Settings: open the form for one account.
+  connectAccount=async kind=>{
+    showPage('plannerPage');load();
+    await loadAccounts();
+    if(kind==='google'){
+      await loadFeeds();
+      if(!$('plannerGoogleAdd').hidden) $('plannerGoogleAdd').click();
+    }else if([...$('plannerKind').options].some(item=>item.value===kind)){
+      if(!$('plannerAddAccount').hidden) $('plannerAddAccount').click();
+      $('plannerKind').value=kind;chooseKind();address.focus();
+    }
+  };
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
@@ -7679,11 +7760,180 @@ let openQuizOn, openQuizReview;   // Learn and Progress open Quiz on chosen note
         ' A quiz on the same notes shows what stuck, and the score goes on your Progress page.'),acts);
   }
   $('learnBack').onclick=showSetup;
+  document.addEventListener('deleted',event=>{if(lesson&&event.detail.includes(lesson.id)) showSetup()});
   $('navLearn').onclick=()=>{
     showPage('learnPage');
     if(!lesson) showSetup();
     if(!notes.ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
   };
+}
+// Settings (user, 2026-12-25). Each change is saved by itself; the server sends them all with the page when it opens.
+{
+  const say=(text,error=false)=>{$('setStatus').textContent=text;$('setStatus').classList.toggle('error',error)};
+  const radios=(name,value)=>{for(const item of document.getElementsByName(name)) item.checked=item.value===String(value)};
+  let saving=Promise.resolve(), section='general', counted={};
+
+  // One at a time, in the order they were made. If saving fails, the page goes back to what is saved.
+  function change(changes){
+    Object.assign(appSettings,changes);show();
+    saving=saving.then(async()=>{
+      try{await api('settings',changes);say('')}
+      catch(error){
+        say(error.message,true);
+        try{Object.assign(appSettings,await api('settings'));show()}catch{}
+      }
+    });
+  }
+  function show(){
+    showReading();
+    $('setStart').value=appSettings.start;$('setCalm').checked=appSettings.calm;$('setReveal').value=appSettings.quiz_reveal;
+    for(const [name,key] of [['setText','text'],['setLesson','lesson_size'],['setQuiz','quiz_size'],['setLevel','quiz_level']]) radios(name,appSettings[key]);
+    showScopes();
+  }
+  // What a new lesson and quiz start with. A form the user is filling in changes only with the setting itself.
+  function fillForms(){
+    radios('learnSize',appSettings.lesson_size);radios('quizSize',appSettings.quiz_size);
+    radios('quizDifficulty',appSettings.quiz_level);radios('quizReveal',appSettings.quiz_reveal);
+  }
+  function showScopes(){
+    const select=$('setScope'), item=(value,text)=>{const node=make('option','',text);node.value=value;return node};
+    const groups=searchGroups().filter(group=>group.courses.length), courses=[...new Set(groups.flatMap(group=>group.courses))];
+    select.replaceChildren(item('','The one I used last'),
+      ...groups.filter(group=>group.id!=='unsorted').map(group=>item('library:'+group.id,group.name+(group.id==='all'?'':' · all courses'))),
+      ...courses.map(name=>item('course:'+name,name)));
+    if(appSettings.scope&&![...select.options].some(option=>option.value===appSettings.scope))
+      select.append(item(appSettings.scope,appSettings.scope.replace(/^\w+:/,'')+' · not in the index'));
+    select.value=appSettings.scope;
+  }
+  document.addEventListener('courses',showScopes);
+  $('setStart').onchange=()=>change({start:$('setStart').value});
+  $('setScope').onchange=()=>change({scope:$('setScope').value});
+  $('setCalm').onchange=()=>change({calm:$('setCalm').checked});
+  $('setReveal').onchange=()=>{change({quiz_reveal:$('setReveal').value});radios('quizReveal',$('setReveal').value)};
+  for(const [name,key,form] of [['setText','text'],['setLesson','lesson_size','learnSize'],['setQuiz','quiz_size','quizSize'],['setLevel','quiz_level','quizDifficulty']])
+    for(const item of document.getElementsByName(name)) item.onchange=()=>{
+      change({[key]:typeof appSettings[key]==='number'?Number(item.value):item.value});
+      if(form) radios(form,item.value);
+    };
+
+  function open(name){
+    section=name;say('');
+    for(const part of document.querySelectorAll('#settingsPage .set-main')) part.hidden=part.dataset.set!==name;
+    for(const button of $('setList').children) if(button.dataset.set===name) button.setAttribute('aria-current','true');else button.removeAttribute('aria-current');
+    $('setPick').value=name;$('settingsScroll').scrollTop=0;
+    if($('shell').dataset.page!=='settingsPage') return;
+    if(name==='web') refreshWeb();
+    if(name==='accounts') loadAccounts();
+    if(name==='data') count();
+    if(name==='about') loadAbout();
+    if(appSettings.damaged) say('Your saved settings couldn’t be read, so these are the usual ones. Changing one saves them again.',true);
+  }
+  for(const button of $('setList').children) button.onclick=()=>open(button.dataset.set);
+  $('setPick').onchange=()=>open($('setPick').value);
+  $('navSettings').onclick=()=>{showPage('settingsPage');open(section)};
+
+  async function loadAccounts(){
+    try{
+      const [{accounts},{feeds}]=await Promise.all([api('planner-accounts'),api('planner-calendar-feeds')]);
+      $('setAccounts').replaceChildren(...[...accounts,...feeds].map(item=>{
+        const row=make('li'), words=make('div'), acts=make('div','acts'), go=make('button','button',item.connected?'Manage in Planner':'Connect…');
+        go.type='button';go.setAttribute('aria-label',go.textContent+' '+item.name);
+        go.onclick=()=>item.connected?$('navPlanner').click():connectAccount(item.kind);
+        words.append(make('b','',item.name),make('small','',item.connected?'Connected'+(item.address?' · '+item.address:''):'Not connected'));
+        acts.append(go);row.append(words,acts);
+        return row;
+      }));
+    }catch(error){say(error.message,true)}
+  }
+
+  const plural=(count,one,many)=>count+' '+(count===1?one:many);
+  const words={
+    chats:item=>plural(item.count,'conversation','conversations'),
+    lessons:item=>plural(item.count,'lesson','lessons'),
+    quizzes:item=>plural(item.count,'quiz','quizzes')+', '+plural(item.tries,'finished try','finished tries')+'. Deleting a quiz also removes it from Progress.',
+    memories:item=>plural(item.count,'fact','facts')+' Chat remembers about you',
+    ratings:item=>plural(item.count,'rating','ratings'),
+  };
+  async function count(){
+    try{counted=await api('saved-data')}
+    catch(error){return say(error.message,true)}
+    for(const [key,item] of Object.entries(counted)){
+      $('saved-'+key).textContent=item.error||words[key](item);
+      $('saved-'+key).classList.toggle('error',Boolean(item.error));
+      $('size-'+key).textContent=item.bytes?item.bytes<1e6?Math.ceil(item.bytes/1000)+' KB':(item.bytes/1e6).toFixed(1)+' MB':'';
+    }
+    $('savedLessons').disabled=!counted.lessons.count;$('savedQuizzes').disabled=!counted.quizzes.count;
+    $('savedExport').disabled=$('savedClear').disabled=!counted.ratings.count;
+  }
+  $('savedChats').onclick=()=>$('navChats').click();
+  $('savedExport').onclick=()=>exportRatings(say);
+  $('savedClear').onclick=async()=>{await clearRatings(counted.ratings.count,say);count()};
+  $('generalMemoryDialog').addEventListener('close',()=>{if($('shell').dataset.page==='settingsPage') count()});
+
+  // Delete lessons or quizzes: the user ticks them, and the button says how many go.
+  const dialog=$('savedDialog'), list=$('savedList');
+  const kinds={
+    lesson:{list:'lessons',one:'lesson',many:'lessons',about:item=>item.label+' · '+plural(item.steps,'step','steps')},
+    quiz:{list:'quizzes',one:'quiz',many:'quizzes',about:item=>item.label+' · '+plural(item.tries,'finished try','finished tries')},
+  };
+  let kind='lesson';
+  const ticked=()=>[...list.querySelectorAll('input:checked')].map(box=>box.value);
+  function showTicked(){
+    const count=ticked().length;
+    $('savedDelete').disabled=!count;
+    $('savedDelete').textContent=count?'Delete '+plural(count,kinds[kind].one,kinds[kind].many):'Delete';
+  }
+  async function choose(name){
+    const about=kinds[kind=name];
+    let found;
+    try{found=(await api(about.list))[about.list]}
+    catch(error){return say(error.message,true)}
+    $('savedTitle').textContent='Delete '+about.many;
+    $('savedText').textContent='Tick what you want to delete. '+(name==='quiz'?'Its tries and scores go too. ':'')+'This can’t be undone.';
+    $('savedError').textContent='';
+    list.replaceChildren(...found.map(item=>{
+      const label=make('label'), box=make('input'), text=make('span','',item.title);
+      box.type='checkbox';box.value=item.id;box.onchange=showTicked;
+      text.append(make('small','',' · '+about.about(item)));
+      label.append(box,text);
+      return label;
+    }));
+    showTicked();
+    dialog.showModal();$('savedCancel').focus();
+  }
+  $('savedLessons').onclick=()=>choose('lesson');
+  $('savedQuizzes').onclick=()=>choose('quiz');
+  $('savedCancel').onclick=()=>dialog.close();
+  $('savedForm').onsubmit=async event=>{
+    event.preventDefault();
+    const ids=ticked();
+    if(!ids.length) return;
+    $('savedDelete').disabled=true;
+    try{
+      await api(kind+'-delete',{ids});
+      document.dispatchEvent(new CustomEvent('deleted',{detail:ids}));
+      dialog.close();count();
+    }catch(error){$('savedError').textContent=error.message;showTicked()}
+  };
+
+  async function loadAbout(){
+    try{const {version,date}=await api('about');$('aboutVersion').textContent=version?version+' · '+date:'Unknown'}
+    catch(error){say(error.message,true)}
+  }
+  const run=(path,data)=>async()=>{try{await apiWhenFree(path,data);say('')}catch(error){say(error.message,true)}};
+  $('aboutGithub').onclick=run('about-open',{what:'github'});
+  $('aboutLog').onclick=run('about-open',{what:'log'});
+  $('aboutNotes').onclick=run('notes',{});
+  $('aboutEngine').onclick=()=>$('navEngine').click();
+
+  show();fillForms();open(section);
+  // The first page, then the one used last if that's where the app should start.
+  const first=appSettings.start==='chat'?'chatPage':appSettings.start==='last'?appSettings.last_page:'dashboardPage';
+  if(first!=='dashboardPage') document.querySelector('#nav'+{librariesPage:'Libraries',learnPage:'Learn',quizPage:'Quiz',progressPage:'Progress',projectsPage:'Projects',plannerPage:'Planner',chatPage:'Chat',codePage:'Code',chatsPage:'Chats',documentsPage:'Documents',enginePage:'Engine',settingsPage:'Settings'}[first]).click();
+  document.addEventListener('page',()=>{
+    const page=$('shell').dataset.page;
+    if(appSettings.start==='last'&&page!==appSettings.last_page) change({last_page:page});
+  });
 }
 </script>
 </body>

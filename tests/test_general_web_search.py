@@ -139,13 +139,13 @@ class GeneralWebSearch(WebSearchRouteCase):
         self.assertIn("Docker Desktop", sent["value"]["web_error"])
         self.assertEqual(len(self.saved()), 1)
 
-    def test_web_search_must_be_allowed_on_the_engine_page(self):
+    def test_web_search_must_be_allowed_in_settings(self):
         self.allow(allowed=False)
         for data in ({}, {"phrase": "python"}):
             with self.subTest(data=data):
                 sent = self.ask(**data)
                 self.assertEqual(sent["status"], 400, sent)
-                self.assertIn("Engine page", sent["value"]["error"])
+                self.assertIn("Settings", sent["value"]["error"])
         self.assertEqual(self.searches(), [])
         self.assertEqual(self.payloads, [])
 

@@ -38,7 +38,7 @@
     const nav = $('navLearn');
     check(nav && nav.previousElementSibling === $('navLibraries') && nav.nextElementSibling === $('navQuiz'), 'Learn is not between Libraries and Quiz');
     await statusReady;
-    const tops = [...document.querySelectorAll('.nav')].filter(shown).map(node => node.getBoundingClientRect());
+    const tops = [...document.querySelectorAll('.nav:not(#navSettings)')].filter(shown).map(node => node.getBoundingClientRect());
     check(innerWidth > 720 || new Set(tops.map(box => box.top)).size === 1 && tops.at(-1).right <= 654, 'The sidebar buttons do not fit in one row');
     nav.click();
     check($('shell').dataset.page === 'learnPage' && nav.getAttribute('aria-current') === 'page', 'Learn did not open');

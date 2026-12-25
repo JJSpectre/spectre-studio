@@ -28,6 +28,7 @@ from pathlib import Path, PureWindowsPath
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import app_settings
 import memories
 import feedback
 import mail
@@ -42,6 +43,7 @@ from model_backends import BackendError, LMStudioBackend
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "chroma_db"
 LOG = ROOT / "study-chat.log"
+PROJECT_PAGE = "https://github.com/JJSpectre/spectre-studio"   # Settings opens it in the browser
 LAST_COURSE = ROOT / "last_course.txt"
 LAST_CHECK = ROOT / "last_index_check.txt"
 LIBRARIES_FILE = ROOT / "libraries.toml"
@@ -380,8 +382,13 @@ def save_last_scope(scope_id):
 
 
 def default_scope(names):
-    """The library or course used last time, else All libraries. Empty if the library used
-    last time is gone or has nothing indexed, so the page asks instead of picking for you."""
+    """The library or course chosen in Settings, or the one used last time, else All libraries. Empty if the library
+    used last time is gone or has nothing indexed, so the page asks instead of picking for you."""
+    chosen = app_settings.load()["scope"]
+    if chosen == "library:" + ALL_LIBRARIES["id"] and names or chosen.removeprefix("course:") in names or any(
+            chosen == "library:" + library["id"] and any(course in names for course in library["courses"])
+            for library in LIBRARIES):
+        return chosen
     try:
         saved = LAST_COURSE.read_text(encoding="utf-8-sig").strip()
     except (OSError, ValueError):
@@ -3436,7 +3443,7 @@ def web_search_settings_for(data):
         return None
     settings = web_settings()
     if not settings["allowed"]:
-        raise AppError("Turn on web search on the Engine page first.")
+        raise AppError("Turn on web search in Settings first.")
     return settings
 
 
@@ -4756,6 +4763,81 @@ def saved_chats(action, *args):
         raise AppError(str(error)) from None
 
 
+def app_page():
+    """The page, with what it needs before its first request. The settings can't end their script element early."""
+    page = (ROOT / "study_chat.html").read_text(encoding="utf-8")
+    return page.replace("__LOCAL_TOKEN__", TOKEN).replace(
+        "__CITED_PDF_DESKTOP__", "1" if OPEN_PDF_WINDOW else "0").replace(
+        "__WORKSPACE_DESKTOP__", "1" if PICK_WORKSPACE else "0").replace(
+        "__SETTINGS__", json.dumps(app_settings.load()).replace("<", "\\u003c"))
+
+
+def saved_data():
+    """How much of each kind is saved on this PC. Only reads, and one that can't be read says so by itself."""
+    from chats import list_chats
+    profile = memories.profile_folder().parent
+
+    def size(*places):
+        files = [file for place in places if place.is_dir() for file in place.rglob("*") if file.is_file()]
+        return sum(file.stat().st_size for file in files)
+
+    def listed_quizzes():
+        found = quiz.quizzes()
+        return {"count": len(found), "tries": sum(item["tries"] for item in found), "bytes": size(profile / "quizzes")}
+
+    found = {}
+    for name, read in (
+            ("chats", lambda: {"count": len(list_chats(CHATS, legacy_general=GENERAL_HISTORY)),
+                               "bytes": size(CHATS, GENERAL_HISTORY)}),
+            ("lessons", lambda: {"count": len(learn.lessons()), "bytes": size(profile / "lessons")}),
+            ("quizzes", listed_quizzes),
+            ("memories", lambda: {"count": len(profile_memory(memories.load_memories)),
+                                  "bytes": size(memories.profile_folder())}),
+            ("ratings", lambda: {"count": feedback.summary({})["totals"]["count"], "bytes": size(profile / "feedback")})):
+        try:
+            found[name] = read()
+        except (AppError, ValueError, OSError) as error:
+            found[name] = {"error": str(error)}
+    return found
+
+
+def app_version():
+    """The commit this copy is on and its date. Empty when Git isn't there to ask."""
+    try:
+        done = subprocess.run(["git", "log", "-1", "--format=%h %cs"], cwd=ROOT, capture_output=True, text=True,
+                              timeout=10, creationflags=NO_WINDOW)
+        version, date = done.stdout.split()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        version = date = ""
+    return {"version": version, "date": date}
+
+
+def open_about(what):
+    """Open the project's page in the browser, or the log. Nothing else can be opened from here."""
+    if what == "github":
+        webbrowser.open(PROJECT_PAGE)
+    elif what == "log" and os.name == "nt":
+        os.startfile(str(LOG))
+    else:
+        raise AppError("That can't be opened from here.")
+    return {"ok": True}
+
+
+def settings_action(path, data):
+    """The Settings page. No model and no notes, so none of it waits for other work."""
+    if path == "/api/settings":
+        return app_settings.save(data) if data else app_settings.load()
+    if path == "/api/saved-data":
+        return saved_data()
+    if path == "/api/lesson-delete":
+        learn.delete(data.get("ids"))
+        return {"lessons": learn.lessons()}
+    if path == "/api/quiz-delete":
+        quiz.delete(data.get("ids"))
+        return {"quizzes": quiz.quizzes()}
+    return app_version() if path == "/api/about" else open_about(data.get("what"))
+
+
 def profile_memory(action, *args):
     """Use the current Windows profile for every memory operation."""
     try:
@@ -4764,7 +4846,7 @@ def profile_memory(action, *args):
         raise AppError(str(error)) from None
 
 
-SEARXNG_ADDRESS = "http://127.0.0.1:8888"  # shown on the Engine page
+SEARXNG_ADDRESS = "http://127.0.0.1:8888"  # shown on the Settings page
 SEARXNG_START_WAIT = 30  # seconds to wait for SearXNG to answer after starting it
 WEB_TEST_PHRASE = "SearXNG test search"
 
@@ -4807,7 +4889,7 @@ def start_searxng():
 
 
 def web_search_action(path, data):
-    """The Engine page's web search buttons: settings, set up, start, stop, Docker Desktop, test search."""
+    """The Settings page's web search buttons: settings, set up, start, stop, Docker Desktop, test search."""
     try:
         if path == "/api/web-search-settings":
             return {"settings": web_settings(save=data)}
@@ -5018,10 +5100,7 @@ class Handler(BaseHTTPRequestHandler):
         if pdf:
             return self.serve_cited_pdf(*pdf.groups())
         if self.path == "/":
-            page = (ROOT / "study_chat.html").read_text(encoding="utf-8")
-            return self.reply(200, page.replace("__LOCAL_TOKEN__", TOKEN).replace(
-                "__CITED_PDF_DESKTOP__", "1" if OPEN_PDF_WINDOW else "0").replace(
-                "__WORKSPACE_DESKTOP__", "1" if PICK_WORKSPACE else "0"), as_html=True)
+            return self.reply(200, app_page(), as_html=True)
         if self.path == "/api/hello":
             return self.reply(200, {"app": "rag-study-chat"})
         if self.path in STATIC_FILES:
@@ -5303,6 +5382,15 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     return self.reply(200, quiz.progress(data.get("course"), data.get("days")))
                 return self.reply(200, open_source_page(quiz.cited(attempt, place), 1))
             except (quiz.QuizProblem, AppError) as error:
+                return self.reply(400, {"error": str(error)})
+            except Exception:
+                traceback.print_exc()
+                return self.reply(500, {"error": f"Spectre Studio encountered an error. See {LOG.name} in rag-study."})
+        if self.path in ("/api/settings", "/api/saved-data", "/api/lesson-delete", "/api/quiz-delete", "/api/about",
+                         "/api/about-open"):
+            try:
+                return self.reply(200, settings_action(self.path, data))
+            except (app_settings.SettingsProblem, learn.LessonProblem, quiz.QuizProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})
             except Exception:
                 traceback.print_exc()
