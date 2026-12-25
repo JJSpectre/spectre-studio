@@ -1,7 +1,7 @@
 // Automatic models M8 (user, 2026-12-14), from the approved mockup: Think harder in the composer (on for one
 // question, off again after sending) and "Retry with the stronger model" under an answer. Run on the scratch
 // server (docs/private/tools/run_page_test.py) at 1360x860 and 690x510, with its made-up model. Checked on
-// General, where no index is needed; Chat and Projects have the same chip and send harder the same way.
+// Chat in Ask anything, where no index is needed; Projects has the same chip and sends harder the same way.
 (async () => {
   const result = document.createElement('output');
   result.id = 'page-test-result';
@@ -22,7 +22,7 @@
   const originalFetch = window.fetch;
   window.fetch = async function (input, init) {
     const request = new Request(input, init);
-    if (new URL(request.url).pathname === '/api/general-ask') asked.push(await request.clone().json());
+    if (new URL(request.url).pathname === '/api/ask') asked.push(await request.clone().json());
     return originalFetch.call(window, input, init);
   };
   function type(field, value) {
@@ -31,17 +31,17 @@
   }
 
   try {
-    for (const id of ['thinkHarder', 'generalThinkHarder', 'projectThinkHarder']) {
+    for (const id of ['thinkHarder', 'projectThinkHarder']) {
       const chip = $(id);
       check(chip && chip.textContent === 'Think harder' && chip.getAttribute('aria-pressed') === 'false',
         id + ' is missing or starts on');
       check(chip.form && chip.form.querySelector('button[type=submit]'), id + ' is not in a composer');
     }
 
-    $('navGeneral').click();
-    const question = $('generalQuestion'), send = $('generalSend'), chip = $('generalThinkHarder');
-    const thread = $('generalThread');
-    const answers = () => thread.querySelectorAll('.turn .answer:not(.error)').length;
+    $('navChat').click();
+    const question = $('question'), send = $('send'), chip = $('thinkHarder');
+    const thread = $('thread');
+    const answers = () => thread.querySelectorAll('.turn .rate').length;
     const retries = () => [...thread.querySelectorAll('.answer-tools > button')];   // not the rating thumbs
 
     // Think harder: pressed for one question, sent with it, then off again. A harder answer offers no retry.

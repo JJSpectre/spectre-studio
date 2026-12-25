@@ -753,12 +753,12 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;padding:9px}.tile .icon{width:22px;height:22px;margin:0}.tile strong{font-size:14px}.tile:last-child:nth-child(odd){grid-column:1/-1}
   .layout{display:flex;flex-direction:column}.shell{flex:1}
   .side{position:relative;z-index:3;flex:none;flex-flow:row wrap;align-items:center;gap:3px 8px;padding:7px 12px;border-right:0;border-bottom:1px solid var(--edge);overflow:visible}
-  /* Quit ends the first row. The model, the model backend and GPU memory are on the second. */
+  /* Quit ends the first row and the pages follow. Then the model, the model backend and GPU memory, except on Chat. */
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
   nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
-  .quit{order:1;margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
+  .quit{margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
   .hardware{order:3;position:relative;padding:0;border:0;background:none}.hardware summary{display:flex;align-items:center;gap:8px;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);white-space:nowrap;cursor:pointer;list-style:none}.hardware summary::-webkit-details-marker{display:none}
@@ -770,6 +770,49 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .thread{padding:14px 12px}.bottom{padding:4px 12px 6px}.composer{padding:8px}
   .turn{grid-template-columns:minmax(0,1fr)}.turn>*{grid-column:1}.avatar{display:none}.starters{grid-template-columns:1fr}
 }
+/* One Chat page: history in the sidebar, sources and options under the question, a reading-width thread. */
+.nav{padding-block:8px}.nav+.nav{margin-top:2px}
+.chat-history h2{margin:0}.chat-history .search-box{flex:none}
+.chat-history .search-box input{width:100%;padding:6px 10px 6px 34px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font-size:13px}
+.chat-history .search-box .icon{left:10px;width:15px;height:15px}
+.history-list{display:grid;gap:2px;align-content:start;min-height:0;overflow:auto;scrollbar-width:thin}
+.history-list p{margin:4px 2px;color:var(--muted);font-size:12.5px}
+.history-row{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-size:13px;text-align:left}
+.history-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-row .icon{flex:none;width:16px;height:16px;color:var(--muted)}
+.history-row:hover{background:var(--raised)}.history-row[aria-current=true]{border-color:#22495a;background:#0f2a3a}.history-row[aria-current=true] .icon{color:var(--cyan)}
+.bar h1{margin:0 auto 0 8px;font-size:20px}.bar>.button{display:inline-flex;align-items:center;flex:none;gap:6px;padding:7px 11px;font-size:13.5px}.bar>.button .icon{width:16px;height:16px}
+#chatPage .chat-strip{grid-row:1}#chatPage .chat-body{grid-row:2}#chatPage>.bottom{grid-row:3}
+#chatPage:has(#welcome[hidden]) .chat-strip{display:none}
+#chatPage:has(#welcome[hidden]) .thread{max-width:850px}
+#chatPage :is(.composer,.under){max-width:802px}
+#chatPage .reply-label .data-chip{padding:1px 7px;font-size:10.5px;letter-spacing:0}
+#chatPage .sources-panel{padding:0;border:0;background:none}
+#chatPage .sources-panel h2{margin-bottom:6px;font-size:13px}#chatPage .sources-panel h2 .icon{width:16px;height:16px}
+#chatPage .sources-panel summary{gap:8px;padding:6px 9px;font-size:13px}#chatPage .sources-panel summary .icon{width:16px;height:16px}
+.composer-controls{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.composer-controls .field{flex:0 1 auto;max-width:170px}.composer-controls.ask-anything .notes-only{display:none}
+.composer-controls .field>label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)}
+.composer-controls .pick-box .icon:first-child{display:none}.composer-controls .pick-box .chevron{right:6px;width:14px;height:14px}
+.composer-controls :is(select,.files-button){width:auto;min-width:0;max-width:100%;padding:4px 24px 4px 9px;border-color:var(--edge);font-size:12.5px;field-sizing:content}
+.composer-controls #source{border-color:var(--cyan)}
+.composer .composer-controls .web-toggle{height:30px;padding:0 10px;border-color:var(--edge);background:var(--panel);font-size:12.5px}
+.composer .composer-controls .web-toggle span{display:inline}
+.composer-controls .think-chip{margin-left:auto}
+#chatPage .files-menu{position-area:top span-right}
+@media(min-width:721px){
+  .chat-history{position:static;display:none;width:auto;margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--edge);background:none;color:inherit;overflow:visible}
+  .layout:has(.shell[data-page=chatPage]) .chat-history{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;flex:1 1 0;min-height:150px}
+  .layout:has(.shell[data-page=chatPage]) .side :is(.model-card,.hardware){display:none}
+  #historyOpen{display:none}
+}
+@media(max-width:720px){
+  nav{order:1}
+  .layout:has(.shell[data-page=chatPage]) .side :is(.model-card,.hardware,.status-card){display:none}
+  .nav{padding-block:5px}.nav+.nav{margin-top:0}
+  .chat-history:popover-open{position:fixed;inset:auto;position-area:bottom span-right;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;width:min(310px,90vw);max-height:min(360px,60vh);margin:4px 0;padding:10px;border:1px solid var(--control);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+  .shell[data-page=chatPage] .bar{flex-wrap:nowrap;gap:6px}.bar h1{margin-left:0;font-size:16px}.bar>.button{padding:4px 8px;font-size:12.5px}
+  .shell[data-page=chatPage] .bar .field{flex:0 1 260px}
+}
 @media(forced-colors:active){.nav[aria-current=page],.lib[aria-pressed=true],.composer textarea:focus{outline:2px solid Highlight}.dot.on{background:Highlight;forced-color-adjust:none}.answer ol>li::before,.source-number{border:1px solid}.gpu progress,.index-card progress,.index-slim progress{appearance:auto}.views button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 .agent-references{padding-bottom:14px}
@@ -780,34 +823,17 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .activity-steps{list-style:none;margin:0;padding:0}.activity-steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);line-height:1.4;overflow-wrap:anywhere}
 .activity-steps .icon{flex:none;width:16px;height:16px;margin-top:2px;color:var(--good)}.activity-steps .refused .icon{color:var(--warn)}
 .tool-meter{margin:6px 0 10px;color:var(--quiet);font-size:12px}
-#generalPage{grid-template-rows:auto minmax(0,1fr) auto;background:var(--deck)}
-#generalPage.away{overflow:hidden;contain:paint}
-#generalMemoryDialog{visibility:visible}   /* Chat opens it too, while the General page is hidden */
 .general-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 22px;border-bottom:1px solid var(--edge);background:var(--side)}
 .general-head h1{margin:0;font-size:20px}
-.general-head p,.general-help{margin:0;color:var(--quiet);font-size:13px}
-.general-actions{display:flex;flex-wrap:wrap;gap:8px}
+.general-head p{margin:0;color:var(--quiet);font-size:13px}
 .general-memory-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 0}
 .general-memory-fields{display:grid;gap:10px}
 .general-memory-fields h3{margin:8px 0 0;font-size:14px}
 .general-memory-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .general-memory-list li{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
-.general-body{display:grid;grid-template-columns:minmax(0,1fr) 290px;min-height:0;position:relative}
-#generalThread{min-height:0}
-.general-history{min-width:0;overflow:auto;padding:16px;border-left:1px solid var(--edge);background:var(--side)}
-.general-history h2{margin:0 0 10px;font-size:15px}
-.general-results{display:grid;gap:8px;margin-top:12px}
-.general-hit{display:grid;gap:4px;min-width:0;text-align:left;overflow-wrap:anywhere}
-.general-hit small{color:var(--quiet)}
 .general-fresh-marker{margin:12px 0 24px;padding:8px 0;border-block:1px solid var(--edge);text-align:center;color:var(--quiet)}
-#generalThread :is(.bubble,.answer):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#generalPage .bottom{background:var(--deck)}
-#generalSearchToggle{display:none}
 @media(max-width:760px){
   .general-head{padding:8px 12px}
-  .general-body{grid-template-columns:minmax(0,1fr)}
-  #generalSearchToggle{display:inline-flex}
-  .general-history{position:absolute;inset:0 0 0 auto;z-index:2;width:min(340px,100%)}
 }
 #projectsPage{grid-template-rows:minmax(0,1fr);background:var(--deck)}
 .projects-content{width:min(100%,1120px);margin:0 auto;padding:28px clamp(14px,4vw,48px)}
@@ -967,17 +993,22 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 <aside class="side" aria-label="Navigation and status">
   <div class="brand"><svg class="icon mark" aria-hidden="true"><use href="#i-brain"/></svg><div>Spectre Studio<div class="sub">Local AI Learning &amp; Reference</div></div></div>
   <nav aria-label="Pages">
+    <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
-    <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Knowledge Libraries</button>
-    <button type="button" class="nav" id="navGeneral"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>General</button>
+    <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Libraries</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
     <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
-    <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
-    <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
     <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
+    <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
     <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
   </nav>
+  <!-- Beside Chat it's part of the sidebar; in a narrow window the History button opens it as a popover. -->
+  <section class="chat-history" id="chatHistory" popover aria-labelledby="chatHistoryTitle">
+    <h2 class="instr-label" id="chatHistoryTitle">Chat history</h2>
+    <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="historySearch" maxlength="120" placeholder="Search chats" aria-label="Search chats"></div>
+    <div class="history-list" id="historyList"></div>
+  </section>
   <section class="model-card" id="modelCard" aria-label="Models">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><span>Models</span></div>
     <div id="roleLines"><p class="role-wait">Checking models…</p></div>
@@ -996,11 +1027,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 </aside>
 <div class="shell" id="shell" data-page="dashboardPage">
 <header class="bar">
-  <div class="field wide"><label for="library">Library</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><select id="library" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
-  <div class="field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
-  <div class="field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
-    <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
-   <div class="field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="general" title="Ask anything, without searching your notes">Ask anything</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+  <h1>Chat</h1>
+  <button type="button" class="button" id="historyOpen" popovertarget="chatHistory"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>History</button>
+  <button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button>
    <div class="field wide" id="modelField">
      <label for="model">Model</label>
      <div class="model-field-stack">
@@ -1008,7 +1037,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
          <div class="pick-box" id="modelPick"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><button type="button" class="files-button model-trigger" id="model" aria-describedby="chatModelScope" disabled>Checking models…</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
          <button type="button" class="model-help-button" id="modelHelp" aria-label="About this model" hidden>?</button>
          <button type="button" class="square" id="chatOptions" popovertarget="chatOptionsMenu" title="Chat options" aria-label="Chat options"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
-         <div class="menu" id="chatOptionsMenu" popover><button type="button" id="chatFresh" disabled><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Start fresh</button><button type="button" id="chatMemory" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Saved memories</button></div>
+         <div class="menu" id="chatOptionsMenu" popover><button type="button" id="chatFresh" disabled><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Start fresh</button><button type="button" id="chatMemory" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Saved memories</button><button type="button" id="chatRename" disabled><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg>Rename chat</button></div>
        </div>
        <span class="model-scope" id="chatModelScope" role="status" hidden></span>
      </div>
@@ -1035,7 +1064,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <div class="home">
       <section class="index-card" aria-label="Updating the index" hidden></section>
       <div class="tiles">
-        <button type="button" class="tile" id="homeAsk" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><strong>Ask anything</strong><span>Chat in Explain mode</span></button>
+        <button type="button" class="tile" id="homeAsk" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg><strong>Ask your notes</strong><span>Chat in Explain mode</span></button>
         <button type="button" class="tile" id="homeSolve" disabled><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><strong>Solve a problem</strong><span>Chat in Solve mode</span></button>
         <button type="button" class="tile" id="homeBrowse"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><strong>Browse libraries</strong><span>Courses, search and index</span></button>
       </div>
@@ -1054,7 +1083,6 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   <div class="bottom"><div class="foot" id="homeMessage" role="status"></div></div>
 </section>
 <section class="main away" id="chatPage" aria-label="Chat">
-  <h1 class="sr">Chat</h1>
   <!-- Redesign D2: what Chat runs on, as measured. Empty values stay blank instead of guessed. -->
   <div class="chat-strip" id="chatStrip" aria-label="Chat status">
     <div><span class="instr-label">Model</span><div class="val" id="stripModel">Checking…</div><div class="sub" id="stripModelSub"></div></div>
@@ -1102,64 +1130,42 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </div>
   <div class="bottom">
     <form class="composer" id="form">
-      <div class="attachments" id="attachments" hidden></div><button type="button" class="button" id="new" title="New chat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><span id="chatWebSlot" hidden><label class="web-toggle" id="chatWebToggle" hidden><input type="checkbox" id="chatWeb" aria-label="Web search" title="Web search"><span>Web search</span></label></span><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form>
+      <div class="attachments" id="attachments" hidden></div><button type="button" class="clip" id="clip" popovertarget="attachMenu" title="Attach" aria-label="Attach"><svg class="icon" aria-hidden="true"><use href="#i-clip"/></svg></button><div class="menu attach-menu" id="attachMenu" popover role="menu"><button type="button" role="menuitem" id="attachImage"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Attach an image to this question<span>PNG or JPG, such as a screenshot or a photo of a page. You can also paste or drop one.</span></span></button><button type="button" role="menuitem" id="addFile"><svg class="icon" aria-hidden="true"><use href="#i-file-plus"/></svg><span>Add a file to a course<span>PDF, TXT or Markdown. It’s copied into the course folder and indexed.</span></span></button></div><input type="file" id="imageFile" accept="image/*" hidden><textarea id="question" rows="1" maxlength="1800" aria-label="Your question" placeholder="Ask a question about your notes…"></textarea><button type="submit" class="send primary" id="send" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+      <div class="composer-controls" id="chatControls" role="group" aria-label="Sources and answer options">
+        <div class="field"><label for="source">Source</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><select id="source"><option value="general" title="Your notes aren’t searched">Ask anything</option><option value="notes" title="Answers cite your notes">Use my library</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+        <div class="notes-only field wide"><label for="library">Library</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><select id="library" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+        <div class="notes-only field wide"><label for="scope">Scope</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><select id="scope" aria-label="Search scope" disabled><option>Checking index…</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+        <div class="notes-only field wide" id="filesField" hidden><label for="filesButton">Files</label><div class="pick-box"><button type="button" class="files-button" id="filesButton" popovertarget="filesMenu">All files</button><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div>
+    <div class="menu files-menu" id="filesMenu" popover><div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="filesFind" form="" maxlength="120" placeholder="Find a file" aria-label="Find a file"></div><div class="files-list" id="filesList"></div><div class="files-acts"><button type="button" class="button" id="filesAll">All files</button><button type="button" class="button primary" id="filesDone">Done</button></div></div></div>
+        <div class="notes-only field slim"><label for="mode">Mode</label><div class="pick-box"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg><select id="mode"><option value="explain" title="Explain from my notes">Explain</option><option value="solve" title="Solve a problem">Solve</option><option value="general" title="Ask anything, without searching your notes" hidden selected>Ask anything</option></select><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></div></div>
+        <span id="chatWebSlot" hidden><label class="web-toggle" id="chatWebToggle" hidden><input type="checkbox" id="chatWeb" aria-label="Web search" title="Web search"><span>Web search</span></label></span>
+        <button type="button" class="think-chip" id="thinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
+      </div>
+    </form>
     <div class="index-slim" id="chatIndex" hidden><span></span><progress max="100" value="0" aria-label="Updating the index"></progress><b></b></div>
     <div class="import-result" id="importResult" role="status" hidden></div>
     <div class="under"><div class="foot" id="message" role="status">Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.</div><div class="scope-line"><span id="title">Checking index…</span> · <span id="courseStats">Counting files and passages…</span></div></div>
   </div>
 </section>
-<section class="main away" id="generalPage" aria-labelledby="generalTitle">
-  <header class="general-head">
-    <div><h1 id="generalTitle">General</h1><p>One conversation · <span id="generalModel">Local model</span></p></div>
-    <div class="general-actions">
-      <button type="button" class="button" id="generalSearchToggle" aria-controls="generalHistory" aria-expanded="false">Search history</button>
-      <button type="button" class="button" id="generalMemory" aria-haspopup="dialog" aria-controls="generalMemoryDialog">Memory</button>
-      <button type="button" class="button" id="generalFresh" disabled>Start fresh</button>
-    </div>
+<dialog id="generalMemoryDialog" aria-labelledby="generalMemoryTitle">
+  <header class="general-memory-head">
+    <div><h2 id="generalMemoryTitle">Memory</h2><p>Stored on this device</p></div>
+    <button type="button" class="button cancel" id="generalMemoryDone">Done</button>
   </header>
-  <div class="general-body">
-    <section class="scroll" id="generalScroll" aria-label="Conversation">
-      <div class="thread" id="generalThread">
-        <div class="welcome" id="generalWelcome" hidden><h2>Ask anything</h2><p>Ask a question, draft something, or think through an idea.</p></div>
+  <form id="generalMemoryForm">
+    <fieldset class="general-memory-fields" id="generalMemoryFields" disabled>
+      <label for="generalMemoryText" id="generalMemoryLabel">Remember this</label>
+      <textarea id="generalMemoryText" rows="2" maxlength="500" placeholder="Enter a fact or preference…" autofocus></textarea>
+      <div class="dialog-buttons">
+        <button type="button" class="button" id="generalMemoryCancel" hidden>Cancel edit</button>
+        <button type="submit" class="button primary" id="generalMemorySave" disabled>Save memory</button>
       </div>
-    </section>
-    <aside class="general-history" id="generalHistory" aria-labelledby="generalHistoryTitle" hidden>
-      <h2 id="generalHistoryTitle">Search history</h2>
-      <input type="search" id="generalSearch" aria-label="Search conversation history" placeholder="Search questions and answers…" maxlength="120">
-      <div class="general-results" id="generalSearchResults"></div>
-      <p class="general-help" id="generalSearchStatus" role="status"></p>
-    </aside>
-  </div>
-  <div class="bottom">
-    <form class="composer" id="generalForm">
-      <!-- Web search W6: shown once web search is allowed on the Engine page. -->
-      <label class="web-toggle" id="generalWebToggle" hidden><input type="checkbox" id="generalWeb" aria-label="Web search" title="Web search"><span>Web search</span></label>
-      <textarea id="generalQuestion" rows="1" maxlength="4000" aria-label="Your question" placeholder="Ask anything…" disabled></textarea>
-      <button type="button" class="think-chip" id="generalThinkHarder" aria-pressed="false" title="Use your Hard questions model for this question">Think harder</button>
-      <button type="submit" class="send primary" id="generalSend" aria-label="Ask" title="Ask" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
-    </form>
-    <p class="foot" id="generalStatus" role="status">Start fresh keeps searchable history and starts a new context.</p>
-  </div>
-  <dialog id="generalMemoryDialog" aria-labelledby="generalMemoryTitle">
-    <header class="general-memory-head">
-      <div><h2 id="generalMemoryTitle">Memory</h2><p>Stored on this device</p></div>
-      <button type="button" class="button cancel" id="generalMemoryDone">Done</button>
-    </header>
-    <form id="generalMemoryForm">
-      <fieldset class="general-memory-fields" id="generalMemoryFields" disabled>
-        <label for="generalMemoryText" id="generalMemoryLabel">Remember this</label>
-        <textarea id="generalMemoryText" rows="2" maxlength="500" placeholder="Enter a fact or preference…" autofocus></textarea>
-        <div class="dialog-buttons">
-          <button type="button" class="button" id="generalMemoryCancel" hidden>Cancel edit</button>
-          <button type="submit" class="button primary" id="generalMemorySave" disabled>Save memory</button>
-        </div>
-        <h3>Saved memories</h3>
-        <ul class="general-memory-list" id="generalMemoryList"></ul>
-      </fieldset>
-      <p id="generalMemoryStatus" role="status"></p>
-    </form>
-  </dialog>
-</section>
+      <h3>Saved memories</h3>
+      <ul class="general-memory-list" id="generalMemoryList"></ul>
+    </fieldset>
+    <p id="generalMemoryStatus" role="status"></p>
+  </form>
+</dialog>
 <section class="main away" id="projectsPage" aria-labelledby="projectTitle">
   <div class="scroll">
     <div class="projects-content">
@@ -1564,7 +1570,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           <section class="instr" aria-labelledby="webAccessTitle">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg><span class="instr-label" id="webAccessTitle">Web search</span><span class="aside">off until you turn it on</span></h3>
             <ul class="web-switches">
-              <li><label><input type="checkbox" id="webAllowed" checked disabled> <b>Allow web search</b></label><small>On by default. The model decides when a question needs the web, in General, Projects and Code. Untick Web search there to keep one question offline. Works with any model.</small></li>
+              <li><label><input type="checkbox" id="webAllowed" checked disabled> <b>Allow web search</b></label><small>On by default. The model decides when a question needs the web, in Projects and Code. Chat always shows you the phrase first. Untick Web search there to keep one question offline. Works with any model.</small></li>
               <li><label><input type="checkbox" id="webAskFirst" disabled> <b>Ask before each search</b></label><small>Off by default. Turned on, you see each search phrase first and can edit it or say no.</small></li>
               <li><label><input type="checkbox" checked disabled> <b>Send only the search phrase</b></label><small>Always. The phrase is written from your question alone. The conversation, your notes, files and memories never leave this PC.</small></li>
             </ul>
@@ -1730,6 +1736,7 @@ const spectreAuto={id:'@spectre-auto',name:'Spectre Auto',
 let chatUsesAuto=false;
 // The files chosen within a course (empty: all files), and whether a missing one must be answered first.
 let scopeFiles=[], filesBlocked=false;
+let notesMode='explain';   // Explain or Solve, for going back from Ask anything to the library
 const hint='Enter to ask · Shift+Enter for a new line · Paste or drop a screenshot to attach it · Check original pages for exact OCR formulas.';
 async function api(path,data={},signal) {
   const r=await fetch('/api/'+path,{signal,method:'POST',headers:{'Content-Type':'application/json','X-Study-Token':token},body:JSON.stringify(data)});
@@ -1814,7 +1821,6 @@ function codeToolsEnabled(){
     codeModels.some(model=>model.id===selectedCodeModel&&model.tools===true);
 }
 function controls(){
-  generalControls();
   $('codeAskFile').disabled=busy||stopped;
   $('codeAskLines').disabled=busy||stopped;
   $('codeClip').disabled=busy||stopped;
@@ -1865,7 +1871,8 @@ function controls(){
   el.library.disabled=busy||stopped||askAnything||!indexed.length;
   el.scope.disabled=el.library.disabled||!el.library.value;
   el.model.disabled=busy||stopped||!modelOptions.length;
-  el.mode.disabled=busy||stopped||chatWebPending;
+  el.mode.disabled=$('source').disabled=busy||stopped||chatWebPending;
+  $('chatRename').disabled=busy||stopped||!currentChat||currentChat.id===GENERAL_CHAT;
   // The whole choice, in case the dropdown is too narrow to show it.
   for(const select of [el.library,el.scope,el.mode]){const chosen=select.selectedOptions[0];select.title=chosen?.title||chosen?.textContent||''}
   if(busy||stopped) document.querySelector('.model-menu:popover-open,.model-help:popover-open')?.hidePopover();
@@ -2048,7 +2055,7 @@ function showModels(models,active){
   const canChooseAuto=online&&models.length>0;
   chatModelPicker(canChooseAuto?[spectreAuto,...models]:models,
     chatUsesAuto&&canChooseAuto?spectreAuto.id:active,online,chatInfo?.default);
-  scope.textContent=online?(chatUsesAuto?'This session · Chat only':chatInfo?.session?'This session · Chat, General, and Projects':'')
+  scope.textContent=online?(chatUsesAuto?'This session · Chat only':chatInfo?.session?'This session · Chat and Projects':'')
     :(backendName||'Model backend')+' is unavailable. Check its status in Engine.';
   scope.title=scope.textContent;
   scope.hidden=!scope.textContent;
@@ -2644,7 +2651,6 @@ function showPage(name){
   for(const [page,nav] of [
     ['dashboardPage','navDashboard'],
     ['librariesPage','navLibraries'],
-    ['generalPage','navGeneral'],
     ['projectsPage','navProjects'],
     ['plannerPage','navPlanner'],
     ['chatPage','navChat'],
@@ -2673,6 +2679,7 @@ function warmModel(kind){
 function openScope(libraryId,scope){
   if(busy||stopped) return;
   if(el.library.value!==libraryId) homeId='';
+  if(el.mode.value==='general'){el.mode.value=notesMode;showPlaceholder()}   // a library or course was picked to search
   if(el.library.value!==libraryId||el.scope.value!==scope) changeScope(libraryId,scope);
   showPage('chatPage');
   el.question.focus();
@@ -2743,6 +2750,9 @@ function showCourses(out){
 }
 function showPlaceholder(){
   const general=el.mode.value==='general';
+  if(!general) notesMode=el.mode.value;
+  $('source').value=general?'general':'notes';
+  $('chatControls').classList.toggle('ask-anything',general);
   $('chatWebSlot').hidden=!general;
   document.querySelector('#chatPage .scope-line').hidden=general;
   el.welcome.classList.toggle('ask-anything',general);
@@ -2808,6 +2818,8 @@ function makeTurn(question,imageUrl,pendingText){
   turn.append(you,avatar('brain','ai'),label,reply);
   return {turn,reply,label};
 }
+// What an answer was based on: Ask anything, or the part of the library that was searched.
+function replyChip(label,text){if(text) label.append(' ',make('span','data-chip',text))}
 function addTurn(question,imageUrl,pending='Searching your notes and asking the study model…'){
   el.welcome.hidden=true;
   const result=makeTurn(question,imageUrl,pending);
@@ -3501,6 +3513,7 @@ async function ask(question,mode,files=[],image=null,options={}){
     if(result.model) label.textContent='Spectre Studio · '+result.model+(result.web?' · with web search':'');   // before addSources, which reads it
     const citations=general?[]:addSources(turn,result.sources,result.timing,result.searched,citationTurn);
     showAnswer(reply,result.answer,citations);
+    replyChip(label,general?'Ask anything':result.searched?.label);
     if(general){clearRun();addChatWeb(turn,reply,result.web,result.chat?.id,result.chat?.turn)}
     rateAnswer(turn,general?'general':'chat',question,result.answer,result.rate);
     if(!options.harder) offerHarder(turn,()=>ask(question,mode,files,image,{...options,phrase:undefined,harder:true}));
@@ -3677,6 +3690,11 @@ el.mode.addEventListener('change',()=>{
   if(el.mode.value==='general') refreshWebToggle('chat');
   controls();
   el.question.focus();
+});
+// Use my library or Ask anything. The mode stays the one setting behind both menus.
+$('source').addEventListener('change',()=>{
+  el.mode.value=$('source').value==='general'?'general':notesMode;
+  el.mode.dispatchEvent(new Event('change'));
 });
 const codeTreeCompact=matchMedia('(max-width:900px)');
 codeTreeCompact.addEventListener('change',()=>{
@@ -4474,7 +4492,7 @@ function openLoad(plan,changed,confirm=switchModel,returnFocus=null){
   showModels(modelOptions,activeModel);   // the picker stays on the model in use until Load
   const name=plan.model.name, size=modelSize(plan.model.size);
   const selectionScope=confirm===switchCodeModel?' Once loaded, it is saved as your Code assistant.':
-    confirm===switchModel?' Once loaded, it applies to Chat, General, and Projects for this session.':'';
+    confirm===switchModel?' Once loaded, it applies to Chat and Projects for this session.':'';
   // E5: every other loaded model gets a checkbox, checked to unload except Keep loaded ones.
   // Only the checked ones are unloaded.
   const kept=plan.unload.filter(item=>!item.checked).map(item=>item.name);
@@ -4640,79 +4658,6 @@ $('hardware').addEventListener('keydown',e=>{
   if(e.key==='Escape'&&compact.matches){$('hardware').open=false;$('hardware').querySelector('summary').focus()}
 });
 document.addEventListener('pointerdown',e=>{if(compact.matches&&!$('hardware').contains(e.target)) $('hardware').open=false});
-const generalQuestion=$('generalQuestion'), generalScroll=$('generalScroll');
-const generalNarrow=matchMedia('(max-width:760px)');
-const generalHint='Start fresh keeps searchable history and starts a new context.';
-let generalEntries=[], generalReady=false, generalLoading=false, generalSearchOpen=false;
-// Web search W6: true while the search-phrase card or the problem card waits for a choice.
-let generalWebPending=false;
-function generalControls(){
-  const disabled=busy||stopped||!generalReady;
-  generalQuestion.disabled=disabled;
-  $('generalFresh').disabled=disabled||generalWebPending;
-  $('generalWeb').disabled=disabled||generalWebPending;
-  $('generalSend').disabled=disabled||generalWebPending||!generalQuestion.value.trim();
-}
-function generalStatus(message,error=false){
-  const status=$('generalStatus');
-  status.textContent=message;
-  status.classList.toggle('error',error);
-}
-function showGeneralHistory(open){
-  generalSearchOpen=open;
-  $('generalHistory').hidden=generalNarrow.matches&&!open;
-  $('generalSearchToggle').setAttribute('aria-expanded',String(open));
-}
-function searchGeneral(){
-  const query=$('generalSearch').value.trim().toLowerCase(), results=$('generalSearchResults');
-  results.replaceChildren();
-  $('generalSearchStatus').textContent=query?'No matching messages.':'Search your questions and answers.';
-  if(!query) return;
-  const boundary=generalEntries.findLastIndex(entry=>entry.kind==='fresh');
-  for(let index=generalEntries.length-1;index>=0;index--){
-    const entry=generalEntries[index];
-    if(entry.kind!=='turn') continue;
-    const inQuestion=entry.question.toLowerCase().includes(query);
-    const content=inQuestion?entry.question:entry.answer;
-    const match=content.toLowerCase().indexOf(query);
-    if(match<0) continue;
-    const start=Math.max(0,match-36), end=Math.min(content.length,match+query.length+64);
-    const snippet=(start?'…':'')+content.slice(start,end)+(end<content.length?'…':'');
-    const hit=make('button','button general-hit');
-    hit.type='button';
-    hit.append(make('span','',snippet),make('small','',index<boundary?'Earlier context':'Current context'));
-    hit.onclick=()=>{
-      showGeneralHistory(false);
-      const target=$('general-entry-'+entry.id).querySelector(inQuestion?'.bubble':'.answer');
-      target.focus({preventScroll:true});
-      target.scrollIntoView({block:'center'});
-    };
-    results.append(hit);
-  }
-  if(results.childElementCount){
-    $('generalSearchStatus').textContent=results.childElementCount===1?'1 match':results.childElementCount+' matches';
-  }
-}
-function appendGeneral(entry,model){
-  generalEntries.push(entry);
-  $('generalWelcome').hidden=true;
-  const thread=$('generalThread');
-  if(entry.kind==='fresh'){
-    thread.append(make('p','general-fresh-marker','Started fresh · Earlier messages are still searchable.'));
-    return;
-  }
-  const {turn,reply,label}=makeTurn(entry.question,null,'');
-  turn.id='general-entry-'+entry.id;
-  turn.querySelector('.bubble').tabIndex=-1;
-  reply.tabIndex=-1;
-  if(model) label.textContent='Spectre Studio · '+model+(entry.web?' · with web search':'');
-  thread.append(turn);
-  showAnswer(reply,entry.answer,[]);
-  if(entry.web){
-    markWebAnswer(reply,entry.web);
-    turn.append(webSourcesPanel(entry.web,index=>api('general-open-web',{id:entry.id,index}),generalStatus));
-  }
-}
 // Web search W6: "From the web:" / "General knowledge:" become labels, and [W1] [W2] … become citations
 // for the saved results. Anything else the model wrote stays as text.
 function markWebAnswer(reply,web){
@@ -4760,84 +4705,6 @@ function webSourcesPanel(web,open,say){
   if(web.engines.length) panel.append(make('p','run-note','Found through SearXNG by '+web.engines.join(', ')+'.'));
   return panel;
 }
-function scrollGeneralToLatest(){
-  generalScroll.scrollTop=generalScroll.scrollHeight;
-}
-async function openGeneral(){
-  showPage('generalPage');
-  showGeneralHistory(false);
-  refreshGeneralWeb();
-  if(generalLoading) return;
-  if(!generalReady){
-    generalLoading=true;
-    generalStatus('Loading conversation…');
-    try{
-      const {transcript}=await api('general-history');
-      for(const entry of transcript) appendGeneral(entry);
-      $('generalWelcome').hidden=transcript.length>0;
-      generalReady=true;
-      generalStatus(generalHint);
-      searchGeneral();
-      scrollGeneralToLatest();
-    }catch(error){
-      generalStatus(error.message+' Select General to retry.',true);
-    }finally{
-      generalLoading=false;
-      generalControls();
-    }
-  }
-  if($('shell').dataset.page==='generalPage') generalQuestion.focus({preventScroll:true});
-}
-async function updateGeneral(path,data,pending){
-  busy=true;
-  controls();
-  generalStatus(pending);
-  try{
-    const {entry,model}=await apiWhenFree(path,data);
-    appendGeneral(entry,model);
-    if(model) $('generalModel').textContent=model;
-    if(entry.kind==='turn') generalQuestion.value='';
-    searchGeneral();
-    generalStatus(entry.kind==='fresh'?'New context started. Earlier messages are still searchable.':generalHint);
-    scrollGeneralToLatest();
-  }catch(error){
-    generalStatus(error.message,true);
-  }finally{
-    busy=false;
-    controls();
-    if($('shell').dataset.page==='generalPage') generalQuestion.focus({preventScroll:true});
-  }
-}
-$('navGeneral').onclick=openGeneral;
-$('generalSearch').addEventListener('input',searchGeneral);
-$('generalSearchToggle').onclick=()=>{
-  showGeneralHistory(!generalSearchOpen);
-  if(generalSearchOpen) $('generalSearch').focus();
-};
-$('generalHistory').addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!generalNarrow.matches) return;
-  event.preventDefault();
-  showGeneralHistory(false);
-  $('generalSearchToggle').focus();
-});
-generalNarrow.addEventListener('change',()=>showGeneralHistory(false));
-$('generalFresh').onclick=()=>{
-  if(!busy&&!stopped&&generalReady) updateGeneral('general-fresh',{},'Starting a new context…');
-};
-generalQuestion.addEventListener('input',generalControls);
-generalQuestion.addEventListener('keydown',event=>{
-  if(event.key!=='Enter'||event.shiftKey||event.isComposing) return;
-  event.preventDefault();
-  if(!$('generalSend').disabled) $('generalForm').requestSubmit($('generalSend'));
-});
-$('generalForm').addEventListener('submit',event=>{
-  event.preventDefault();
-  const question=generalQuestion.value.trim();
-  const web=!$('generalWebToggle').hidden&&$('generalWeb').checked;
-  if(!busy&&!stopped&&generalReady&&!generalWebPending&&question){
-    askGeneral(question,{...(web?{web:true}:{}),...takeHarder($('generalThinkHarder'))});
-  }
-});
 // Web search W6. The checkbox shows only once web search is allowed on the Engine page.
 // Shows a page's Web search checkbox while web search is allowed and SearXNG is set up. It starts ticked
 // (always on, user 2026-12-14); unticking it keeps the next questions on this page offline.
@@ -4852,46 +4719,14 @@ async function refreshWebToggle(prefix){
   toggle.hidden=!usable;
   if(!usable) $(prefix+'Web').checked=false;
 }
-function refreshGeneralWeb(){return refreshWebToggle('general')}
-// One question. With web search, the first reply may be a proposed phrase to approve (the phrase card).
-async function askGeneral(question,extra){
-  busy=true;
-  controls();
-  generalStatus(extra.phrase?'Searching the web, then asking the local model…':
-    extra.web?'Asking the local model (it may search the web)…':'Asking the local model…');
-  try{
-    const out=await apiWhenFree('general-ask',{question,...extra});
-    if(out.proposal){
-      generalStatus(generalHint);
-      showGeneralWebAsk({question,harder:extra.harder===true},out.proposal.phrase);
-      return;
-    }
-    appendGeneral(out.entry,out.model);
-    const answered=$('general-entry-'+out.entry.id);
-    if(answered) rateAnswer(answered,'general',question,out.entry.answer,out.rate);
-    if(answered&&!extra.harder) offerHarder(answered,()=>askGeneral(question,{...extra,phrase:undefined,harder:true}));
-    if(out.model) $('generalModel').textContent=out.model;
-    generalQuestion.value='';
-    searchGeneral();
-    generalStatus(out.web_error?'Answered without the web. '+out.web_error:generalHint);
-    scrollGeneralToLatest();
-  }catch(error){
-    if(extra.web){generalStatus(generalHint);showGeneralWebProblem({question,harder:extra.harder===true},extra,error.message)}
-    else generalStatus(error.message,true);
-  }finally{
-    busy=false;
-    controls();
-    if($('shell').dataset.page==='generalPage'&&!generalWebPending) generalQuestion.focus({preventScroll:true});
-  }
-}
 function webButton(text,id,primary=false){
   const button=make('button','button'+(primary?' primary':''),text);
   button.type='button';
   button.id=id;
   return button;
 }
-// The search-phrase card and the "didn't run" card for one page (General, Projects, Code), shown at the end of
-// its thread. Ids start with the page's prefix (generalWebAsk, projectWebGo …). ask(question,extra) asks again:
+// The search-phrase card and the "didn't run" card for one page (Chat, Projects, Code), shown at the end of
+// its thread. Ids start with the page's prefix (chatWebAsk, projectWebGo …). ask(question,extra) asks again:
 // extra is {web:true,phrase} to search, {} to answer without the web. setPending(true) while a card waits.
 function webCards({prefix,thread,ask,setPending,scroll,focusQuestion}){
   function clear(){
@@ -4951,17 +4786,11 @@ function webCards({prefix,thread,ask,setPending,scroll,focusQuestion}){
   }
   return {clear,askCard,problemCard};
 }
-// The cards get {question,harder}, so Think harder survives the search-phrase step (as on Projects and Code).
-const generalWeb=webCards({prefix:'general',thread:$('generalThread'),
-  ask:(base,extra)=>askGeneral(base.question,{...extra,...(base.harder?{harder:true}:{})}),
-  setPending:value=>{generalWebPending=value;generalControls()},scroll:()=>scrollGeneralToLatest(),
-  focusQuestion:()=>generalQuestion.focus()});
-const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.problemCard;
 {
-  const button=$('generalMemory'), dialog=$('generalMemoryDialog'), done=$('generalMemoryDone');
+  const dialog=$('generalMemoryDialog'), done=$('generalMemoryDone');
   const fields=$('generalMemoryFields'), text=$('generalMemoryText'), save=$('generalMemorySave');
   const list=$('generalMemoryList'), cancel=$('generalMemoryCancel'), status=$('generalMemoryStatus');
-  let entries=[], editing=null, pending=false, opener=button;
+  let entries=[], editing=null, pending=false;
 
   function setStatus(message,error=false){
     status.textContent=message;
@@ -5022,8 +4851,7 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     return true;
   }
 
-  const open=async from=>{
-    opener=from;
+  const open=async()=>{
     edit();
     list.replaceChildren();
     dialog.showModal();
@@ -5036,13 +4864,12 @@ const showGeneralWebAsk=generalWeb.askCard, showGeneralWebProblem=generalWeb.pro
     fields.disabled=!loaded;
     (loaded?text:done).focus();
   };
-  button.onclick=()=>open(button);
-  $('chatMemory').onclick=()=>{$('chatOptionsMenu').hidePopover();open($('chatOptions'))};
+  $('chatMemory').onclick=()=>{$('chatOptionsMenu').hidePopover();open()};
 
   dialog.addEventListener('cancel',event=>{
     if(pending) event.preventDefault();
   });
-  dialog.addEventListener('close',()=>opener.focus());
+  dialog.addEventListener('close',()=>$('chatOptions').focus());
   cancel.onclick=()=>{
     edit();
     setStatus('');
@@ -5387,7 +5214,9 @@ $('homeSolve').onclick=()=>askHome('solve');
 $('homeNew').onclick=()=>editLibrary();
 $('librarySearch').addEventListener('input',()=>showLibraries());
 for(const id of ['libraryFilter','librarySort']) $(id).addEventListener('change',()=>showLibraries());
-$('new').onclick=()=>{showPage('chatPage');reset()};
+// New chats start in Ask anything.
+$('new').onclick=()=>{el.mode.value='general';showPage('chatPage');reset();showChatDeck()};
+showPlaceholder();
 $('notes').onclick=async()=>{try{const out=await api('notes');notice(out.message)}catch(error){notice(error.message,true)}};
 // The progress cards and Chat's bar, while the index updates. With no step they're hidden.
 const indexCards=[...document.querySelectorAll('.index-card')];
@@ -5554,15 +5383,14 @@ function chatMeta(){
 }
 function showChatTitle(){
   const strip=$('chatTitle');
+  showHistory();
   strip.replaceChildren();
   strip.hidden=!currentChat;
   if(!currentChat) return;
   const where=[currentChat.library?.name,currentChat.scope?.label].filter(Boolean).join(' · ');
-  const saved=make('span','saved-dot'), rename=make('button','square'), general=currentChat.id===GENERAL_CHAT;
+  const saved=make('span','saved-dot');
   saved.append(icon('check'),'Saved');
-  rename.type='button';rename.title='Rename';rename.setAttribute('aria-label','Rename this chat');rename.append(icon('pencil'));
-  rename.onclick=()=>askRename(currentChat);
-  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved,...(general?[]:[rename]));
+  strip.append(icon('history'),make('b','',currentChat.title),make('span','',[where,modeName(el.mode.value),currentChat.created?'started '+when(currentChat.created):''].filter(Boolean).join(' · ')),make('span','grow'),saved);
   if(currentChat.missing) strip.append(make('span','missing','This chat searched '+(currentChat.scope?.label||'a scope')+', which isn’t indexed anymore. Choose what to search to continue.'));
 }
 // Open original for a cited file that's still in notes, or say it's gone. The saved excerpt stays either way.
@@ -5600,8 +5428,22 @@ async function loadChats(){
   // An earlier failure of this list is cleared once it loads, but never a newer message.
   if(chatsProblem&&el.message.textContent===chatsProblem) notice(hint);
   chatsProblem='';
-  showChats();showRecent();showCodeRecent();showChatDeck();
+  showChats();showHistory();showRecent();showCodeRecent();showChatDeck();
 }
+// The chats beside Chat. Code's chats are listed on the Code page and under Saved chats.
+function showHistory(){
+  const term=$('historySearch').value.trim().toLocaleLowerCase(), all=chatList.filter(chat=>chat.page!=='code'&&chat.mode!=='code');
+  const rows=all.filter(chat=>chat.title.toLocaleLowerCase().includes(term));
+  $('historyList').replaceChildren(...rows.map(chat=>{
+    const open=make('button','history-row');
+    open.type='button';open.title=chat.title;
+    if(chat.id===currentChat?.id) open.setAttribute('aria-current','true');
+    open.append(icon('chat'),make('span','',chat.title));
+    open.onclick=()=>{if($('chatHistory').matches(':popover-open')) $('chatHistory').hidePopover();openChat(chat.id)};
+    return open;
+  }),...(rows.length?[]:[make('p','',all.length?'No chat titles match.':'No saved chats yet.')]));
+}
+$('historySearch').addEventListener('input',showHistory);
 function showChats(){
   const box=$('chatList'), typed=$('chatSearch').value.trim(), term=typed.toLocaleLowerCase();
   box.replaceChildren();
@@ -5691,6 +5533,7 @@ async function openChat(id){
     if(saved.model) label.textContent='Spectre Studio · '+saved.model;   // before addSources, which reads it
     const citations=addSources(turn,saved.sources||[],saved.timing,saved.searched||{label:'',files:[]},{chat:chat.id,turn:index},true);
     showAnswer(reply,saved.answer,citations);
+    replyChip(label,saved.mode==='general'?'Ask anything':saved.searched?.label);
     addChatWeb(turn,reply,saved.web,chat.id,saved.id);
   }
   if(general) clearRun();
@@ -5716,6 +5559,7 @@ $('chatFresh').onclick=async()=>{
   }catch(error){notice(error.message,true)}
   finally{busy=false;controls();el.question.focus()}
 };
+$('chatRename').onclick=()=>{$('chatOptionsMenu').hidePopover();if(currentChat) askRename(currentChat)};
 function askRename(chat){
   renaming=chat;
   $('renameInput').value=chat.title;

@@ -32,8 +32,8 @@
     const nav = [...document.querySelectorAll('nav[aria-label="Pages"] button')];
     const index = nav.findIndex(button => button.textContent.trim() === 'Code');
     check(index >= 0, 'Code is missing from the sidebar');
-    check(nav[index - 1]?.id === 'navChat' && nav[index + 1]?.id === 'navChats',
-          'Expected Code between Chat and Saved chats');
+    check(nav[index - 1]?.id === 'navPlanner' && nav[index + 1]?.id === 'navDocuments',
+          'Expected Code between Planner and Documents');
     nav[index].click();
     const page = document.getElementById('codePage');
     check(page?.getClientRects().length && nav[index].getAttribute('aria-current') === 'page',
@@ -69,6 +69,9 @@
     check(turns.length === 2, 'Expected one Code request per Send');
 
     document.getElementById('navChat').click();
+    const source = document.getElementById('source');   // new chats start in Ask anything
+    source.value = 'notes';
+    source.dispatchEvent(new Event('change', {bubbles: true}));
     const mode = document.getElementById('mode');
     check(mode.getClientRects().length && !mode.disabled, 'Chat mode picker is unavailable');
     // Code and Agent left Chat in C7f; Chat's own modes still switch.

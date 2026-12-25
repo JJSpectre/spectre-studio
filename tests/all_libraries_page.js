@@ -45,6 +45,8 @@
     check(/1 indexed file/.test($('courseStats').textContent), 'The counts are not for every course');
 
     $('navChat').click();
+    $('source').value = 'notes';
+    $('source').dispatchEvent(new Event('change', {bubbles: true}));
     $('question').value = 'Anything at all?';
     $('question').dispatchEvent(new Event('input', {bubbles: true}));
     $('question').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));

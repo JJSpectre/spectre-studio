@@ -87,8 +87,6 @@
     }
     await reopen(CHAT_TITLE, CHAT, 1);
     check(!byId('thread').querySelector('.general-fresh-marker'), 'The marker stayed in another chat');
-    byId('navGeneral').click();
-    await waitFor(() => questions('generalThread').length === 2, 'The existing General page lost its turns');
     const after = await post('/test-retrieval');
     check(JSON.stringify(after) === JSON.stringify(before), 'Reopening changed files, searched or called a model');
     output.textContent = 'PASS\n' + JSON.stringify(evidence);

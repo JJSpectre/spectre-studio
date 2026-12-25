@@ -25,7 +25,7 @@
   window.fetch = async function (input, init) {
     const request = new Request(input, init);
     const path = new URL(request.url).pathname;
-    if (/^\/api\/(rate|ratings.*|code-ask|general-ask|engine-preferred)$/.test(path)) {
+    if (/^\/api\/(rate|ratings.*|code-ask|engine-preferred)$/.test(path)) {
       sent.push([path, await request.clone().json()]);
     }
     const response = await originalFetch.call(window, input, init);
@@ -50,13 +50,13 @@
   const pressed = button => button.getAttribute('aria-pressed') === 'true';
 
   try {
-    // General: an answer has a thumbs up, a thumbs down, then Retry with the stronger model, in one row.
-    $('navGeneral').click();
-    const thread = $('generalThread');
-    type($('generalQuestion'), 'What is a p-value?');
-    await waitFor(() => !$('generalSend').disabled, 'General Send did not become available');
-    $('generalSend').click();
-    await waitFor(() => thread.querySelector('.turn .answer-tools .rate'), 'The General answer has no rating buttons');
+    // Chat in Ask anything: an answer has a thumbs up, a thumbs down, then Retry with the stronger model, in one row.
+    $('navChat').click();
+    const thread = $('thread');
+    type($('question'), 'What is a p-value?');
+    await waitFor(() => !$('send').disabled, 'Chat Send did not become available');
+    $('send').click();
+    await waitFor(() => thread.querySelector('.turn .answer-tools .rate'), 'The Chat answer has no rating buttons');
     const tools = thread.querySelector('.turn .answer-tools');
     const [good, bad] = tools.querySelectorAll('.rate button');
     check(good.getAttribute('aria-label') === 'Good answer' && bad.getAttribute('aria-label') === 'Bad answer',

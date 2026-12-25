@@ -156,9 +156,7 @@
     await waitFor(() => document.activeElement === byId('chatOptions'), 'Focus did not return to Chat');
     check(noOverflow(), 'The page scrolls sideways');
 
-    stage = 'GENERAL PAGE';
-    byId('navGeneral').click();
-    await waitFor(() => byId('generalThread').querySelectorAll('.turn').length === 2, 'The General page lost its turns');
+    stage = 'OLD TRANSCRIPT';
     const key = 'general_history/transcript.json';
     check((await state()).files[key] === before.files[key], 'The original General transcript changed');
     sessionStorage.setItem('reloaded', '1');

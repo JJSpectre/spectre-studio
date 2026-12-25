@@ -30,14 +30,14 @@
 
   const originalConfirm = window.confirm;
   try {
-    document.getElementById('navGeneral').click();
-    const page = document.getElementById('generalPage');
-    const open = [...page.querySelectorAll('button')]
-      .find(button => button.textContent.trim() === 'Memory');
-    check(open, 'Memory button is missing from General');
+    document.getElementById('navChat').click();
+    document.getElementById('chatOptions').click();
+    const open = [...document.querySelectorAll('#chatOptionsMenu button')]
+      .find(button => button.textContent.trim() === 'Saved memories');
+    check(open, 'Saved memories is missing from Chat');
     open.click();
 
-    const dialog = page.querySelector('dialog[open]');
+    const dialog = document.querySelector('dialog[open]');
     check(dialog, 'Memory dialog did not open');
     const field = dialog.querySelector('textarea');
     const save = dialog.querySelector('button[type="submit"]');

@@ -41,6 +41,11 @@
 
   try {
     document.getElementById('navChat').click();
+    // New chats start in Ask anything; the notes deck shows once the library is chosen.
+    const source = document.getElementById('source');
+    check(source.value === 'general', 'A new chat does not start in Ask anything');
+    source.value = 'notes';
+    source.dispatchEvent(new Event('change', {bubbles: true}));
     const strip = document.getElementById('chatStrip');
     await waitFor(() => strip.textContent.includes('Big 27B'), 'the status strip does not name Chat’s model');
     check(shown(strip), 'the status strip is not shown on Chat');
