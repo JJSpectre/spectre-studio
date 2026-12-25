@@ -20,7 +20,7 @@ sys.path.insert(0, str(PROJECT))
 
 import study_chat  # noqa: E402
 
-APP_FILES = ("study_chat.py", "ask_notes.py", "model_backends.py", "study_chat.html")
+APP_FILES = ("study_chat.py", "quiz.py", "ask_notes.py", "model_backends.py", "study_chat.html")
 OLD_NAMES = ("CHAT_MODEL", "STUDY_MODELS", "ACTIVE_MODEL", "PENDING_LOAD", "MANAGED_MODELS",
              "ModelOperationTimeout", "model_api", "model_catalog", "loaded_ids", "display_model",
              "model_options", "pending_load_error", "wait_for_load", "check_load_conflicts",

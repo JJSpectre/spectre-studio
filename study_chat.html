@@ -757,7 +757,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
-  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:4px}.nav{width:auto;padding:5px 7px;font-size:13px}.nav+.nav{margin-top:0}
+  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:2px}.nav{width:auto;padding:5px;font-size:13px}.nav+.nav{margin-top:0}
   .quit{margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -926,6 +926,45 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .find-acts{display:flex;flex-wrap:wrap;gap:8px}.find-acts .button{padding:5px 11px;font-size:13px}
 .find.done{opacity:.65}.find .done-line{margin:0;color:var(--good);font-size:12.5px}
 .find-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}.find-bar .foot{margin:0}
+/* Quiz (user, 2026-12-25), from the approved mockup. */
+#quizPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.quiz-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.quiz-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start;max-width:1180px;margin:0 auto;padding:16px 20px}
+.quiz-col{display:grid;gap:14px;min-width:0}
+.quiz-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.quiz-form .full{grid-column:1/-1}
+.quiz-form label,.quiz-form legend{display:block;margin:0 0 5px;padding:0;color:var(--quiet);font-size:13px}
+.quiz-form :is(select,input[type=text]){width:100%;max-width:none;padding:9px 11px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font:inherit}
+.quiz-form fieldset{margin:0;padding:0;border:0;min-width:0}
+.quiz-form .files-list{margin-top:8px;padding:4px;border:1px solid var(--edge);border-radius:8px}.quiz-form .files-list label{margin:0;color:var(--ink)}.quiz-form .files-list p{margin:6px 8px;color:var(--muted);font-size:13px}
+.seg{display:flex;gap:6px}.quiz-form .seg label{flex:1;position:relative;margin:0;padding:8px 10px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);text-align:center;font-size:14px;cursor:pointer}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}.quiz-form .seg label:has(:checked){border-color:var(--accent);background:var(--active)}.seg label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}.quiz-form .seg label:has(:disabled){opacity:.6;cursor:default}
+.quiz-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}.quiz-go p{margin:0;color:var(--muted);font-size:12.5px}
+#quizPage .foot{margin:10px 0 0;min-height:0}#quizPage .foot:empty{display:none}#quizPage .foot .button{display:inline-flex;margin-left:8px;padding:4px 10px}
+.quiz-q{display:flex;gap:12px;align-items:flex-start;margin:0 0 14px;font-size:18px;font-weight:600;line-height:1.4}.quiz-q>div{min-width:0;padding-top:4px;overflow-wrap:anywhere}
+.quiz-num{flex:none;display:grid;place-items:center;min-width:34px;height:34px;border:1px solid var(--cyan);border-radius:8px;background:var(--well);color:var(--cyan);font:600 15px var(--mono)}
+#quizPage .formatted>:first-child{margin-top:0}#quizPage .formatted>:last-child{margin-bottom:0}
+.quiz-choices{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.quiz-choice{display:grid;grid-template-columns:18px 20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 14px;border:1px solid var(--edge);border-radius:8px;background:var(--well);cursor:pointer}
+.quiz-choice:hover{border-color:var(--accent)}.quiz-choice input{width:16px;height:16px;margin:0;accent-color:var(--accent)}.quiz-choice b{color:var(--cyan);font:600 13px var(--mono)}
+.quiz-text{min-width:0;overflow-wrap:anywhere}.quiz-choice:has(:disabled){cursor:default}
+.quiz-choice:has(:checked){border-color:var(--accent);background:var(--active)}.quiz-choice.right{border-color:var(--good);background:#0f2a1d}.quiz-choice.wrong{border-color:var(--bad);background:#2c1719}
+.quiz-choice em{display:flex;align-items:center;gap:5px;font:500 12px var(--mono)}.quiz-choice.right em{color:var(--good)}.quiz-choice.wrong em{color:var(--bad)}.quiz-choice em .icon{width:15px;height:15px;color:inherit}
+.quiz-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.quiz-acts .push{margin-left:auto}
+.quiz-why{margin:0 0 10px;line-height:1.55}.quiz-cite{padding:9px 12px;border:1px solid var(--edge);border-left:2px solid var(--cyan);border-radius:8px;background:var(--well);color:var(--quiet);font-size:13px;overflow-wrap:anywhere}
+.quiz-cite strong{display:block;margin-bottom:3px;color:var(--ink);font-weight:600}
+.quiz-side .readouts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
+.q-list{display:grid;gap:2px;margin:0;padding:0;list-style:none}.q-list li{display:grid;grid-template-columns:18px 20px minmax(0,1fr);gap:8px;align-items:center;padding:6px 8px;border-radius:6px;font-size:13px}
+.q-list b{color:var(--muted);font:500 12px var(--mono)}.q-list .icon{width:15px;height:15px}.q-list .ok .icon{color:var(--good)}.q-list .no .icon{color:var(--bad)}.q-list .now{background:var(--active)}.q-list .todo{color:var(--muted)}
+.quiz-past{display:grid;gap:8px;margin:0;padding:0;list-style:none}.quiz-past li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13.5px}
+.quiz-past span{min-width:0;overflow-wrap:anywhere}.quiz-past small{color:var(--muted);font-size:12px}.quiz-past b{font:500 14px var(--mono);text-align:right}.quiz-past .button{padding:4px 10px;font-size:12.5px}
+.quiz-score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}.quiz-score .big{color:var(--cyan);font:500 40px/1 var(--mono)}.quiz-score .big small{display:block;margin-top:6px;color:var(--muted);font-size:13px}.quiz-score p{margin:0 0 10px}.quiz-score .quiz-acts{margin:0}
+.quiz-miss{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--edge)}.quiz-miss:first-of-type{padding-top:0;border-top:0}
+.quiz-miss .ask{display:flex;gap:8px;font-weight:600}.quiz-miss .ask>div{min-width:0;overflow-wrap:anywhere}.quiz-miss dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:4px 10px;margin:0;font-size:13.5px}.quiz-miss dt{color:var(--muted)}.quiz-miss dd{min-width:0;margin:0;overflow-wrap:anywhere}
+.quiz-miss .quiz-acts{margin:0}.quiz-miss .button{padding:4px 10px;font-size:12.5px}
+@media(max-width:1000px){.quiz-body{grid-template-columns:minmax(0,1fr);padding:12px}}
+/* In a small window the buttons stay on screen with the question, and long answers scroll behind them. */
+@media(max-width:720px),(max-height:620px){#quizPage .general-head{padding:8px 12px}#quizAbout{display:none}#quizQuestion{padding-bottom:0}#quizQuestion .quiz-acts{position:sticky;bottom:0;z-index:1;margin:8px -14px 0;padding:8px 14px;border-radius:0 0 10px 10px;background:var(--instr)}.quiz-q{margin-bottom:10px;font-size:16px}.quiz-choice{padding:7px 12px}}
+@media(max-width:560px){.quiz-form,.quiz-score,.quiz-miss dl{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -997,6 +1036,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Libraries</button>
+    <button type="button" class="nav" id="navQuiz"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Quiz</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
     <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
@@ -1257,6 +1297,59 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           </div>
         </form>
       </dialog>
+    </div>
+  </div>
+</section>
+<!-- Quiz (user, 2026-12-25), from the approved mockup: set up, question, answer, results. -->
+<section class="main away" id="quizPage" aria-labelledby="quizHeading">
+  <header class="general-head">
+    <div><h1 id="quizHeading">Quiz</h1><p id="quizAbout"></p></div>
+    <div class="quiz-chips"><span class="quiz-chips" id="quizChips"></span><button type="button" class="button" id="quizBack" hidden>Your quizzes</button></div>
+  </header>
+  <div class="scroll" id="quizScroll">
+    <div class="quiz-body" id="quizSetup">
+      <section class="instr" aria-labelledby="quizNewLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><span class="instr-label" id="quizNewLabel">New quiz</span></h3>
+        <form id="quizForm">
+          <div class="quiz-form">
+            <div><label for="quizLibrary">Library</label><select id="quizLibrary" disabled><option>Checking index…</option></select></div>
+            <div><label for="quizCourse">Course</label><select id="quizCourse" disabled><option>Checking index…</option></select></div>
+            <div class="full"><label for="quizFiles">Files</label><select id="quizFiles" disabled><option value="all">All files</option><option value="choose">Choose files…</option></select>
+              <div class="files-list" id="quizFileList" role="group" aria-label="Files for this quiz" hidden></div></div>
+            <div class="full"><label for="quizTopic">Topic (optional)</label><input type="text" id="quizTopic" maxlength="200" placeholder="Leave empty to cover everything you chose" autocomplete="off"></div>
+            <fieldset><legend>Questions</legend><div class="seg"><label><input type="radio" name="quizSize" value="5">5</label><label><input type="radio" name="quizSize" value="10" checked>10</label><label><input type="radio" name="quizSize" value="20">20</label></div></fieldset>
+            <fieldset><legend>Difficulty</legend><div class="seg"><label><input type="radio" name="quizDifficulty" value="easy">Easy</label><label><input type="radio" name="quizDifficulty" value="medium" checked>Medium</label><label><input type="radio" name="quizDifficulty" value="hard">Hard</label></div></fieldset>
+            <fieldset class="full"><legend>Show the answer and explanation</legend><div class="seg"><label><input type="radio" name="quizReveal" value="each" checked>After each question</label><label><input type="radio" name="quizReveal" value="end">At the end, like a test</label></div></fieldset>
+          </div>
+          <div class="quiz-go"><button type="submit" class="button primary" id="quizMake" disabled><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Make quiz</button><p>Written on this PC by your Chat model. Nothing goes online.</p></div>
+        </form>
+        <p class="foot" id="quizStatus" role="status"></p>
+      </section>
+      <section class="instr" aria-labelledby="quizPastLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="quizPastLabel">Your quizzes</span></h3>
+        <ul class="quiz-past" id="quizPast"></ul>
+        <p class="foot" id="quizPastStatus" role="status">Reading your quizzes…</p>
+      </section>
+    </div>
+    <div class="quiz-body" id="quizRun" hidden>
+      <div class="quiz-col">
+        <form class="instr" id="quizQuestion" aria-label="Question">
+          <div class="quiz-q"><span class="quiz-num" id="quizNumber"></span><div id="quizAsk"></div></div>
+          <fieldset class="quiz-choices" id="quizChoices" aria-labelledby="quizAsk"></fieldset>
+          <div class="quiz-acts"><button type="button" class="button" id="quizPrevious">Previous</button><button type="button" class="button" id="quizSkip">Skip</button><button type="submit" class="button primary push" id="quizNext">Check answer</button></div>
+        </form>
+        <section class="instr" id="quizWhy" aria-labelledby="quizWhyLabel" hidden></section>
+        <section class="instr" id="quizResult" aria-label="Result" hidden></section>
+        <section class="instr" id="quizReview" aria-label="Review what you missed" hidden></section>
+        <p class="foot" id="quizRunStatus" role="status"></p>
+      </div>
+      <aside class="quiz-col quiz-side" aria-label="Quiz progress">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="instr-label">Progress</span><span class="aside" id="quizDone"></span></h3>
+          <div class="meter"><i id="quizMeter"></i></div>
+          <div class="readouts"><div class="readout"><b id="quizScore"></b><span id="quizScoreLabel">Score so far</span></div><div class="readout"><b id="quizBest"></b><span>Best on this quiz</span></div></div></section>
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="instr-label">Questions</span></h3><ol class="q-list" id="quizList"></ol></section>
+        <button type="button" class="button" id="quizFinish" title="Questions without an answer count as missed">Finish early</button>
+      </aside>
     </div>
   </div>
 </section>
@@ -2652,6 +2745,7 @@ function showPage(name){
   for(const [page,nav] of [
     ['dashboardPage','navDashboard'],
     ['librariesPage','navLibraries'],
+    ['quizPage','navQuiz'],
     ['projectsPage','navProjects'],
     ['plannerPage','navPlanner'],
     ['chatPage','navChat'],
@@ -2748,6 +2842,7 @@ function showCourses(out){
   showLibraries(out.library_problem);
   showHome();
   controls();
+  document.dispatchEvent(new Event('courses'));   // the Quiz page lists them too
 }
 function showPlaceholder(){
   const general=el.mode.value==='general';
@@ -6717,6 +6812,336 @@ busy=true;showHome();checkOcr();
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
+// Quiz (user, 2026-12-25): quizzes the Chat model writes from the notes. The server checks and saves them, keeps
+// the key until a question's answer may be shown, and works out every score. This page only shows what it sends.
+{
+  const about=$('quizAbout'), form=$('quizForm'), library=$('quizLibrary'), course=$('quizCourse'), files=$('quizFiles');
+  const fileList=$('quizFileList'), ask=$('quizQuestion'), next=$('quizNext'), why=$('quizWhy'), choices=$('quizChoices');
+  const say=(where,text,error=false)=>{$(where).textContent=text;$(where).classList.toggle('error',error)};
+  const button=(text,run,cls='')=>{const node=make('button','button'+(cls?' '+cls:''),text);node.type='button';node.onclick=run;return node};
+  const heading=(name,text,aside='')=>{const node=make('h3');node.append(icon(name),make('span','instr-label',text));if(aside) node.append(make('span','aside',aside));return node};
+  const written=(tag,cls,text)=>{const node=make(tag,cls);showAnswer(node,text,[]);return node};
+  const levels={easy:'Easy',medium:'Medium',hard:'Hard'};
+  let view=null, place=0, making=false, saving=false, ready=false;
+
+  // Set up: the same libraries and courses Chat offers.
+  function option(select,value,text,disabled=false){const item=make('option','',text);item.value=value;item.disabled=disabled;select.append(item)}
+  function fillCourses(wanted=''){
+    const group=searchGroups().find(item=>item.id===library.value);
+    course.replaceChildren();
+    if(!group) option(course,'','No indexed courses');
+    else if(group.id==='all') option(course,'library:all','Every course');
+    else if(group.id!=='unsorted') option(course,'library:'+group.id,'All courses');
+    for(const name of group?.courses??[]) option(course,'course:'+name,name);
+    if([...course.options].some(item=>item.value===wanted)) course.value=wanted;
+    fillFiles();
+  }
+  function fillFiles(){
+    files.value='all';fileList.hidden=true;fileList.replaceChildren();
+    files.options[0].textContent=course.value.startsWith('course:')?'All files in this course':'All files';
+    setupControls();
+  }
+  function fillLibraries(){
+    if(!ready) return;
+    const groups=searchGroups().filter(group=>group.courses.length), keep=[library.value,course.value];
+    const known=groups.some(group=>group.id===keep[0]), chat=groups.some(group=>group.id===el.library.value);
+    // Nothing changed: leave the form, with any ticked files, as it is.
+    const now=JSON.stringify(groups.map(group=>[group.id,group.name,group.courses]));
+    if(now===library.dataset.groups) return setupControls();
+    library.dataset.groups=now;
+    library.replaceChildren();
+    if(!groups.length) option(library,'','No libraries yet');
+    for(const group of groups) option(library,group.id,group.name);
+    if(known||chat) library.value=known?keep[0]:el.library.value;
+    fillCourses(known?keep[1]:el.scope.value);
+    if(!groups.length) say('quizStatus','Add notes to a course folder and click Update index on the Libraries page. Then you can make a quiz from them.');
+    else if(/^Add notes/.test($('quizStatus').textContent)) say('quizStatus','');
+  }
+  function setupControls(){
+    const off=making||stopped||!indexed.length;
+    for(const field of form.elements) field.disabled=off;
+    if(!course.value.startsWith('course:')) files.disabled=true;
+    for(const again of $('quizPast').querySelectorAll('button')) again.disabled=making||stopped;
+  }
+  library.onchange=()=>fillCourses();
+  course.onchange=fillFiles;
+  files.onchange=async()=>{
+    fileList.hidden=files.value==='all';
+    if(fileList.hidden) return fileList.replaceChildren();
+    const wanted=course.value;
+    fileList.replaceChildren(make('p','','Reading the files…'));
+    try{
+      const out=await apiWhenFree('documents');
+      if(course.value!==wanted||fileList.hidden) return;
+      const found=(out.courses?.find(item=>'course:'+item.course===wanted)?.files||[]).filter(file=>file.passages&&file.status!=='gone');
+      fileList.replaceChildren(...found.map(file=>{
+        const label=make('label'), box=make('input'), text=make('span','',file.name);
+        box.type='checkbox';box.value=file.path;
+        if(file.folder) text.append(make('small','',' · '+file.folder));
+        label.append(box,text);
+        return label;
+      }));
+      if(!found.length) fileList.append(make('p','',out.updating?'The index is being updated. Try again when it’s done.':'No indexed files in this course.'));
+    }catch(error){fileList.replaceChildren(make('p','error',error.message))}
+  };
+
+  // Writing a quiz uses the Chat model, so the rest of the app waits as it does for an answer.
+  async function write(path,data,status,again){
+    if(stopped||making) return;
+    if(busy) return say(status,'Wait for the current task to finish, then try again.',true);
+    making=busy=true;controls();setupControls();runControls();
+    say(status,'Writing questions…');
+    let waiting=true;
+    const poll=setInterval(async()=>{
+      try{
+        const {quiz:done,live}=await api('progress');
+        if(!waiting) return;
+        // Questions checked so far, plus the one being written now.
+        const now=done.wanted?Math.min(done.wanted,done.written+(live.answer?.match(/"question"/g)||[]).length):0;
+        say(status,live.phase==='tool'&&live.detail?live.detail:
+          'Writing questions… '+(now?'question '+now+' of '+done.wanted+'. ':live.tokens?'choosing what to ask. ':'')+
+          'Expect a few minutes for a long quiz; you can use other pages meanwhile.');
+      }catch(_){}
+    },600);
+    try{
+      const out=await api(path,data);
+      waiting=false;say(status,'');
+      open(out);
+    }catch(error){
+      waiting=false;say(status,error.message,true);
+      // As in Chat: the model isn't loaded, so Load… asks first, then writes the quiz.
+      if(error.load) $(status).append(button('Load…',()=>{if(!busy&&!stopped) chooseModel(error.load,again)}));
+    }finally{
+      clearInterval(poll);
+      making=busy=false;controls();setupControls();runControls();pollModel();
+    }
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if($('quizMake').disabled) return;
+    const picked=files.value==='all'?null:[...fileList.querySelectorAll('input:checked')].map(box=>({path:box.value}));
+    if(picked&&!picked.length) return say('quizStatus','Tick at least one file, or choose All files.',true);
+    const value=name=>form.querySelector('input[name='+name+']:checked').value;
+    write('quiz-make',{library:library.value,scope:course.value,scope_files:picked,topic:$('quizTopic').value.trim(),
+      size:Number(value('quizSize')),difficulty:value('quizDifficulty'),reveal:value('quizReveal')},'quizStatus',()=>form.requestSubmit());
+  };
+  $('quizTopic').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
+
+  async function loadPast(){
+    let past;
+    try{past=(await api('quizzes')).quizzes}
+    catch(error){return say('quizPastStatus',error.message,true)}
+    say('quizPastStatus',past.length?'':'No quizzes yet. The ones you make are saved here, on this PC.');
+    $('quizPast').replaceChildren(...past.map(quiz=>{
+      const row=make('li'), tries=quiz.tries===1?'1 try':(quiz.best===null?'':'best of ')+quiz.tries+' tries';
+      const mark=quiz.open?quiz.open.answered+' / '+quiz.open.total:quiz.best===null?'':quiz.best+'%';
+      const state=quiz.open?'not finished'+(quiz.best===null?'':' · best '+quiz.best+'%'):tries;
+      const again=button(quiz.open?'Continue':'Retake',()=>begin(quiz.id,'quizPastStatus'));
+      again.setAttribute('aria-label',again.textContent+': '+quiz.title);
+      row.append(make('span','',quiz.title),make('b','',mark),make('small','',quiz.label+' · '+state),again);
+      return row;
+    }));
+    setupControls();
+  }
+  async function begin(id,status){
+    if(making||saving) return;
+    try{open(await api('quiz-start',{quiz:id}))}
+    catch(error){say(status,error.message,true)}
+  }
+  function showSetup(){
+    $('quizRun').hidden=$('quizBack').hidden=true;$('quizSetup').hidden=false;
+    $('quizChips').replaceChildren();
+    about.textContent='Test yourself on your own notes. Every question comes from a passage you can check.';
+    fillLibraries();loadPast();
+  }
+
+  // Taking a quiz. A new view opens at the first question without an answer.
+  const waitingAt=()=>view.questions.findIndex(item=>item.state==='todo');
+  function open(out){
+    view=out;place=Math.max(waitingAt(),0);
+    say('quizRunStatus',view.quiz.note||'');
+    $('quizSetup').hidden=true;$('quizRun').hidden=$('quizBack').hidden=false;
+    const chip=(text,strong='')=>{const node=make('span','data-chip');if(strong) node.append(make('b','',strong));node.append(text);return node};
+    $('quizChips').replaceChildren(chip(view.quiz.label),chip(view.questions.length===1?' question':' questions',String(view.questions.length)),
+      chip(levels[view.quiz.difficulty]));
+    about.textContent=view.quiz.title+' · written by '+view.quiz.model+' from your notes';
+    show();
+  }
+  const picked=()=>{const box=choices.querySelector('input:checked');return box?Number(box.value):null};
+  const known=item=>'answer' in item;
+  const shownEach=()=>view.quiz.reveal==='each';
+  // Where Next goes: the next question without an answer, then any skipped one, then (null) the results.
+  function ahead(){
+    const open=view.questions.map((item,at)=>item.state==='todo'&&at!==place?at:-1).filter(at=>at>=0);
+    return open.find(at=>at>place)??open[0]??null;
+  }
+  function show(){
+    const done=view.finished;
+    ask.hidden=done;why.hidden=true;$('quizResult').hidden=$('quizReview').hidden=!done;$('quizFinish').hidden=done;
+    if(done){showResult();showReview()}else{showQuestion();showWhy()}
+    showSide();runControls();
+    $('quizScroll').scrollTop=0;
+  }
+  function showQuestion(){
+    const item=view.questions[place];
+    $('quizNumber').textContent=place+1;
+    showAnswer($('quizAsk'),item.question,[]);
+    choices.replaceChildren(...item.choices.map((text,at)=>{
+      const label=make('label','quiz-choice'), box=make('input'), letter='ABCD'[at];
+      box.type='radio';box.name='quizChoice';box.value=at;box.checked=item.chosen===at;box.disabled=known(item);
+      label.append(box,make('b','',letter),written('span','quiz-text',text));
+      const mark=!known(item)?'':at===item.answer?'right':at===item.chosen?'wrong':'';
+      if(mark){
+        const note=make('em');
+        label.classList.add(mark);
+        note.append(icon(mark==='right'?'check':'x'),mark==='wrong'?'Your answer':item.chosen===at?'Your answer, correct':'Correct answer');
+        label.append(note);
+      }
+      return label;
+    }));
+  }
+  function runControls(){
+    if(!view) return;
+    const item=view.questions[place], off=saving||making||stopped;
+    for(const node of $('quizResult').querySelectorAll('button')) node.disabled=off;
+    $('quizBack').disabled=off;
+    if(view.finished) return;
+    $('quizPrevious').disabled=off||place===0;
+    $('quizSkip').hidden=item.state!=='todo';
+    $('quizSkip').disabled=off||ahead()===null;
+    next.textContent=shownEach()&&!known(item)?'Check answer':ahead()===null?'See results':'Next question';
+    next.disabled=off||!known(item)&&picked()===null;
+    $('quizFinish').disabled=off;
+  }
+  choices.addEventListener('change',runControls);
+  choices.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(!next.disabled) ask.requestSubmit()}});
+  // One request at a time. Every reply is the whole quiz as saved, so the page never keeps its own score.
+  async function send(path,data){
+    if(saving) return false;
+    saving=true;runControls();
+    try{view=await api(path,{attempt:view.attempt,...data});say('quizRunStatus','');return true}
+    catch(error){say('quizRunStatus',error.message,true);return false}
+    finally{saving=false;runControls()}
+  }
+  // Like a test: the answer is saved when you move on, and may change until the quiz is finished.
+  async function keep(){
+    const item=view.questions[place], choice=picked();
+    return shownEach()||choice===null||choice===item.chosen||send('quiz-answer',{question:place,choice});
+  }
+  function go(at){
+    place=at;show();
+    (known(view.questions[place])?next:choices.querySelector('input:checked')||choices.querySelector('input')).focus({preventScroll:true});
+  }
+  ask.onsubmit=async event=>{
+    event.preventDefault();
+    if(next.disabled) return;
+    if(shownEach()&&!known(view.questions[place])){
+      if(await send('quiz-answer',{question:place,choice:picked()})){show();next.focus({preventScroll:true})}
+      return;
+    }
+    if(!await keep()) return;
+    if(ahead()===null) finish();
+    else go(ahead());
+  };
+  $('quizSkip').onclick=()=>go(ahead());
+  $('quizPrevious').onclick=async()=>{if(await keep()) go(place-1)};
+  $('quizFinish').onclick=async()=>{if(await keep()) finish()};
+  async function finish(){if(await send('quiz-finish')){show();$('quizResult').querySelector('button').focus({preventScroll:true})}}
+
+  // Where an answer comes from, and what can be done about it.
+  const from=item=>{const {file,pages}=sourceParts(item.source.name);return {file,page:pages.replace(/^PDF /,'').replace(/, OCR$/,'')}};
+  function pageButton(item,at){
+    const {file,page}=from(item);
+    if('__CITED_PDF_DESKTOP__'!=='1'||!page||!/\.pdf$/i.test(file)) return [];
+    return [button('Open '+page,async()=>{
+      try{await api('quiz-page',{attempt:view.attempt,question:at});say('quizRunStatus','')}
+      catch(error){say('quizRunStatus',error.message,true)}
+    })];
+  }
+  function flagButton(item,at,cls=''){
+    return button(item.flagged?'Count this question again':'This question is wrong',
+      async()=>{if(await send('quiz-flag',{question:at,wrong:!item.flagged})) show()},cls);
+  }
+  function showWhy(){
+    const item=view.questions[place];
+    why.hidden=!known(item);
+    if(why.hidden) return;
+    const {file,page}=from(item), cite=make('div','quiz-cite'), acts=make('div','quiz-acts'), title=heading('book','Why',item.flagged?'left out of the score':'generated from your notes');
+    title.querySelector('.instr-label').id='quizWhyLabel';
+    cite.append(make('strong','','[1] '+file+(page?' · '+page:'')),'“'+item.quote+'”');
+    acts.append(...pageButton(item,place),button('Ask about this in Chat',()=>askChat(item)),flagButton(item,place,'push'));
+    why.replaceChildren(title,written('div','quiz-why',item.why),cite,acts);
+  }
+  // Opens Chat on the same notes with the question written, for the user to send.
+  function askChat(item){
+    const scope=view.quiz.scope, groups=searchGroups(), holds=group=>scope==='library:'+group.id||group.courses.includes(scope.slice(7));
+    const group=groups.find(entry=>entry.id===view.quiz.library&&holds(entry))||groups.find(holds);
+    if(busy||stopped) return say('quizRunStatus','Wait for the current task to finish, then ask in Chat.',true);
+    if(!group) return say('quizRunStatus','These notes aren’t in a library anymore, so Chat can’t search them.',true);
+    openScope(group.id,scope);
+    el.question.value='Explain this quiz question using my notes: '+item.question+'\nThe correct answer is: '+item.choices[item.answer];
+    el.question.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function showResult(){
+    const {right,counted,percent}=view.score, {tries,best}=view.quiz, box=make('div','quiz-score'), big=make('div','big',percent===null?'–':percent+'%');
+    const missed=counted-right, left=view.questions.filter(item=>item.flagged).length, text=[], acts=make('div','quiz-acts');
+    big.append(make('small','',right+' of '+counted+' correct'));
+    text.push(tries===1?'First try on this quiz.':'Try '+tries+' on this quiz.'+(best===null?'':' Your best is '+best+'%.'));
+    if(missed) text.push('You missed '+missed+(missed===1?' question. Practice asks it again, plus a new one from the same page.':' questions. Practice asks those again, plus new ones from the same pages.'));
+    if(left) text.push(left===1?'1 question you marked as wrong isn’t counted.':left+' questions you marked as wrong aren’t counted.');
+    if(missed){
+      const practice=()=>write('quiz-practice',{attempt:view.attempt},'quizRunStatus',practice);
+      acts.append(button(missed===1?'Practice the one you missed':'Practice the '+missed+' you missed',practice,'primary'));
+    }
+    acts.append(button('Retake',()=>begin(view.quiz.id,'quizRunStatus')),button('New quiz',showSetup));
+    const side=make('div');
+    side.append(make('p','',text.join(' ')),acts);
+    box.append(big,side);
+    $('quizResult').replaceChildren(heading('chart','Result','saved on this PC'),box);
+  }
+  function showReview(){
+    const review=$('quizReview'), missed=view.questions.map((item,at)=>[item,at]).filter(([item])=>item.state!=='right'||item.flagged);
+    review.replaceChildren(heading(missed.length?'x':'check','Review what you missed'));
+    if(!missed.length) return review.append(make('p','deck-note','Nothing to review: you got every question right.'));
+    for(const [item,at] of missed){
+      const row=make('div','quiz-miss'), title=make('div','ask'), facts=make('dl'), acts=make('div','quiz-acts'), {file,page}=from(item);
+      const fact=(name,value)=>{const cell=make('dd');cell.append(value);facts.append(make('dt','',name),cell)};
+      title.append(make('span','',at+1+'.'),written('div','',item.question));
+      fact('Your answer',item.chosen===null?'Not answered':written('div','',item.choices[item.chosen]));
+      fact('Correct',written('div','',item.choices[item.answer]));
+      fact('Why',written('div','',item.why));
+      fact('From',file+(page?' · '+page:''));
+      acts.append(...pageButton(item,at),flagButton(item,at));
+      row.append(title,facts,acts);
+      if(item.flagged) row.append(make('small','','Left out of the score.'));
+      review.append(row);
+    }
+  }
+  function showSide(){
+    const total=view.questions.length, answered=view.questions.filter(item=>item.state!=='todo').length, score=view.score;
+    $('quizDone').textContent=answered+' of '+total;
+    $('quizMeter').style.width=100*answered/total+'%';
+    $('quizScore').textContent=score?score.right+' / '+score.counted:'At the end';
+    $('quizScoreLabel').textContent=view.finished?'Final score':'Score so far';
+    $('quizBest').textContent=view.quiz.best===null?'None yet':view.quiz.best+'%';
+    $('quizList').replaceChildren(...view.questions.map((item,at)=>{
+      const now=!view.finished&&at===place;
+      const [cls,mark,word]=item.flagged?['','alert','Left out']:item.state==='right'?['ok','check','Correct']:item.state==='wrong'?['no','x','Incorrect']:
+        item.state==='answered'?['','check','Answered']:now?['','minus','Current']:['todo','minus','Not answered'];
+      const row=make('li',[cls,now?'now':''].filter(Boolean).join(' '));
+      if(now) row.setAttribute('aria-current','step');
+      row.append(icon(mark),make('b','',String(at+1)),make('span','',word));
+      return row;
+    }));
+  }
+  $('quizBack').onclick=async()=>{if(view.finished||await keep()) showSetup()};
+  $('navQuiz').onclick=()=>{
+    showPage('quizPage');
+    if($('quizRun').hidden) showSetup();
+    if(!ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
+  };
+  document.addEventListener('courses',()=>{ready=true;fillLibraries()});   // until then it isn't known which notes there are
+}
 </script>
 </body>
 </html>
