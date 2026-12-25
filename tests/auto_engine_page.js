@@ -31,9 +31,12 @@
   };
   const card = role => document.querySelector(`#engineRoles [data-role="${role}"]`);
   const order = role => [...card(role).querySelectorAll('.prefs li b')].map(node => node.textContent);
-  function choose(select, value) {
-    select.value = value;
-    select.dispatchEvent(new Event('change', {bubbles: true}));
+  const add = role => card(role).querySelector('.add-pref button[popovertarget]');
+  function addOptions(role) {
+    const trigger = add(role);
+    const menu = $(trigger.getAttribute('popovertarget'));
+    if (!menu.matches(':popover-open')) trigger.click();
+    return [...menu.querySelectorAll('[role=option]')];
   }
   const picker = role => card(role).querySelector('.engine-role-model');
   function roleOptions(role) {
@@ -60,12 +63,12 @@
     check(picker('planner').value === 'auto', 'The picker does not show Automatic');
     check(/Add a model/.test(card('planner').textContent), 'An empty list does not say to add a model');
 
-    const add = () => card('planner').querySelector('.add-pref select');
-    choose(add(), 'maker/coder-14b');
+    addOptions('planner').find(option => option.value === 'maker/coder-14b').click();
     await waitFor(() => order('planner').join() === 'Coder 14B', 'Adding Coder did not list it');
-    check(![...add().options].some(option => option.value === 'maker/coder-14b'), 'A listed model can be added again');
-    check(![...add().options].some(option => option.value === 'maker/tiny-1.5b'), 'A Keep loaded model can be added');
-    choose(add(), 'maker/big-27b');
+    const remaining = addOptions('planner');
+    check(!remaining.some(option => option.value === 'maker/coder-14b'), 'A listed model can be added again');
+    check(!remaining.some(option => option.value === 'maker/tiny-1.5b'), 'A Keep loaded model can be added');
+    remaining.find(option => option.value === 'maker/big-27b').click();
     await waitFor(() => order('planner').join() === 'Coder 14B,Big 27B', 'Adding Big did not list it second');
     check(button('planner', 'Move Coder 14B up').disabled && button('planner', 'Move Big 27B down').disabled,
       'The ends of the list can still move past the end');
@@ -77,8 +80,8 @@
 
     // Image questions only offers models that read images.
     roleOptions('image')[0].click();
-    await waitFor(() => card('image').querySelector('.add-pref select'), 'Image questions did not show its list');
-    const offered = [...card('image').querySelector('.add-pref select').options].map(option => option.value).filter(Boolean);
+    await waitFor(() => add('image'), 'Image questions did not show its list');
+    const offered = addOptions('image').map(option => option.value);
     check(offered.join() === 'maker/big-27b', 'Image questions offers ' + offered.join());
 
     // The memory line says what's loaded against what fits.

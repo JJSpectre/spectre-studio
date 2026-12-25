@@ -580,7 +580,7 @@ table.docs{width:100%;border-collapse:collapse;font-size:14px}.docs th{padding:7
 .prefs .empty{margin:0;color:var(--quiet);font-size:13px}
 .icon-button{width:24px;height:24px;padding:0;border:1px solid var(--edge);border-radius:5px;background:transparent;color:var(--quiet);cursor:pointer}
 .icon-button:disabled{opacity:.35;cursor:default}
-.add-pref select{font-size:13px}
+.add-pref .model-trigger{font-size:13px;padding-left:14px}
 .fit-line{display:grid;grid-template-columns:auto 180px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0 0;color:var(--quiet);font-size:13px}
 .fit-meter{display:flex;height:8px;border-radius:99px;background:#1e3048;overflow:hidden}.fit-meter i{background:var(--cyan)}.fit-meter i.b{background:var(--good)}
 @media (max-width:900px){.fit-line{grid-template-columns:1fr}}
@@ -1942,7 +1942,7 @@ function makeModelHelp(button){
     if(body.textContent!==details) body.textContent=details;
   };
 }
-function makeModelPicker(trigger,onChoose){
+function makeModelPicker(trigger,onChoose,placeholder=null){
   const menu=$('modelPickerTemplate').content.firstElementChild.cloneNode(true);
   const search=menu.querySelector('input'), list=menu.querySelector('[role=listbox]');
   const clear=menu.querySelector('button'), empty=menu.querySelector('.model-empty');
@@ -2026,7 +2026,7 @@ function makeModelPicker(trigger,onChoose){
     const chosen=models.find(model=>model.id===active);
     trigger.value=chosen?.id||'';
     trigger.textContent=chosen?(chosen.label||chosen.name):
-      online?(models.length?'Select a model…':'No models available'):'Models unavailable';
+      online?(placeholder||(models.length?'Select a model…':'No models available')):'Models unavailable';
     trigger.title=trigger.textContent;
     showHelp?.(chosen,chosen?.id===configuredDefault);
     if(!menu.matches(':popover-open')) return;
@@ -5923,7 +5923,7 @@ function engineWarnings(role,model,uses){
 }
 function showEngineRoles(){
   const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
-  const focused=document.activeElement.closest('.engine-role-model')?.id;
+  const focused=document.activeElement.closest('.engine-role-model,.engine-add-model')?.id;
   $('engineRoles').replaceChildren(...engineRoleOrder.map(role=>{
     const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('section','role instr role-card');
     row.dataset.role=role;
@@ -5976,7 +5976,11 @@ function showEngineRoles(){
     }
     return row;
   }));
-  if(focused) $(focused)?.focus({preventScroll:true});
+  if(focused){
+    const trigger=$(focused);
+    const target=trigger?.disabled?trigger.closest('.role-card')?.querySelector('.engine-role-model'):trigger;
+    target?.focus({preventScroll:true});
+  }
 }
 // M6: an Automatic role's preferred order. Up, down, remove and Add each save the whole order at once;
 // none of them loads or unloads anything.
@@ -6005,15 +6009,17 @@ function enginePrefs(role,byId){
   }else{
     box.append(make('p','empty','Add a model, so Automatic has one to pick. It tries them in this order.'));
   }
-  const add=document.createElement('select'), addBox=make('div','pick-box add-pref');
+  const add=make('button','files-button model-trigger engine-add-model'), addBox=make('div','pick-box add-pref');
+  add.id='engineAddModel-'+role;
+  add.type='button';
   add.setAttribute('aria-label','Add a model to '+title);
-  add.append(new Option('Add a model…',''),...engine.models
+  const choices=engine.models
     .filter(model=>!list.includes(model.id)&&!model.keep_loaded&&(role!=='image'||model.vision===true))
-    .map(model=>new Option(model.name+' · '+engineGb(model.size),model.id)));
-  add.disabled=add.options.length===1||list.length>=10;
-  add.addEventListener('change',()=>{if(add.value) saveEnginePreferred(role,[...list,add.value])});
+    .map(model=>({...model,label:model.name+' · '+engineGb(model.size)}));
+  add.disabled=!choices.length||list.length>=10;
   addBox.append(add,icon('chevron','chevron'));
   box.append(addBox);
+  makeModelPicker(add,wanted=>saveEnginePreferred(role,[...list,wanted]),'Add a model…')(choices,null,true);
   return box;
 }
 // Learning from your ratings: what you rated for a feature in the last 30 days, and an offer to move a model in its
