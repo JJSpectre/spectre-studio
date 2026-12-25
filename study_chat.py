@@ -5204,7 +5204,7 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
             except feedback.FeedbackProblem as error:
                 return self.reply(400, {"error": str(error)})
         if self.path in ("/api/quizzes", "/api/quiz-start", "/api/quiz-answer", "/api/quiz-flag", "/api/quiz-finish",
-                         "/api/quiz-page"):
+                         "/api/quiz-page", "/api/quiz-review", "/api/quiz-progress"):
             # Taking a quiz: its own store, no model, so no WORK. Scores come only from what is saved here.
             attempt, place = data.get("attempt"), data.get("question")
             try:
@@ -5218,6 +5218,10 @@ iframe {{ border:0; width:100%; flex:1; min-height:0 }}
                     return self.reply(200, quiz.flag(attempt, place, data.get("wrong")))
                 if self.path == "/api/quiz-finish":
                     return self.reply(200, quiz.finish(attempt))
+                if self.path == "/api/quiz-review":
+                    return self.reply(200, quiz.review(attempt))
+                if self.path == "/api/quiz-progress":
+                    return self.reply(200, quiz.progress(data.get("course"), data.get("days")))
                 return self.reply(200, open_source_page(quiz.cited(attempt, place), 1))
             except (quiz.QuizProblem, AppError) as error:
                 return self.reply(400, {"error": str(error)})

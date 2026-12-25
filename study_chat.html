@@ -757,7 +757,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
-  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:2px}.nav{width:auto;padding:5px;font-size:13px}.nav+.nav{margin-top:0}
+  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:2px}.nav{width:auto;padding:5px 4px;font-size:12.5px}.nav+.nav{margin-top:0}
   .quit{margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -965,6 +965,32 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 /* In a small window the buttons stay on screen with the question, and long answers scroll behind them. */
 @media(max-width:720px),(max-height:620px){#quizPage .general-head{padding:8px 12px}#quizAbout{display:none}#quizQuestion{padding-bottom:0}#quizQuestion .quiz-acts{position:sticky;bottom:0;z-index:1;margin:8px -14px 0;padding:8px 14px;border-radius:0 0 10px 10px;background:var(--instr)}.quiz-q{margin-bottom:10px;font-size:16px}.quiz-choice{padding:7px 12px}}
 @media(max-width:560px){.quiz-form,.quiz-score,.quiz-miss dl{grid-template-columns:minmax(0,1fr)}}
+/* Progress (user, 2026-12-25), from docs/private/mockups/mockup-progress.html. One blue for every score. */
+.shell{--score:#3987e5}
+#progressPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.prog-body{display:grid;gap:14px;max-width:1180px;margin:0 auto;padding:16px 20px}.prog-body[hidden]{display:none}
+.prog-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.prog-filters select{max-width:260px;padding:7px 10px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font:inherit;font-size:14px}
+.prog-filters fieldset{display:flex;gap:4px;margin:0;padding:0;border:0}.prog-filters .seg label{position:relative;padding:6px 11px;border:1px solid var(--control);border-radius:8px;background:var(--well);font-size:13px;cursor:pointer}
+.prog-filters .seg label:has(:checked){border-color:var(--accent);background:var(--active)}
+.prog-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.prog-kpis .readout{padding:11px 13px}.prog-kpis .readout b{font-size:26px;line-height:1.15}.prog-kpis .readout span{font-size:12.5px}
+.prog-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+.prog-plot{position:relative}.prog-plot svg{display:block;width:100%;overflow:visible}
+.prog-plot text{fill:var(--muted);font:11px var(--mono)}.prog-plot text.end{fill:var(--ink);font-weight:600;font-size:13px}.prog-plot .grid{stroke:var(--edge)}.prog-plot .line{fill:none;stroke:var(--score);stroke-width:2;stroke-linejoin:round}
+.prog-plot .dot-mark{fill:var(--score);stroke:var(--instr);stroke-width:2;pointer-events:none}.prog-plot .hit{fill:transparent;outline:none}.prog-plot .hit:is(:hover,:focus-visible)+.dot-mark{stroke:var(--ink)}
+.prog-tip{position:absolute;z-index:2;width:max-content;max-width:min(230px,100%);padding:7px 10px;border:1px solid var(--control);border-radius:8px;background:var(--raised);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere;pointer-events:none}.prog-tip b,.prog-tip span{display:block}.prog-tip b{font-size:14px}.prog-tip span{color:var(--quiet)}
+.prog-rows{display:grid;align-content:start;gap:12px;margin:0;padding:0;list-style:none}
+.prog-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;font-size:14px}.prog-rows .name{min-width:0;overflow-wrap:anywhere}.prog-rows .num{color:var(--quiet);font:500 13px var(--mono)}.prog-rows .num b{color:var(--ink)}
+.prog-rows .meter{grid-column:1/-1;height:6px;border-radius:3px;background:#1b2f4a}.prog-rows .meter i{border-radius:3px;background:var(--score)}
+.prog-fix{gap:8px}.prog-fix li:not(.prog-none){padding:9px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--well)}.prog-fix small{display:block;margin-top:2px;color:var(--muted);font-size:12px}.prog-fix .button{padding:5px 11px;font-size:13px}
+.prog-table{width:100%;border-collapse:collapse;font-size:14px}.prog-table th{padding:0 8px 7px 0;color:var(--muted);font-weight:400;font-size:12.5px;text-align:left}.prog-table td{padding:9px 8px 9px 0;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.prog-table .n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.prog-table .d{color:var(--quiet)}.prog-table td:first-child{white-space:nowrap}.prog-table .go{width:1%;padding-right:0;text-align:right}.prog-table .button{padding:4px 10px;font-size:12.5px}
+.prog-none{margin:4px 0;color:var(--quiet);font-size:14px}.prog-note{margin:10px 0 0;color:var(--muted);font-size:12.5px}.prog-more{margin-top:10px}
+#progressEmpty .empty{min-height:260px}#progressPage .foot{margin:0;min-height:0}#progressPage .foot:empty{display:none}
+#homeProgress .prog-kpis{grid-template-columns:1fr 1fr;margin-bottom:12px}#homeProgress .readout{padding:7px 9px}#homeProgress .readout b{font-size:18px}#homeProgress .readout span{font-size:11px}#homeProgress>.button{width:100%;margin-top:12px}
+@media(max-width:1000px){.prog-two{grid-template-columns:minmax(0,1fr)}.prog-body{padding:12px}}
+@media(max-width:720px),(max-height:620px){#progressPage .general-head{padding:8px 12px}#progressPage .general-head p{display:none}.prog-kpis .readout{padding:7px 9px}.prog-kpis .readout b{font-size:18px}.prog-kpis .readout span{font-size:11px}}
+@media(max-width:560px){.prog-kpis{grid-template-columns:1fr 1fr}.prog-table .opt{display:none}}
 </style>
 </head>
 <body>
@@ -1037,6 +1063,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Libraries</button>
     <button type="button" class="nav" id="navQuiz"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Quiz</button>
+    <button type="button" class="nav" id="navProgress"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Progress</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
     <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
     <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
@@ -1116,7 +1143,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
           <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>GPU memory<span class="aside">VRAM</span></h2><div class="gpu-cards" id="homeGpus"><div class="gpu-state">Reading GPU memory…</div></div><p class="gpu-role">Whole-card memory, used by all apps.</p></section>
           <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>This library’s index<span class="aside">top courses</span></h2><ul class="coverage" id="homeCourses"></ul></section>
           <!-- Under the index in the right column (user, 2026-12-14). -->
-          <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>Your progress will show here once quizzes are added. It will come only from your saved attempts.</p></div></section>
+          <section class="panel instr"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Learning Progress</h2><div id="homeProgress"><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>No finished quizzes yet. Finish one and your scores show up here.</p><button type="button" class="button" data-new-quiz>Make a quiz</button></div></div></section>
         </div>
       </div>
     </div>
@@ -1351,6 +1378,35 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
         <button type="button" class="button" id="quizFinish" title="Questions without an answer count as missed">Finish early</button>
       </aside>
     </div>
+  </div>
+</section>
+<!-- Progress (user, 2026-12-25), from the approved mockup. The server works out every number from finished tries. -->
+<section class="main away" id="progressPage" aria-labelledby="progressHeading">
+  <header class="general-head"><div><h1 id="progressHeading">Progress</h1><p>Worked out only from quizzes you finished on this PC</p></div></header>
+  <div class="scroll" id="progressScroll">
+    <div class="prog-body" id="progressEmpty" hidden><section class="instr"><div class="empty"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><p>No finished quizzes yet. Finish one and your scores show up here.</p><button type="button" class="button primary" data-new-quiz>Make a quiz</button></div></section></div>
+    <div class="prog-body" id="progressBody" hidden>
+      <div class="prog-filters">
+        <select id="progressCourse" aria-label="Course"><option value="">All courses</option></select>
+        <fieldset class="seg" aria-label="Time"><label><input type="radio" name="progressDays" value="30">30 days</label><label><input type="radio" name="progressDays" value="90">90 days</label><label><input type="radio" name="progressDays" value="" checked>All time</label></fieldset>
+      </div>
+      <div class="prog-kpis">
+        <div class="readout"><b id="progressQuizzes"></b><span>Quizzes finished</span></div>
+        <div class="readout"><b id="progressQuestions"></b><span>Questions</span></div>
+        <div class="readout"><b id="progressPercent"></b><span>Answered correctly</span></div>
+        <div class="readout"><b id="progressLast"></b><span>Last quiz</span></div>
+      </div>
+      <div class="prog-two">
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span class="instr-label">Score on each try</span><span class="aside">percent correct</span></h3><div class="prog-plot" id="progressPlot"></div></section>
+        <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg><span class="instr-label">By course</span><span class="aside">latest answers</span></h3><ul class="prog-rows" id="progressCourses"></ul></section>
+      </div>
+      <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="instr-label">Worth another look</span><span class="aside">notes you missed most</span></h3><ul class="prog-rows prog-fix" id="progressFiles"></ul>
+        <p class="prog-note">Counts your latest answer to each question. Questions you marked as wrong are left out.</p></section>
+      <section class="instr"><h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label">Finished quizzes</span></h3>
+        <table class="prog-table" id="progressTries"><thead><tr><th>Date</th><th>Quiz</th><th class="opt">From</th><th class="n">Score</th><th aria-label="Review"></th></tr></thead><tbody></tbody></table>
+        <button type="button" class="button prog-more" id="progressMore" hidden></button><p class="prog-note" id="progressPartial" hidden></p></section>
+    </div>
+    <div class="prog-body foot" id="progressStatus" role="status"></div>
   </div>
 </section>
 <!-- Planner (user, 2026-12-14), from the approved mockup. Step 1 is tasks and reminders; mail and calendars come next. -->
@@ -2746,6 +2802,7 @@ function showPage(name){
     ['dashboardPage','navDashboard'],
     ['librariesPage','navLibraries'],
     ['quizPage','navQuiz'],
+    ['progressPage','navProgress'],
     ['projectsPage','navProjects'],
     ['plannerPage','navPlanner'],
     ['chatPage','navChat'],
@@ -2761,6 +2818,7 @@ function showPage(name){
   }
   pollGpus();
   if(name==='codePage') warmModel('code');
+  if(name==='dashboardPage') document.dispatchEvent(new Event('dashboard'));
   if(name==='chatPage'&&el.mode.value==='general') refreshWebToggle('chat');
 }
 // Load early (M5): an Automatic role's model starts loading before the question is sent. The server only
@@ -6812,6 +6870,7 @@ busy=true;showHome();checkOcr();
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
+let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, or on a finished try
 // Quiz (user, 2026-12-25): quizzes the Chat model writes from the notes. The server checks and saves them, keeps
 // the key until a question's answer may be shown, and works out every score. This page only shows what it sends.
 {
@@ -7086,7 +7145,7 @@ const statusReady=api('status').then(out=>{backendName=out.backend||'';online(ou
     const {right,counted,percent}=view.score, {tries,best}=view.quiz, box=make('div','quiz-score'), big=make('div','big',percent===null?'–':percent+'%');
     const missed=counted-right, left=view.questions.filter(item=>item.flagged).length, text=[], acts=make('div','quiz-acts');
     big.append(make('small','',right+' of '+counted+' correct'));
-    text.push(tries===1?'First try on this quiz.':'Try '+tries+' on this quiz.'+(best===null?'':' Your best is '+best+'%.'));
+    text.push(tries===1?'First try on this quiz.':'Try '+view.try+(view.try===tries?'':' of '+tries)+' on this quiz.'+(best===null?'':' Your best is '+best+'%.'));
     if(missed) text.push('You missed '+missed+(missed===1?' question. Practice asks it again, plus a new one from the same page.':' questions. Practice asks those again, plus new ones from the same pages.'));
     if(left) text.push(left===1?'1 question you marked as wrong isn’t counted.':left+' questions you marked as wrong aren’t counted.');
     if(missed){
@@ -7135,12 +7194,160 @@ const statusReady=api('status').then(out=>{backendName=out.backend||'';online(ou
     }));
   }
   $('quizBack').onclick=async()=>{if(view.finished||await keep()) showSetup()};
+  // Leave a quiz that is open the way Your quizzes does. False while one is being written or an answer can't be saved.
+  const leave=async()=>!making&&!saving&&($('quizRun').hidden||view.finished||await keep());
+  openQuizOn=async(name,path)=>{
+    showPage('quizPage');
+    if(!await leave()) return;
+    showSetup();
+    const group=searchGroups().find(item=>item.courses.includes(name));
+    if(group){
+      library.value=group.id;fillCourses('course:'+name);
+      files.value='choose';await files.onchange();
+    }
+    const box=[...fileList.querySelectorAll('input')].find(item=>item.value===path);
+    if(box) box.checked=true;
+    say('quizStatus',box?'':sourceParts(path).file+' isn’t in your index anymore, so it can’t be chosen.',!box);
+  };
+  openQuizReview=async id=>{
+    showPage('quizPage');
+    if(!await leave()) return;
+    showSetup();
+    try{open(await api('quiz-review',{attempt:id}))}
+    catch(error){say('quizPastStatus',error.message,true)}
+  };
   $('navQuiz').onclick=()=>{
     showPage('quizPage');
     if($('quizRun').hidden) showSetup();
     if(!ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
   };
   document.addEventListener('courses',()=>{ready=true;fillLibraries()});   // until then it isn't known which notes there are
+}
+// Progress (user, 2026-12-25): this page and the Dashboard card only show what the server worked out from finished tries.
+{
+  const body=$('progressBody'), course=$('progressCourse'), plot=$('progressPlot'), few=20;
+  const day=time=>new Date(time).toLocaleDateString(undefined,{month:'short',day:'numeric',
+    ...(new Date(time).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
+  const percent=item=>item.percent===null?'–':item.percent+'%', button=(text,run)=>{const node=make('button','button',text);node.type='button';node.onclick=run;return node};
+  const newQuiz=()=>$('navQuiz').click();
+  let asked=0, now=null, all=false;
+
+  const courseRows=courses=>courses.map(item=>{
+    const row=make('li'), num=make('span','num'), meter=make('div','meter'), fill=make('i');
+    num.append(make('b','',percent(item)),' · '+item.right+' of '+item.counted);
+    fill.style.width=item.percent+'%';meter.append(fill);
+    row.append(make('span','name',item.name),num,meter);
+    return row;
+  });
+  const none=(tag,text)=>make(tag,'prog-none',text);
+  const svg=(name,facts,text='')=>{
+    const node=document.createElementNS('http://www.w3.org/2000/svg',name);
+    for(const [key,value] of Object.entries(facts)) node.setAttribute(key,value);
+    node.textContent=text;
+    return node;
+  };
+  // One line for the scores in order, with a dot to point at (or Tab to) for each try.
+  function draw(){
+    const tries=now?.tries||[], width=plot.clientWidth;
+    if(!width) return;   // not on screen; drawn when it is
+    if(!tries.length) return plot.replaceChildren(none('p','No finished quizzes in this range.'));
+    const height=matchMedia('(max-width:720px),(max-height:620px)').matches?170:210, left=34, right=48, top=12, bottom=24;
+    const times=tries.map(item=>+new Date(item.finished)), first=times[0], span=times.at(-1)-first;
+    const x=at=>span?left+8+(times[at]-first)/span*(width-left-right-8):(left+width-right)/2, y=value=>top+(100-value)/100*(height-top-bottom);
+    const chart=svg('svg',{viewBox:`0 0 ${width} ${height}`,height,role:'group','aria-label':'Score on each finished quiz, oldest first'});
+    for(const value of [0,50,100]) chart.append(svg('line',{class:'grid',x1:left,x2:width-right,y1:y(value),y2:y(value)}),
+      svg('text',{x:left-6,y:y(value)+4,'text-anchor':'end'},value));
+    chart.append(svg('path',{class:'line',d:'M'+tries.map((item,at)=>x(at)+' '+y(item.percent)).join('L')}));
+    const ends=day(first)===day(times.at(-1))?[[(x(0)+x(tries.length-1))/2,'middle',first]]:[[x(0),'start',first],[x(tries.length-1),'end',times.at(-1)]];
+    for(const [place,anchor,time] of ends) chart.append(svg('text',{x:place,y:height-5,'text-anchor':anchor},day(time)));
+    const tip=make('div','prog-tip');
+    tip.hidden=true;
+    tries.forEach((item,at)=>{
+      const spot=svg('circle',{class:'hit',cx:x(at),cy:y(item.percent),r:14,tabindex:0,role:'img',
+        'aria-label':item.title+', '+day(item.finished)+': '+percent(item)+', '+item.right+' of '+item.counted});
+      spot.onmouseenter=spot.onfocus=()=>{
+        tip.replaceChildren(make('b','',percent(item)+' · '+item.right+' of '+item.counted),item.title,make('span','',item.label+' · '+day(item.finished)));
+        tip.hidden=false;
+        tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth,x(at)-tip.offsetWidth/2))+'px';
+        const above=y(item.percent)-tip.offsetHeight-12;
+        tip.style.top=(above<-20?y(item.percent)+12:above)+'px';
+      };
+      spot.onmouseleave=spot.onblur=()=>{tip.hidden=true};
+      const mark=svg('g',{});
+      mark.append(spot,svg('circle',{class:'dot-mark',cx:x(at),cy:y(item.percent),r:5}));
+      chart.append(mark);
+    });
+    chart.append(svg('text',{class:'end',x:x(tries.length-1)+10,y:y(tries.at(-1).percent)+4},percent(tries.at(-1))));
+    plot.replaceChildren(chart,tip);
+  }
+  function showTries(){
+    const newest=[...now.tries].reverse(), rows=all?newest:newest.slice(0,few);
+    $('progressTries').tBodies[0].replaceChildren(...rows.map(item=>{
+      const row=make('tr'), cell=(cls,...parts)=>{const node=make('td',cls);node.append(...parts);row.append(node)};
+      const review=button('Review',()=>openQuizReview(item.attempt));
+      review.setAttribute('aria-label','Review: '+item.title+', '+day(item.finished));
+      cell('d',day(item.finished));cell('',item.title);cell('opt d',item.label);cell('n',percent(item)+' · '+item.right+' of '+item.counted);cell('go',review);
+      return row;
+    }));
+    $('progressTries').hidden=!rows.length;
+    $('progressMore').hidden=rows.length===newest.length;
+    $('progressMore').textContent='Show all '+newest.length;
+    $('progressPartial').hidden=!now.partial&&rows.length>0;
+    $('progressPartial').textContent=rows.length?'Only the '+course.value+' questions are counted, so a mixed quiz can show another score here.':'No finished quizzes in this range.';
+  }
+  async function load(){
+    const mine=++asked, days=document.querySelector('#progressPage input[name=progressDays]:checked').value;
+    let found;
+    try{found=await api('quiz-progress',{course:course.value,days:days?Number(days):null})}
+    catch(error){
+      if(mine===asked){$('progressStatus').textContent=error.message;$('progressStatus').classList.add('error')}
+      return;
+    }
+    if(mine!==asked) return;   // a later filter was chosen
+    if(course.value&&!found.all_courses.includes(course.value)){course.value='';return load()}
+    now=found;all=false;
+    $('progressStatus').textContent='';
+    const chosen=course.value;
+    course.replaceChildren(...['',...found.all_courses].map(name=>{const item=make('option','',name||'All courses');item.value=name;return item}));
+    course.value=chosen;
+    body.hidden=!found.all_courses.length;$('progressEmpty').hidden=!body.hidden;
+    if(body.hidden) return;
+    $('progressQuizzes').textContent=found.tries.length;$('progressQuestions').textContent=found.counted;
+    $('progressPercent').textContent=percent(found);$('progressLast').textContent=found.tries.length?day(found.tries.at(-1).finished):'–';
+    $('progressCourses').replaceChildren(...found.courses.length?courseRows(found.courses):[none('li','Nothing in this range.')]);
+    $('progressFiles').replaceChildren(...found.files.length?found.files.map(file=>{
+      const row=make('li'), name=make('span','name',sourceParts(file.path).file), again=button('Quiz me on this',()=>openQuizOn(file.course,file.path));
+      again.title='Opens Quiz with this file already chosen';
+      again.setAttribute('aria-label','Quiz me on this: '+file.path);
+      name.append(make('small','',file.course+' · missed '+file.missed+' of '+file.counted));
+      row.append(name,again);
+      return row;
+    }):[none('li',found.tries.length?'Nothing missed in this range.':'Nothing in this range.')]);
+    draw();showTries();
+  }
+  async function loadCard(){
+    const card=$('homeProgress');
+    let found;
+    try{found=await api('quiz-progress',{course:'',days:null})}
+    catch(_){return}   // the card keeps what it showed
+    if(!found.tries.length) return;
+    const totals=make('div','prog-kpis'), rows=make('ul','prog-rows');
+    for(const [value,name] of [[found.tries.length,'Quizzes finished'],[percent(found),'Answered correctly']]){
+      const box=make('div','readout');
+      box.append(make('b','',String(value)),make('span','',name));
+      totals.append(box);
+    }
+    rows.append(...courseRows(found.courses.slice(0,4)));
+    card.replaceChildren(totals,rows,button('Open Progress',()=>$('navProgress').click()));
+  }
+  for(const node of document.querySelectorAll('[data-new-quiz]')) node.onclick=newQuiz;
+  course.onchange=load;
+  for(const input of document.querySelectorAll('#progressPage input[name=progressDays]')) input.onchange=load;
+  $('progressMore').onclick=()=>{all=true;showTries()};
+  new ResizeObserver(()=>{if(!body.hidden) draw()}).observe(plot);
+  $('navProgress').onclick=()=>{showPage('progressPage');load()};
+  document.addEventListener('dashboard',loadCard);   // each time the Dashboard opens
+  loadCard();
 }
 </script>
 </body>

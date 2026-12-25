@@ -12,16 +12,18 @@ import sqlite3
 import unicodedata
 import uuid
 from contextlib import closing, contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 SIZES = (5, 10, 20)
 DIFFICULTIES = ("easy", "medium", "hard")
+RANGES = (None, 30, 90)                     # days the Progress page can look back; None is all time
 REVEALS = ("each", "end")                   # show the answer after each question, or at the end like a test
 MIN_QUOTE = 3                               # words a quote needs, so it points at one place in the passage
 LIMITS = {"question": 600, "choice": 300, "why": 1500, "quote": 400}   # characters
 # The choices are shuffled, so one that points at the others would point at the wrong ones.
 POINTS_AT_CHOICES = re.compile(r"\b(?:all|none|both|neither) of (?:the|these|those)\b|\bboth [a-d] and [a-d]\b", re.I)
+PAGES = re.compile(r" \(PDF pages? [^()]*\)$")    # what a source's name adds to its file
 
 
 class QuizProblem(ValueError):
@@ -190,8 +192,11 @@ def _view(db, quiz, attempt):
             item.update({key: saved[key] for key in ("answer", "why", "quote", "source")})
         questions.append(item)
     score = _score(quiz, attempt) if attempt["finished"] or quiz["info"]["reveal"] == "each" else None
+    tries = _tries(db, quiz["id"])
+    finished = [item["id"] for item in tries if item["finished"]]
     return {"attempt": attempt["id"], "finished": attempt["finished"], "questions": questions, "score": score,
-            "quiz": {"id": quiz["id"], "note": None, **quiz["info"], **_history(quiz, _tries(db, quiz["id"]))}}
+            "try": finished.index(attempt["id"]) + 1 if attempt["finished"] else None,
+            "quiz": {"id": quiz["id"], "note": None, **quiz["info"], **_history(quiz, tries)}}
 
 
 def _begin(db, quiz):
@@ -304,3 +309,68 @@ def cited(attempt_id, place):
         if not _shown(quiz, attempt, number):
             raise QuizProblem("Answer the question first.")
         return quiz["questions"][number]["source"]
+
+
+def review(attempt_id):
+    """A finished try as it ended, also when the quiz was taken again since."""
+    with _store() as db:
+        quiz, attempt = _find(db, attempt_id)
+        if not attempt["finished"]:
+            raise QuizProblem("Finish this quiz first.")
+        return _view(db, quiz, attempt)
+
+
+# --- The Progress page ----------------------------------------------------------------------------------------
+
+def _tally(right, counted):
+    return {"right": right, "counted": counted, "percent": round(100 * right / counted) if counted else None}
+
+
+def progress(course="", days=None):
+    """Every finished try, oldest first, and how each course and file is going. "" is every course.
+
+    The totals count every try. Courses and files count only the latest answer to each question, so a retake or
+    practice replaces the old answer. A question belongs to the course its passage came from.
+    """
+    if not isinstance(course, str) or isinstance(days, bool) or days not in RANGES:
+        raise QuizProblem("Choose the course and time again.")
+    tries, latest, wrong, every, partial = [], {}, set(), set(), False
+    if _file().is_file():
+        since = (datetime.now() - timedelta(days=days)).isoformat() if days else ""
+        with _store() as db:
+            saved = {row["id"]: _quiz(row) for row in db.execute("SELECT * FROM quizzes")}
+            rows = db.execute("SELECT * FROM attempts WHERE finished IS NOT NULL ORDER BY finished, rowid").fetchall()
+        for item in saved.values():
+            wrong |= {_same(item["questions"][number]["question"]) for number in item["wrong"]}
+        for row in rows:
+            item, attempt, marks, left = saved[row["quiz"]], _attempt(row), [], 0
+            for number in attempt["asked"]:
+                if number in item["wrong"]:
+                    continue
+                asked = item["questions"][number]
+                path = PAGES.sub("", asked["source"]["name"])
+                every.add(path.split("/")[0])
+                if course and path.split("/")[0] != course:
+                    left += 1
+                    continue
+                marks.append((_same(asked["question"]), path, attempt["answers"].get(number) == asked["answer"]))
+            if not marks or row["finished"] < since:
+                continue
+            partial = partial or left > 0
+            tries.append({"attempt": attempt["id"], "title": item["info"]["title"], "label": item["info"]["label"],
+                          "finished": row["finished"], **_tally(sum(right for _, _, right in marks), len(marks))})
+            latest.update({(path, question): right for question, path, right in marks})
+    courses, files = {}, {}
+    for (path, question), right in latest.items():
+        if question not in wrong:
+            courses.setdefault(path.split("/")[0], []).append(right)
+            files.setdefault(path, []).append(right)
+    return {"tries": tries, "partial": partial, "all_courses": sorted(every, key=str.casefold),
+            **_tally(sum(item["right"] for item in tries), sum(item["counted"] for item in tries)),
+            "courses": [{"name": name, **_tally(sum(marks), len(marks))}
+                        for name, marks in sorted(courses.items(), key=lambda item: item[0].casefold())],
+            # The notes missed most: the worst share first, then the most missed.
+            "files": [{"path": path, "course": path.split("/")[0], "missed": len(marks) - sum(marks), "counted": len(marks)}
+                      for path, marks in sorted(files.items(), key=lambda item: (sum(item[1]) / len(item[1]),
+                                                                                 sum(item[1]) - len(item[1]), item[0]))
+                      if not all(marks)][:5]}

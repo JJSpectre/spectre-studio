@@ -7,6 +7,7 @@ import json
 import random
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -213,6 +214,90 @@ class Attempts(QuizCase):
                 call()
 
 
+class Progress(QuizCase):
+    """The Progress page: worked out from finished tries, never from a number the page keeps."""
+
+    def ask(self, number, path="STAT-1212/Week 9.pdf (PDF page 4)"):
+        return {**question(number), "source": {"name": path}}
+
+    def take(self, view, *right, days=0):
+        """Answer every question, these places right, and finish it this many days ago."""
+        for place in range(len(view["questions"])):
+            quiz.answer(view["attempt"], place, 1 if place in right else 0)
+        with patch.object(quiz, "_now", return_value=(datetime.now() - timedelta(days=days)).isoformat()):
+            return quiz.finish(view["attempt"])
+
+    def test_nothing_finished_is_empty_and_creates_no_store(self):
+        self.assertEqual(quiz.progress()["tries"], [])
+        self.assertFalse((self.profile / "Spectre Studio").exists())
+        view = quiz.create(made())
+        quiz.answer(view["attempt"], 0, 1)   # not finished, so it isn't counted
+        found = quiz.progress()
+        self.assertEqual((found["tries"], found["counted"], found["percent"], found["courses"], found["files"], found["all_courses"]),
+                         ([], 0, None, [], [], []))
+
+    def test_every_try_counts_but_courses_and_files_use_the_latest_answers(self):
+        first = self.take(quiz.create(made(4)), 0, days=5)
+        self.take(quiz.start(first["quiz"]["id"]), 0, 1, 2, days=2)
+        found = quiz.progress()
+        self.assertEqual([(item["right"], item["counted"], item["percent"]) for item in found["tries"]], [(1, 4, 25), (3, 4, 75)])
+        self.assertEqual((found["right"], found["counted"], found["percent"]), (4, 8, 50))
+        course, = found["courses"]
+        self.assertEqual((course["name"], course["right"], course["counted"], course["percent"]), ("STAT-1212", 3, 4, 75))
+        self.assertEqual(found["files"], [{"path": "STAT-1212/Week 9.pdf", "course": "STAT-1212", "missed": 1, "counted": 4}])
+
+    def test_a_question_practiced_in_another_quiz_counts_once_with_its_latest_answer(self):
+        self.take(quiz.create(made(2)), 0, days=5)
+        self.take(quiz.create(made(1, title="Practice", questions=[question(2)])), 0, days=1)
+        found = quiz.progress()
+        self.assertEqual((found["courses"][0]["right"], found["courses"][0]["counted"], found["files"]), (2, 2, []))
+
+    def test_a_question_marked_wrong_is_left_out(self):
+        view = self.take(quiz.create(made(2)), 0)
+        quiz.flag(view["attempt"], 1, True)
+        found = quiz.progress()
+        self.assertEqual((found["tries"][0]["percent"], found["counted"], found["files"]), (100, 1, []))
+        quiz.flag(view["attempt"], 0, True)   # nothing left to score
+        self.assertEqual(quiz.progress()["tries"], [])
+
+    def test_a_course_counts_only_its_own_questions(self):
+        mixed = [self.ask(1), self.ask(2, "CS-2010/Notes/recursion.md"), self.ask(3, "CS-2010/Notes/recursion.md")]
+        self.take(quiz.create(made(questions=mixed, scope="library:fall", label="Fall")), 0, 1)
+        found = quiz.progress()
+        self.assertEqual([(item["name"], item["percent"]) for item in found["courses"]], [("CS-2010", 50), ("STAT-1212", 100)])
+        self.assertFalse(found["partial"])
+        found = quiz.progress("CS-2010")
+        self.assertEqual((found["tries"][0]["right"], found["tries"][0]["counted"], found["partial"]), (1, 2, True))
+        self.assertEqual([item["name"] for item in found["courses"]], ["CS-2010"])
+        self.assertEqual(found["files"][0]["path"], "CS-2010/Notes/recursion.md")
+        self.assertEqual(found["all_courses"], ["CS-2010", "STAT-1212"])   # the filter still lists every course
+
+    def test_a_time_range_leaves_out_older_tries(self):
+        self.take(quiz.create(made(2, title="Old")), days=40)
+        self.take(quiz.create(made(2, title="New", questions=[self.ask(8), self.ask(9)])), 0, days=3)
+        self.assertEqual([item["title"] for item in quiz.progress(days=30)["tries"]], ["New"])
+        self.assertEqual([item["title"] for item in quiz.progress(days=90)["tries"]], ["Old", "New"])
+
+    def test_files_are_listed_worst_first(self):
+        asked = [self.ask(1, "A/good.md"), self.ask(2, "A/half.md"), self.ask(3, "A/half.md"), self.ask(4, "A/bad.md")]
+        self.take(quiz.create(made(questions=asked)), 0, 1)
+        self.assertEqual([item["path"] for item in quiz.progress()["files"]], ["A/bad.md", "A/half.md"])
+
+    def test_bad_filters_get_a_message(self):
+        for course, days in ((None, None), (3, None), ("", 0), ("", True), ("", "30")):
+            with self.subTest(course=course, days=days), self.assertRaises(quiz.QuizProblem):
+                quiz.progress(course, days)
+
+    def test_an_older_try_opens_with_its_own_number(self):
+        first = self.take(quiz.create(made(2)), 0, days=5)
+        self.assertEqual(first["try"], 1)
+        self.take(quiz.start(first["quiz"]["id"]), 0, 1)
+        again = quiz.review(first["attempt"])
+        self.assertEqual((again["try"], again["score"]["percent"], again["quiz"]["tries"]), (1, 50, 2))
+        with self.assertRaises(quiz.QuizProblem):
+            quiz.review(quiz.start(first["quiz"]["id"])["attempt"])   # not finished: its key isn't given away
+
+
 class Routes(RouteCase):
     ASK = {"library": "fall", "scope": "course:STAT-1212", "topic": "Hypothesis testing", "size": 5,
            "difficulty": "medium", "reveal": "each"}
@@ -258,6 +343,11 @@ class Routes(RouteCase):
         self.assertTrue(view["finished"])
         listed = self.post("/api/quizzes", {})["value"]["quizzes"]
         self.assertEqual((len(listed), listed[0]["tries"]), (1, 1))
+        found = self.post("/api/quiz-progress", {"course": "", "days": 30})
+        self.assertEqual((found["status"], len(found["value"]["tries"]), found["value"]["counted"]), (200, 1, 4))
+        self.assertEqual(self.post("/api/quiz-progress", {"course": "", "days": 7})["status"], 400)
+        again = self.post("/api/quiz-review", {"attempt": found["value"]["tries"][0]["attempt"]})
+        self.assertEqual((again["status"], again["value"]["finished"]), (200, True))
         again = self.post("/api/quiz-start", {"quiz": listed[0]["id"]})
         self.assertEqual(len(again["value"]["questions"]), 4)
 
