@@ -757,7 +757,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
-  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:2px}.nav{width:auto;padding:5px 4px;font-size:12.5px}.nav+.nav{margin-top:0}
+  nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:1px}.nav{width:auto;padding:5px 3px;font-size:12.5px}.nav+.nav{margin-top:0}
   .quit{margin-left:auto}.quit button{width:auto;gap:6px;padding:5px 8px;font-size:13px}
   .model-card,.status-card,.hardware{order:2;font-size:12px}.model-card{display:flex;flex:1 1 220px;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none}.model-card .pick-box,.model-card strong{flex:1;min-width:0}.model-card select{padding:4px 26px 4px 9px;font-size:13px}
   .model-state,.status-card{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -991,6 +991,28 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 @media(max-width:1000px){.prog-two{grid-template-columns:minmax(0,1fr)}.prog-body{padding:12px}}
 @media(max-width:720px),(max-height:620px){#progressPage .general-head{padding:8px 12px}#progressPage .general-head p{display:none}.prog-kpis .readout{padding:7px 9px}.prog-kpis .readout b{font-size:18px}.prog-kpis .readout span{font-size:11px}}
 @media(max-width:560px){.prog-kpis{grid-template-columns:1fr 1fr}.prog-table .opt{display:none}}
+/* Learn (user, 2026-12-25), from docs/private/mockups/mockup-learn.html. The form and the saved list look like Quiz's. */
+#learnPage{grid-template-rows:auto minmax(0,1fr);background:var(--deck)}
+.learn-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:14px;align-items:start;max-width:1180px;margin:0 auto;padding:16px 20px}.learn-body[hidden]{display:none}
+.learn-steps{position:sticky;top:16px}.learn-steps ol{display:grid;gap:2px;margin:12px 0 0;padding:0;list-style:none}
+.learn-steps li button{display:grid;grid-template-columns:18px minmax(0,1fr);gap:9px;align-items:center;width:100%;padding:8px 9px;border:1px solid transparent;border-radius:7px;background:none;color:var(--ink);font-size:14px;text-align:left;overflow-wrap:anywhere}
+.learn-steps li button:hover:not(:disabled){background:var(--raised)}.learn-steps li button[aria-current]{border-color:var(--accent);background:var(--active)}.learn-steps li button:disabled{opacity:1;color:var(--muted);cursor:default}
+.learn-steps .icon{width:15px;height:15px;color:var(--muted)}.learn-steps .read .icon{color:var(--good)}.learn-steps small{display:block;color:var(--muted);font-size:12px}
+.learn-main{display:grid;gap:14px;min-width:0}
+.learn-text{padding:18px 20px}.learn-text h2{margin:0 0 10px;font-size:21px;line-height:1.3;overflow-wrap:anywhere}.learn-text .part{max-width:70ch;margin:0 0 12px;font-size:16px;line-height:1.65;overflow-wrap:anywhere}.learn-text .part>:first-child{margin-top:0}.learn-text .part>:last-child{margin-bottom:0}
+.learn-text .ref{margin-left:5px;padding:0 6px;border:1px solid var(--control);border-radius:5px;background:var(--well);color:var(--accent);font:600 12px/1.5 var(--mono)}
+.learn-flow{display:flex;align-items:stretch;margin:16px 0 4px;padding:0;list-style:none}.learn-flow li{position:relative;flex:1;min-width:0;padding:10px 12px;border:1px solid var(--control);border-radius:8px;background:var(--well);font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}
+.learn-flow li+li{margin-left:26px}.learn-flow li+li::before{content:"";position:absolute;left:-20px;top:50%;width:12px;height:2px;background:var(--cyan)}.learn-flow li+li::after{content:"";position:absolute;left:-14px;top:calc(50% - 3px);width:6px;height:6px;border:solid var(--cyan);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.learn-flow b{display:block;margin-bottom:2px;color:var(--cyan);font:600 12px var(--mono)}
+.learn-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}.learn-cards:empty{display:none}.learn-cards .formatted{font-size:14px;line-height:1.55;overflow-wrap:anywhere}.learn-cards .formatted>:first-child{margin-top:0}.learn-cards .formatted>:last-child{margin-bottom:0}
+.learn-sources ol{display:grid;gap:8px;margin:0;padding:0;list-style:none}.learn-sources li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:9px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--well);font-size:13px;overflow-wrap:anywhere}.learn-sources li:focus{outline:2px solid var(--accent)}.learn-sources q{display:block;margin-top:2px;color:var(--quiet)}.learn-sources .button{padding:4px 10px;font-size:12.5px}
+.learn-acts{display:flex;flex-wrap:wrap;gap:8px}.learn-acts .push{margin-left:auto}
+.learn-wait{display:grid;place-items:center;min-height:240px;text-align:center;color:var(--quiet)}.learn-wait p{margin:8px 0 0}#learnDone p{margin:0 0 14px;line-height:1.55}
+:is(.learn-wait,.learn-text,.learn-sources,#learnDone)[hidden]{display:none}
+.learn-pick{display:none}#learnPage .foot{margin:10px 0 0;min-height:0}#learnPage .foot:empty{display:none}#learnPage .foot .button{display:inline-flex;margin-left:8px;padding:4px 10px}.learn-main>.foot{margin:0!important}
+@media(max-width:1000px){.learn-body{grid-template-columns:minmax(0,1fr);padding:12px}.learn-steps{position:relative;top:0}.learn-steps ol,.learn-steps>h3{display:none}.learn-pick{display:flex;align-items:center;gap:10px;margin-bottom:8px}.learn-pick select{min-width:0;max-width:100%;padding:7px 10px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font:inherit;font-size:14px}.learn-pick span{flex:none;color:var(--quiet);font:500 13px var(--mono)}}
+@media(max-width:720px),(max-height:620px){#learnPage .general-head{padding:8px 12px}#learnAbout{display:none}.learn-text{padding:14px}}
+@media(max-width:560px){.learn-flow{display:grid;gap:8px}.learn-flow li+li{margin-left:0}.learn-flow li+li::before,.learn-flow li+li::after{display:none}}
 </style>
 </head>
 <body>
@@ -1062,6 +1084,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Libraries</button>
+    <button type="button" class="nav" id="navLearn"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Learn</button>
     <button type="button" class="nav" id="navQuiz"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Quiz</button>
     <button type="button" class="nav" id="navProgress"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Progress</button>
     <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
@@ -1328,6 +1351,54 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   </div>
 </section>
 <!-- Quiz (user, 2026-12-25), from the approved mockup: set up, question, answer, results. -->
+<!-- Learn (user, 2026-12-25), from the approved mockup. Each step is written by the Chat model and checked by the server. -->
+<section class="main away" id="learnPage" aria-labelledby="learnHeading">
+  <header class="general-head">
+    <div><h1 id="learnHeading">Learn</h1><p id="learnAbout"></p></div>
+    <div class="quiz-chips"><span class="quiz-chips" id="learnChips"></span><button type="button" class="button" id="learnBack" hidden>Your lessons</button></div>
+  </header>
+  <div class="scroll" id="learnScroll">
+    <div class="quiz-body" id="learnSetup">
+      <section class="instr" aria-labelledby="learnNewLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="instr-label" id="learnNewLabel">New lesson</span></h3>
+        <form id="learnForm">
+          <div class="quiz-form">
+            <div><label for="learnLibrary">Library</label><select id="learnLibrary" disabled><option>Checking index…</option></select></div>
+            <div><label for="learnCourse">Course</label><select id="learnCourse" disabled><option>Checking index…</option></select></div>
+            <div class="full"><label for="learnFiles">Files</label><select id="learnFiles" disabled><option value="all">All files</option><option value="choose">Choose files…</option></select>
+              <div class="files-list" id="learnFileList" role="group" aria-label="Files for this lesson" hidden></div></div>
+            <div class="full"><label for="learnTopic">What do you want to learn?</label><input type="text" id="learnTopic" maxlength="200" placeholder="A topic from your notes" autocomplete="off"></div>
+            <fieldset class="full"><legend>Length</legend><div class="seg"><label><input type="radio" name="learnSize" value="3">Short · 3 steps</label><label><input type="radio" name="learnSize" value="5" checked>Full · 5 steps</label></div></fieldset>
+          </div>
+          <div class="quiz-go"><button type="submit" class="button primary" id="learnMake" disabled><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Start lesson</button><p>Written on this PC by your Chat model. You can read step 1 while the rest is written, as long as this page is open.</p></div>
+        </form>
+        <p class="foot" id="learnStatus" role="status"></p>
+      </section>
+      <section class="instr" aria-labelledby="learnPastLabel">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span class="instr-label" id="learnPastLabel">Your lessons</span></h3>
+        <ul class="quiz-past" id="learnPast"></ul>
+        <p class="foot" id="learnPastStatus" role="status">Reading your lessons…</p>
+      </section>
+    </div>
+    <div class="learn-body" id="learnRun" hidden>
+      <aside class="instr learn-steps" aria-label="Lesson steps">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="instr-label">Steps</span><span class="aside" id="learnRead"></span></h3>
+        <div class="learn-pick" id="learnPick"><select aria-label="Step"></select><span></span></div>
+        <div class="meter"><i id="learnMeter"></i></div>
+        <ol id="learnSteps"></ol>
+      </aside>
+      <div class="learn-main">
+        <article class="instr learn-text" id="learnStep" hidden></article>
+        <div class="learn-cards" id="learnCards"></div>
+        <section class="instr learn-sources" id="learnSources" aria-label="From your notes" hidden></section>
+        <section class="instr learn-wait" id="learnWait" hidden></section>
+        <section class="instr" id="learnDone" hidden></section>
+        <p class="foot" id="learnRunStatus" role="status"></p>
+        <div class="learn-acts" id="learnActs"><button type="button" class="button" id="learnPrevious">Previous</button><button type="button" class="button" id="learnAsk">Ask about this in Chat</button><button type="button" class="button" id="learnWriting" hidden></button><button type="button" class="button primary push" id="learnNext">Next step</button></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="main away" id="quizPage" aria-labelledby="quizHeading">
   <header class="general-head">
     <div><h1 id="quizHeading">Quiz</h1><p id="quizAbout"></p></div>
@@ -2801,6 +2872,7 @@ function showPage(name){
   for(const [page,nav] of [
     ['dashboardPage','navDashboard'],
     ['librariesPage','navLibraries'],
+    ['learnPage','navLearn'],
     ['quizPage','navQuiz'],
     ['progressPage','navProgress'],
     ['projectsPage','navProjects'],
@@ -2818,6 +2890,7 @@ function showPage(name){
   }
   pollGpus();
   if(name==='codePage') warmModel('code');
+  document.dispatchEvent(new Event('page'));
   if(name==='dashboardPage') document.dispatchEvent(new Event('dashboard'));
   if(name==='chatPage'&&el.mode.value==='general') refreshWebToggle('chat');
 }
@@ -6870,21 +6943,12 @@ busy=true;showHome();checkOcr();
 }
 const statusReady=api('status').then(out=>{backendName=out.backend||'';online(out.online);showCourses(out);showChatInfo(out);if(!out.courses.length)notice('Add your notes to a course folder, then click Update index on the Knowledge Libraries page.');else if(problems(out).length)notice(problems(out).join(' · '),true)})
 .catch(error=>{notice(error.message,true);statusLine($('lmLine'),false,(backendName||'The model server')+' · unavailable');statusLine($('homeLm'),false,'Unavailable');return refreshLibrary()}).finally(()=>{busy=false;controls();gpuReady=true;pollGpus();pollModel();loadChats()});
-let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, or on a finished try
-// Quiz (user, 2026-12-25): quizzes the Chat model writes from the notes. The server checks and saves them, keeps
-// the key until a question's answer may be shown, and works out every score. This page only shows what it sends.
-{
-  const about=$('quizAbout'), form=$('quizForm'), library=$('quizLibrary'), course=$('quizCourse'), files=$('quizFiles');
-  const fileList=$('quizFileList'), ask=$('quizQuestion'), next=$('quizNext'), why=$('quizWhy'), choices=$('quizChoices');
-  const say=(where,text,error=false)=>{$(where).textContent=text;$(where).classList.toggle('error',error)};
-  const button=(text,run,cls='')=>{const node=make('button','button'+(cls?' '+cls:''),text);node.type='button';node.onclick=run;return node};
-  const heading=(name,text,aside='')=>{const node=make('h3');node.append(icon(name),make('span','instr-label',text));if(aside) node.append(make('span','aside',aside));return node};
-  const written=(tag,cls,text)=>{const node=make(tag,cls);showAnswer(node,text,[]);return node};
-  const levels={easy:'Easy',medium:'Medium',hard:'Hard'};
-  let view=null, place=0, making=false, saving=false, ready=false;
-
-  // Set up: the same libraries and courses Chat offers.
-  function option(select,value,text,disabled=false){const item=make('option','',text);item.value=value;item.disabled=disabled;select.append(item)}
+// Quiz and Learn (user, 2026-12-25) both start from notes the user picks, cite them, and can go on in Chat.
+// The same libraries, courses and files Chat offers. changed runs after every change, so the page can set its buttons.
+function notesPicker(prefix,changed,say){
+  const library=$(prefix+'Library'), course=$(prefix+'Course'), files=$(prefix+'Files'), fileList=$(prefix+'FileList');
+  let ready=false;   // until the page has the course list, it isn't known which notes there are
+  function option(select,value,text){const item=make('option','',text);item.value=value;select.append(item)}
   function fillCourses(wanted=''){
     const group=searchGroups().find(item=>item.id===library.value);
     course.replaceChildren();
@@ -6898,33 +6962,25 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   function fillFiles(){
     files.value='all';fileList.hidden=true;fileList.replaceChildren();
     files.options[0].textContent=course.value.startsWith('course:')?'All files in this course':'All files';
-    setupControls();
+    changed();
   }
-  function fillLibraries(){
+  function fill(){
     if(!ready) return;
     const groups=searchGroups().filter(group=>group.courses.length), keep=[library.value,course.value];
     const known=groups.some(group=>group.id===keep[0]), chat=groups.some(group=>group.id===el.library.value);
     // Nothing changed: leave the form, with any ticked files, as it is.
     const now=JSON.stringify(groups.map(group=>[group.id,group.name,group.courses]));
-    if(now===library.dataset.groups) return setupControls();
+    if(now===library.dataset.groups) return changed();
     library.dataset.groups=now;
     library.replaceChildren();
     if(!groups.length) option(library,'','No libraries yet');
     for(const group of groups) option(library,group.id,group.name);
     if(known||chat) library.value=known?keep[0]:el.library.value;
     fillCourses(known?keep[1]:el.scope.value);
-    if(!groups.length) say('quizStatus','Add notes to a course folder and click Update index on the Libraries page. Then you can make a quiz from them.');
-    else if(/^Add notes/.test($('quizStatus').textContent)) say('quizStatus','');
+    if(!groups.length) say(prefix+'Status','Add notes to a course folder and click Update index on the Libraries page first.');
+    else if(/^Add notes/.test($(prefix+'Status').textContent)) say(prefix+'Status','');
   }
-  function setupControls(){
-    const off=making||stopped||!indexed.length;
-    for(const field of form.elements) field.disabled=off;
-    if(!course.value.startsWith('course:')) files.disabled=true;
-    for(const again of $('quizPast').querySelectorAll('button')) again.disabled=making||stopped;
-  }
-  library.onchange=()=>fillCourses();
-  course.onchange=fillFiles;
-  files.onchange=async()=>{
+  async function listFiles(){
     fileList.hidden=files.value==='all';
     if(fileList.hidden) return fileList.replaceChildren();
     const wanted=course.value;
@@ -6942,7 +6998,76 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
       }));
       if(!found.length) fileList.append(make('p','',out.updating?'The index is being updated. Try again when it’s done.':'No indexed files in this course.'));
     }catch(error){fileList.replaceChildren(make('p','error',error.message))}
+  }
+  library.onchange=()=>fillCourses();
+  course.onchange=fillFiles;
+  files.onchange=listFiles;
+  document.addEventListener('courses',()=>{ready=true;fill()});
+  return {
+    fill,
+    get ready(){return ready},
+    // Files belong to one course.
+    lock(){if(!course.value.startsWith('course:')) files.disabled=true},
+    // What the server needs. scope_files is null for all files, and [] when none is ticked yet.
+    chosen:()=>({library:library.value,scope:course.value,
+      scope_files:files.value==='all'?null:[...fileList.querySelectorAll('input:checked')].map(box=>({path:box.value}))}),
+    // Pick these notes for the user. Returns the files that aren't in the index anymore.
+    async choose(scope,paths,preferred=''){
+      const group=groupOf(scope,preferred);
+      if(group){
+        library.value=group.id;fillCourses(scope);
+        if(paths){files.value='choose';await listFiles()}
+      }
+      const boxes=[...fileList.querySelectorAll('input')], missing=(paths||[]).filter(path=>!boxes.some(box=>box.value===path));
+      for(const box of boxes) box.checked=paths.includes(box.value);
+      return missing;
+    }
   };
+}
+// The library that has this scope: the one it was made in if that still does.
+function groupOf(scope,preferred=''){
+  const holds=group=>scope==='library:'+group.id||group.courses.includes(scope.slice(7));
+  const groups=searchGroups();
+  return groups.find(group=>group.id===preferred&&holds(group))||groups.find(holds);
+}
+// Opens Chat on the same notes with the question written, for the user to send.
+function askInChat({scope,library},question,problem){
+  const group=groupOf(scope,library);
+  if(stopped) return;
+  if(!group) return problem('These notes aren’t in a library anymore, so Chat can’t search them.');
+  openScope(group.id,scope);
+  el.question.value=question;
+  el.question.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function citedAt(source){const {file,pages}=sourceParts(source.name);return {file,page:pages.replace(/^PDF /,'').replace(/, OCR$/,'')}}
+// A button for the cited PDF page, only where a window can open it.
+function citedPage(source,run,problem){
+  const {file,page}=citedAt(source);
+  if('__CITED_PDF_DESKTOP__'!=='1'||!page||!/\.pdf$/i.test(file)) return [];
+  const node=make('button','button','Open '+page);
+  node.type='button';
+  node.onclick=async()=>{try{await run();problem('')}catch(error){problem(error.message)}};
+  return [node];
+}
+let openQuizOn, openQuizReview;   // Learn and Progress open Quiz on chosen notes, or on a finished try
+// Quiz (user, 2026-12-25): quizzes the Chat model writes from the notes. The server checks and saves them, keeps
+// the key until a question's answer may be shown, and works out every score. This page only shows what it sends.
+{
+  const about=$('quizAbout'), form=$('quizForm'), ask=$('quizQuestion'), next=$('quizNext'), why=$('quizWhy'), choices=$('quizChoices');
+  const say=(where,text,error=false)=>{$(where).textContent=text;$(where).classList.toggle('error',error)};
+  const button=(text,run,cls='')=>{const node=make('button','button'+(cls?' '+cls:''),text);node.type='button';node.onclick=run;return node};
+  const heading=(name,text,aside='')=>{const node=make('h3');node.append(icon(name),make('span','instr-label',text));if(aside) node.append(make('span','aside',aside));return node};
+  const written=(tag,cls,text)=>{const node=make(tag,cls);showAnswer(node,text,[]);return node};
+  const levels={easy:'Easy',medium:'Medium',hard:'Hard'};
+  let view=null, place=0, making=false, saving=false;
+
+  const notes=notesPicker('quiz',setupControls,say);
+  function setupControls(){
+    const off=making||stopped||!indexed.length;
+    for(const field of form.elements) field.disabled=off;
+    notes.lock();
+    for(const again of $('quizPast').querySelectorAll('button')) again.disabled=making||stopped;
+  }
 
   // Writing a quiz uses the Chat model, so the rest of the app waits as it does for an answer.
   async function write(path,data,status,again){
@@ -6978,10 +7103,10 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   form.onsubmit=event=>{
     event.preventDefault();
     if($('quizMake').disabled) return;
-    const picked=files.value==='all'?null:[...fileList.querySelectorAll('input:checked')].map(box=>({path:box.value}));
-    if(picked&&!picked.length) return say('quizStatus','Tick at least one file, or choose All files.',true);
+    const picked=notes.chosen();
+    if(picked.scope_files&&!picked.scope_files.length) return say('quizStatus','Tick at least one file, or choose All files.',true);
     const value=name=>form.querySelector('input[name='+name+']:checked').value;
-    write('quiz-make',{library:library.value,scope:course.value,scope_files:picked,topic:$('quizTopic').value.trim(),
+    write('quiz-make',{...picked,topic:$('quizTopic').value.trim(),
       size:Number(value('quizSize')),difficulty:value('quizDifficulty'),reveal:value('quizReveal')},'quizStatus',()=>form.requestSubmit());
   };
   $('quizTopic').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
@@ -7011,7 +7136,7 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
     $('quizRun').hidden=$('quizBack').hidden=true;$('quizSetup').hidden=false;
     $('quizChips').replaceChildren();
     about.textContent='Test yourself on your own notes. Every question comes from a passage you can check.';
-    fillLibraries();loadPast();
+    notes.fill();loadPast();
   }
 
   // Taking a quiz. A new view opens at the first question without an answer.
@@ -7107,16 +7232,9 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   $('quizFinish').onclick=async()=>{if(await keep()) finish()};
   async function finish(){if(await send('quiz-finish')){show();$('quizResult').querySelector('button').focus({preventScroll:true})}}
 
-  // Where an answer comes from, and what can be done about it.
-  const from=item=>{const {file,pages}=sourceParts(item.source.name);return {file,page:pages.replace(/^PDF /,'').replace(/, OCR$/,'')}};
-  function pageButton(item,at){
-    const {file,page}=from(item);
-    if('__CITED_PDF_DESKTOP__'!=='1'||!page||!/\.pdf$/i.test(file)) return [];
-    return [button('Open '+page,async()=>{
-      try{await api('quiz-page',{attempt:view.attempt,question:at});say('quizRunStatus','')}
-      catch(error){say('quizRunStatus',error.message,true)}
-    })];
-  }
+  // What can be done about a question.
+  const from=item=>citedAt(item.source);
+  const pageButton=(item,at)=>citedPage(item.source,()=>api('quiz-page',{attempt:view.attempt,question:at}),text=>say('quizRunStatus',text,!!text));
   function flagButton(item,at,cls=''){
     return button(item.flagged?'Count this question again':'This question is wrong',
       async()=>{if(await send('quiz-flag',{question:at,wrong:!item.flagged})) show()},cls);
@@ -7131,15 +7249,10 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
     acts.append(...pageButton(item,place),button('Ask about this in Chat',()=>askChat(item)),flagButton(item,place,'push'));
     why.replaceChildren(title,written('div','quiz-why',item.why),cite,acts);
   }
-  // Opens Chat on the same notes with the question written, for the user to send.
   function askChat(item){
-    const scope=view.quiz.scope, groups=searchGroups(), holds=group=>scope==='library:'+group.id||group.courses.includes(scope.slice(7));
-    const group=groups.find(entry=>entry.id===view.quiz.library&&holds(entry))||groups.find(holds);
-    if(busy||stopped) return say('quizRunStatus','Wait for the current task to finish, then ask in Chat.',true);
-    if(!group) return say('quizRunStatus','These notes aren’t in a library anymore, so Chat can’t search them.',true);
-    openScope(group.id,scope);
-    el.question.value='Explain this quiz question using my notes: '+item.question+'\nThe correct answer is: '+item.choices[item.answer];
-    el.question.dispatchEvent(new Event('input',{bubbles:true}));
+    if(busy) return say('quizRunStatus','Wait for the current task to finish, then ask in Chat.',true);
+    askInChat(view.quiz,'Explain this quiz question using my notes: '+item.question+'\nThe correct answer is: '+item.choices[item.answer],
+      text=>say('quizRunStatus',text,true));
   }
   function showResult(){
     const {right,counted,percent}=view.score, {tries,best}=view.quiz, box=make('div','quiz-score'), big=make('div','big',percent===null?'–':percent+'%');
@@ -7196,18 +7309,13 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   $('quizBack').onclick=async()=>{if(view.finished||await keep()) showSetup()};
   // Leave a quiz that is open the way Your quizzes does. False while one is being written or an answer can't be saved.
   const leave=async()=>!making&&!saving&&($('quizRun').hidden||view.finished||await keep());
-  openQuizOn=async(name,path)=>{
+  openQuizOn=async(scope,paths,topic='',library='')=>{
     showPage('quizPage');
     if(!await leave()) return;
     showSetup();
-    const group=searchGroups().find(item=>item.courses.includes(name));
-    if(group){
-      library.value=group.id;fillCourses('course:'+name);
-      files.value='choose';await files.onchange();
-    }
-    const box=[...fileList.querySelectorAll('input')].find(item=>item.value===path);
-    if(box) box.checked=true;
-    say('quizStatus',box?'':sourceParts(path).file+' isn’t in your index anymore, so it can’t be chosen.',!box);
+    const missing=await notes.choose(scope,paths,library);
+    $('quizTopic').value=topic;
+    say('quizStatus',missing.length?sourceParts(missing[0]).file+' isn’t in your index anymore, so it can’t be chosen.':'',missing.length>0);
   };
   openQuizReview=async id=>{
     showPage('quizPage');
@@ -7219,9 +7327,8 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   $('navQuiz').onclick=()=>{
     showPage('quizPage');
     if($('quizRun').hidden) showSetup();
-    if(!ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
+    if(!notes.ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
   };
-  document.addEventListener('courses',()=>{ready=true;fillLibraries()});   // until then it isn't known which notes there are
 }
 // Progress (user, 2026-12-25): this page and the Dashboard card only show what the server worked out from finished tries.
 {
@@ -7316,7 +7423,7 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
     $('progressPercent').textContent=percent(found);$('progressLast').textContent=found.tries.length?day(found.tries.at(-1).finished):'–';
     $('progressCourses').replaceChildren(...found.courses.length?courseRows(found.courses):[none('li','Nothing in this range.')]);
     $('progressFiles').replaceChildren(...found.files.length?found.files.map(file=>{
-      const row=make('li'), name=make('span','name',sourceParts(file.path).file), again=button('Quiz me on this',()=>openQuizOn(file.course,file.path));
+      const row=make('li'), name=make('span','name',sourceParts(file.path).file), again=button('Quiz me on this',()=>openQuizOn('course:'+file.course,[file.path]));
       again.title='Opens Quiz with this file already chosen';
       again.setAttribute('aria-label','Quiz me on this: '+file.path);
       name.append(make('small','',file.course+' · missed '+file.missed+' of '+file.counted));
@@ -7348,6 +7455,235 @@ let openQuizOn, openQuizReview;   // the Progress page opens Quiz on one file, o
   $('navProgress').onclick=()=>{showPage('progressPage');load()};
   document.addEventListener('dashboard',loadCard);   // each time the Dashboard opens
   loadCard();
+}
+// Learn (user, 2026-12-25): the Chat model writes one step at a time and the server checks and saves it, so a step can
+// be read while the next is written. The rest of the app waits for the model meanwhile, so steps are written only while
+// this page is open; elsewhere, writing pauses after the step it's on.
+{
+  const form=$('learnForm'), topic=$('learnTopic'), stepList=$('learnSteps'), pick=$('learnPick').querySelector('select'), next=$('learnNext');
+  const say=(where,text,error=false)=>{$(where).textContent=text;$(where).classList.toggle('error',error)};
+  const button=(text,run,cls='')=>{const node=make('button','button'+(cls?' '+cls:''),text);node.type='button';node.onclick=run;return node};
+  const heading=(name,text,aside='')=>{const node=make('h3');node.append(icon(name),make('span','instr-label',text));if(aside) node.append(make('span','aside',aside));return node};
+  const written=(tag,cls,text)=>{const node=make(tag,cls);showAnswer(node,text,[]);return node};
+  let lesson=null, place=0, done=false, making=false, paused=false, toChat=null;
+  const notes=notesPicker('learn',controlsHere,say);
+
+  function controlsHere(){
+    const off=making||stopped;
+    for(const field of form.elements) field.disabled=off||!indexed.length;
+    notes.lock();
+    if(!topic.value.trim()) $('learnMake').disabled=true;
+    for(const row of $('learnPast').querySelectorAll('button')) row.disabled=making&&!lesson||stopped;
+    if(!lesson) return;
+    const waiting=unwritten()>=0, step=lesson.steps[place];
+    $('learnPrevious').disabled=place===0;
+    $('learnAsk').disabled=!step.ready||stopped;
+    next.textContent=place===lesson.steps.length-1?'Finish lesson':'Next step';
+    next.disabled=!step.ready||stopped;
+    $('learnWriting').hidden=!waiting;
+    $('learnWriting').textContent=paused||!making?'Keep writing':'Stop writing';
+    $('learnWriting').disabled=stopped||making&&paused||busy&&!making;
+  }
+  const unwritten=()=>lesson.steps.findIndex(step=>!step.ready);
+
+  async function loadPast(){
+    let past;
+    try{past=(await api('lessons')).lessons}
+    catch(error){return say('learnPastStatus',error.message,true)}
+    say('learnPastStatus',past.length?'':'No lessons yet. The ones you start are saved here, on this PC.');
+    $('learnPast').replaceChildren(...past.map(item=>{
+      const row=make('li'), all=item.read===item.steps, go=button(all?'Open':'Continue',()=>openSaved(item.id));
+      go.setAttribute('aria-label',go.textContent+': '+item.title);
+      row.append(make('span','',item.title),make('b','',all?'Read':item.read+' / '+item.steps),make('small','',item.label+' · '+item.steps+' steps'),go);
+      return row;
+    }));
+    controlsHere();
+  }
+  async function openSaved(id){
+    try{open(await api('lesson',{lesson:id}))}
+    catch(error){say('learnPastStatus',error.message,true)}
+  }
+  function showSetup(){
+    lesson=toChat=null;
+    $('learnRun').hidden=$('learnBack').hidden=true;$('learnSetup').hidden=false;
+    $('learnChips').replaceChildren();
+    $('learnAbout').textContent='Short lessons written from your own notes, with the passage behind every step.';
+    notes.fill();loadPast();
+  }
+
+  // One step is written at a time. path and data are the request; true when it worked.
+  async function write(path,data,status,again){
+    if(making||stopped) return null;
+    if(busy){say(status,'Wait for the current task to finish, then try again.',true);return null}
+    making=busy=true;controls();controlsHere();
+    try{return await api(path,data)}
+    catch(error){
+      say(status,error.message,true);
+      // As in Chat: the model isn't loaded, so Load… asks first, then goes on.
+      if(error.load) $(status).append(button('Load…',()=>{if(!busy&&!stopped) chooseModel(error.load,again)}));
+      return null;
+    }finally{making=busy=false;controls();controlsHere();pollModel()}
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if($('learnMake').disabled) return;
+    const picked=notes.chosen();
+    if(picked.scope_files&&!picked.scope_files.length) return say('learnStatus','Tick at least one file, or choose All files.',true);
+    const size=Number(form.querySelector('input[name=learnSize]:checked').value);
+    say('learnStatus','Writing step 1 of '+size+'… This can take a minute or two.');
+    const out=await write('lesson-make',{...picked,topic:topic.value.trim(),size},'learnStatus',()=>form.requestSubmit());
+    if(out){say('learnStatus','');topic.value='';open(out)}
+  };
+  topic.addEventListener('input',controlsHere);
+  topic.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit()}});
+
+  // Write the steps still missing, one after another.
+  async function keepWriting(){
+    const open=lesson;
+    if(!open||making||paused||busy||stopped||unwritten()<0||$('shell').dataset.page!=='learnPage') return;
+    say('learnRunStatus','');
+    const request=write('lesson-next',{lesson:open.id},'learnRunStatus',()=>{paused=false;keepWriting()});
+    showSteps();showWait();
+    const out=await request;
+    if(lesson?.id!==open.id) return lesson?keepWriting():undefined;   // another lesson was opened meanwhile
+    if(out){
+      // Reading goes on while a step is written, so keep what was marked as read since.
+      out.steps.forEach((step,at)=>{step.read=step.read||lesson.steps[at].read});
+      const waited=!lesson.steps[place].ready;
+      lesson=out;
+      if(paused) say('learnRunStatus','');
+      if(waited&&!done) show(false);
+    }else paused=true;
+    showSteps();showWait();controlsHere();
+    if(toChat) return toChat();
+    keepWriting();
+  }
+  $('learnWriting').onclick=()=>{
+    paused=making;
+    if(paused){say('learnRunStatus','Writing stops after this step.');controlsHere()}
+    else keepWriting();
+  };
+  document.addEventListener('page',()=>setTimeout(keepWriting));   // back from another page
+
+  // Reading. A lesson opens at the first step that isn't read; one read to the end opens at the start.
+  function open(out){
+    lesson=out;paused=done=false;toChat=null;
+    place=Math.max(out.steps.findIndex(step=>!step.read),0);
+    $('learnSetup').hidden=true;$('learnRun').hidden=$('learnBack').hidden=false;
+    const chip=(text,strong='')=>{const node=make('span','data-chip');if(strong) node.append(make('b','',strong));node.append(text);return node};
+    $('learnChips').replaceChildren(chip(out.label),chip(' steps',String(out.steps.length)));
+    $('learnAbout').textContent=out.title+' · written by '+out.model+' from your notes';
+    say('learnRunStatus','');
+    show();keepWriting();
+  }
+  function show(top=true){
+    const step=lesson.steps[place], text=$('learnStep'), sources=$('learnSources'), cards=$('learnCards');
+    text.hidden=sources.hidden=done||!step.ready;
+    cards.replaceChildren();
+    $('learnDone').hidden=!done;$('learnActs').hidden=done;
+    if(done) showDone();
+    else if(step.ready){
+      text.replaceChildren(make('h2','',step.title),...step.parts.map((part,at)=>{
+        const node=written('div','part',part.text), ref=button(String(at+1),()=>sources.querySelectorAll('li')[at].focus());
+        ref.className='ref';ref.setAttribute('aria-label','Note '+(at+1));
+        (node.lastElementChild||node).append(ref);
+        return node;
+      }));
+      if(step.flow.length){
+        const flow=make('ol','learn-flow');
+        flow.setAttribute('aria-label','Diagram: '+step.title);
+        flow.append(...step.flow.map((label,at)=>{const node=make('li');node.append(make('b','',String(at+1)),label);return node}));
+        text.append(flow);
+      }
+      for(const [key,mark,name] of [['key','check','Key idea'],['example','mode','Example'],['mistake','alert','Watch out']]) if(step[key]){
+        const card=make('section','instr');
+        card.append(heading(mark,name),written('div','',step[key]));
+        cards.append(card);
+      }
+      const list=make('ol'), at=place;
+      list.append(...step.parts.map((part,number)=>{
+        const row=make('li'), words=make('div'), {file,page}=citedAt(part.source);
+        row.tabIndex=-1;
+        words.append(make('strong','','['+(number+1)+'] '+file+(page?' · '+page:'')),make('q','',part.quote));
+        row.append(words,...citedPage(part.source,()=>api('lesson-page',{lesson:lesson.id,step:at,part:number}),message=>say('learnRunStatus',message,!!message)));
+        return row;
+      }));
+      sources.replaceChildren(heading('layers','From your notes','this step'),list);
+    }
+    showSteps();showWait();controlsHere();
+    if(top) $('learnScroll').scrollTop=0;
+  }
+  function showWait(){
+    if(!lesson) return;
+    const step=lesson.steps[place], wait=$('learnWait');
+    wait.hidden=done||step.ready;
+    if(wait.hidden) return;
+    const at=unwritten(), box=make('div');
+    box.append(icon('book'),make('p','',making?'Writing step '+(at+1)+' of '+lesson.steps.length+': '+lesson.steps[at].title+'…':'Step '+(place+1)+' isn’t written yet.'),
+      make('p','',making?'This can take a minute or two. Steps are written while this page is open.':'Click Keep writing to go on.'));
+    wait.replaceChildren(box);
+  }
+  function showSteps(){
+    if(!lesson) return;
+    const read=lesson.steps.filter(step=>step.read).length, total=lesson.steps.length, now=unwritten(), focused=stepList.contains(document.activeElement);
+    const waits=at=>making&&at===now?'Being written…':'Not written yet';
+    $('learnRead').textContent=$('learnPick').querySelector('span').textContent=read+' of '+total+' read';
+    $('learnMeter').style.width=100*read/total+'%';
+    stepList.replaceChildren(...lesson.steps.map((step,at)=>{
+      const row=make('li'), go=make('button',step.read?'read':''), name=make('span','',at+1+'. '+step.title);
+      go.type='button';go.disabled=!step.ready;go.onclick=()=>turn(at);
+      if(!step.ready) name.append(make('small','',waits(at)));
+      if(at===place&&!done) go.setAttribute('aria-current','step');
+      go.append(icon(step.read?'check':'minus'),name);
+      row.append(go);
+      return row;
+    }));
+    if(focused) stepList.querySelector('[aria-current]')?.focus({preventScroll:true});
+    pick.replaceChildren(...lesson.steps.map((step,at)=>{
+      const item=make('option','',at+1+'. '+step.title+(step.ready?'':' ('+waits(at).toLowerCase().replace('…','')+')'));
+      item.value=at;item.disabled=!step.ready;
+      return item;
+    }));
+    pick.value=place;
+  }
+  function turn(at){place=at;done=false;show()}
+  pick.onchange=()=>turn(Number(pick.value));
+  $('learnPrevious').onclick=()=>turn(place-1);
+  next.onclick=async()=>{
+    const step=lesson.steps[place], id=lesson.id, at=place;
+    if(!step.read){
+      step.read=true;
+      api('lesson-read',{lesson:id,step:at}).catch(error=>{if(lesson?.id===id){lesson.steps[at].read=false;showSteps();say('learnRunStatus',error.message,true)}});
+    }
+    if(place<lesson.steps.length-1) return turn(place+1);
+    done=true;show();
+    $('learnDone').querySelector('button').focus({preventScroll:true});
+  };
+  $('learnAsk').onclick=()=>{
+    const step=lesson.steps[place], from=lesson;
+    const ask=()=>{
+      toChat=null;say('learnRunStatus','');
+      if($('shell').dataset.page==='learnPage') askInChat(from,'Explain this in more detail using my notes: '+step.title+' ('+from.title+')',text=>say('learnRunStatus',text,true));
+    };
+    if(!busy) return ask();
+    if(!making) return say('learnRunStatus','Wait for the current task to finish, then ask in Chat.',true);
+    toChat=ask;   // Chat can't be used until the model is free
+    say('learnRunStatus','Chat opens as soon as the step being written is done.');
+  };
+  function showDone(){
+    const acts=make('div','learn-acts'), left=lesson.steps.filter(step=>!step.read).length, {scope,files,title,library}=lesson;
+    acts.append(button('Quiz me on this',()=>openQuizOn(scope,files,title,library),'primary'),
+      button('Read it again',()=>turn(0)),button('New lesson',showSetup));
+    $('learnDone').replaceChildren(heading('check','Lesson finished','saved on this PC'),
+      make('p','',(left?'You skipped '+left+(left===1?' step.':' steps.'):'You read all '+lesson.steps.length+' steps.')+
+        ' A quiz on the same notes shows what stuck, and the score goes on your Progress page.'),acts);
+  }
+  $('learnBack').onclick=showSetup;
+  $('navLearn').onclick=()=>{
+    showPage('learnPage');
+    if(!lesson) showSetup();
+    if(!notes.ready&&!busy) refreshLibrary();   // the list couldn't be read when the app opened
+  };
 }
 </script>
 </body>

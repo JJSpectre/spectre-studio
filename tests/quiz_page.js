@@ -36,9 +36,9 @@
   const rightText = 'Right';
 
   try {
-    // The Quiz is in the sidebar, under Libraries, and opens on New quiz with the saved quizzes beside it.
+    // The Quiz is in the sidebar, under Learn, and opens on New quiz with the saved quizzes beside it.
     const nav = $('navQuiz');
-    check(nav && nav.previousElementSibling === $('navLibraries'), 'Quiz is not in the sidebar under Libraries');
+    check(nav && nav.previousElementSibling === $('navLearn'), 'Quiz is not in the sidebar under Learn');
     await statusReady;
     nav.click();
     check($('shell').dataset.page === 'quizPage' && nav.getAttribute('aria-current') === 'page', 'Quiz did not open');
