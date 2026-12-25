@@ -35,6 +35,12 @@
     select.value = value;
     select.dispatchEvent(new Event('change', {bubbles: true}));
   }
+  const picker = role => card(role).querySelector('.engine-role-model');
+  function roleOptions(role) {
+    const trigger = picker(role);
+    trigger.click();
+    return [...$(trigger.getAttribute('popovertarget')).querySelectorAll('[role=option]')];
+  }
   const button = (role, label) => card(role).querySelector(`button[aria-label="${label}"]`);
 
   try {
@@ -43,15 +49,15 @@
     const roles = [...document.querySelectorAll('#engineRoles .role-card')].map(node => node.dataset.role);
     check(roles.join() === 'chat,image,code,planner,hard', 'The roles are ' + roles.join());
     for (const role of roles) {
-      const first = card(role).querySelector('.pick-box select').options[0];
+      const first = roleOptions(role)[0];
       check(first.value === 'auto' && first.textContent === 'Automatic', role + ' has no Automatic choice first');
     }
     check(!document.querySelector('#engineRoles .prefs'), 'A preferred order shows before any role is Automatic');
 
     // Planner becomes Automatic: its preferred order appears, empty, with a note saying what to do.
-    choose(card('planner').querySelector('.pick-box select'), 'auto');
+    roleOptions('planner')[0].click();
     await waitFor(() => card('planner').querySelector('.prefs'), 'Automatic did not show a preferred order');
-    check(card('planner').querySelector('.pick-box select').value === 'auto', 'The picker does not show Automatic');
+    check(picker('planner').value === 'auto', 'The picker does not show Automatic');
     check(/Add a model/.test(card('planner').textContent), 'An empty list does not say to add a model');
 
     const add = () => card('planner').querySelector('.add-pref select');
@@ -70,14 +76,14 @@
     check(/Now: Big 27B/.test(card('planner').textContent), 'The card does not say which model Automatic uses now');
 
     // Image questions only offers models that read images.
-    choose(card('image').querySelector('.pick-box select'), 'auto');
+    roleOptions('image')[0].click();
     await waitFor(() => card('image').querySelector('.add-pref select'), 'Image questions did not show its list');
     const offered = [...card('image').querySelector('.add-pref select').options].map(option => option.value).filter(Boolean);
     check(offered.join() === 'maker/big-27b', 'Image questions offers ' + offered.join());
 
     // The memory line says what's loaded against what fits.
     await waitFor(() => $('engineFit') && !$('engineFit').hidden, 'The memory line did not show');
-    check(/, of [\d.]+ GB for models|memory isn’t known/.test($('engineFit').textContent), 'The memory line has no total');
+    check(/, of [\d.]+ GB for models|memory budget is unavailable/.test($('engineFit').textContent), 'The memory line has no total');
 
     const saved = sent.filter(([path]) => path === '/api/engine-preferred').map(([, body]) => body.models.join());
     check(saved.join('|') === 'maker/coder-14b|maker/coder-14b,maker/big-27b|maker/big-27b,maker/coder-14b|maker/big-27b',

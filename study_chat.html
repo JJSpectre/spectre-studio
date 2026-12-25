@@ -684,6 +684,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .menu.model-menu:popover-open{display:flex;flex-direction:column;max-height:min(340px,40dvh)}
 #modelMenu{position-area:bottom span-left}
 #codeModelMenu{position-area:bottom span-right}
+.engine-role-model{padding-left:14px}
+.role-card .model-menu{position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline}
+.model-menu .model-option:disabled{opacity:.55}
 .model-search{display:flex;align-items:center;gap:6px;flex:none}
 .model-menu .model-search button{width:auto;padding:5px 7px}
 .model-search .search-box{flex:1;min-width:0}
@@ -1949,7 +1952,7 @@ function makeModelPicker(trigger,onChoose){
   trigger.setAttribute('popovertarget',menu.id);
   trigger.setAttribute('aria-expanded','false');
   trigger.closest('.pick-box').after(menu);
-  const showHelp=makeModelHelp($(trigger.id+'Help'));
+  const help=$(trigger.id+'Help'), showHelp=help?makeModelHelp(help):null;
   let models=[], activeId='';
 
   function highlight(option,scroll=false){
@@ -1974,7 +1977,8 @@ function makeModelPicker(trigger,onChoose){
       option.tabIndex=-1;
       option.setAttribute('role','option');
       option.setAttribute('aria-selected',String(model.id===trigger.value));
-      option.title=model.name;
+      option.disabled=Boolean(model.disabled);
+      option.title=model.label||model.name;
       for(const [kind,code,title] of [['vision','VIS','Vision'],['tools','TOOL','Tool use']]){
         if(model[kind]!==true) continue;
         const tag=make('abbr','model-cap-code',code);
@@ -1982,15 +1986,16 @@ function makeModelPicker(trigger,onChoose){
         tag.setAttribute('aria-label',title);
         facts.append(tag);
       }
-      option.append(make('span','model-option-name',model.name),facts);
+      option.append(make('span','model-option-name',option.title),facts);
       return option;
     });
     list.replaceChildren(...options);
-    highlight(options.find(option=>option.value===activeId)||
-      options.find(option=>option.value===trigger.value)||options[0]);
+    const available=options.filter(option=>!option.disabled);
+    highlight(available.find(option=>option.value===activeId)||
+      available.find(option=>option.value===trigger.value)||available[0]);
   }
   function choose(option){
-    if(trigger.disabled||!option) return;
+    if(trigger.disabled||!option||option.disabled) return;
     menu.hidePopover();
     trigger.focus();
     if(option.value!==trigger.value) onChoose(option.value);
@@ -2004,7 +2009,7 @@ function makeModelPicker(trigger,onChoose){
   });
   search.addEventListener('input',()=>{activeId='';showResults()});
   search.addEventListener('keydown',event=>{
-    const options=[...list.children], active=options.find(option=>option.value===activeId);
+    const options=[...list.querySelectorAll('button:not(:disabled)')], active=options.find(option=>option.value===activeId);
     if(event.key==='Escape'){
       event.preventDefault(); menu.hidePopover(); trigger.focus(); return;
     }
@@ -2020,9 +2025,10 @@ function makeModelPicker(trigger,onChoose){
     models=updated;
     const chosen=models.find(model=>model.id===active);
     trigger.value=chosen?.id||'';
-    trigger.textContent=chosen?.name||(online?(models.length?'Select a model…':'No models available'):'Models unavailable');
+    trigger.textContent=chosen?(chosen.label||chosen.name):
+      online?(models.length?'Select a model…':'No models available'):'Models unavailable';
     trigger.title=trigger.textContent;
-    showHelp(chosen,chosen?.id===configuredDefault);
+    showHelp?.(chosen,chosen?.id===configuredDefault);
     if(!menu.matches(':popover-open')) return;
     if(models.length) showResults(); else menu.hidePopover();
   };
@@ -5917,35 +5923,28 @@ function engineWarnings(role,model,uses){
 }
 function showEngineRoles(){
   const uses=engineUses(), byId=new Map(engine.models.map(model=>[model.id,model])), online=engine.backend.online;
+  const focused=document.activeElement.closest('.engine-role-model')?.id;
   $('engineRoles').replaceChildren(...engineRoleOrder.map(role=>{
     const [title,detail,need]=engineRoleInfo[role], id=uses[role], model=byId.get(id), row=make('section','role instr role-card');
     row.dataset.role=role;
     // Redesign D4: a card per feature. Its heading names the feature and what it needs.
     const head=make('h3');
     head.append(icon('model'),make('span','instr-label',title),make('span','aside',need.toLowerCase()));
-    const box=make('div','pick-box'), pick=document.createElement('select');
-    pick.setAttribute('aria-label',title+' model');
-    if(online){
-      pick.append(...engine.models.map(item=>{
-        const blocked=role==='image'&&item.vision!==true;
-        const option=new Option(engineLabel(item)+(blocked?' · '+capWords.vision[capIndex(item.vision)]:''),item.id);
-        option.disabled=blocked;
-        return option;
-      }));
-      const automatic=engine.roles[role].source==='auto'&&!(role==='chat'&&engine.chat_choice);
-      if(!model&&!automatic){
-        const none=new Option(engine.models.length?'Choose a model…':'No models installed','');
-        none.disabled=true;
-        pick.prepend(none);
-      }
-      pick.prepend(new Option('Automatic','auto'));   // M6: picks from the preferred order below
-      pick.value=automatic?'auto':model?id:'';
-      pick.addEventListener('change',()=>saveEngineRole(role,pick.value));
-    }else{
-      pick.append(new Option(id||'Not chosen',id||''));
-      pick.disabled=true;
-    }
+    const box=make('div','pick-box'), pick=make('button','files-button model-trigger engine-role-model');
+    pick.id='engineRoleModel-'+role;
+    pick.type='button';
+    const roleLabel=head.querySelector('.instr-label');
+    roleLabel.id=pick.id+'Label';
+    pick.setAttribute('aria-labelledby',roleLabel.id+' '+pick.id);
+    pick.disabled=!online;
     box.append(pick,icon('chevron','chevron'));
+    row.append(head,box);
+    const automatic=engine.roles[role].source==='auto'&&!(role==='chat'&&engine.chat_choice);
+    const choices=online?[{id:'auto',name:'Automatic'},...engine.models.map(item=>{
+      const disabled=role==='image'&&item.vision!==true;
+      return {...item,disabled,label:engineLabel(item)+(disabled?' · '+capWords.vision[capIndex(item.vision)]:'')};
+    })]:[];
+    makeModelPicker(pick,wanted=>saveEngineRole(role,wanted))(choices,automatic?'auto':id,online);
     const state=make('div','state role-read');
     // The gauge: the loaded copy's context window against the model's maximum, as the backend reports them.
     const loadedContext=online&&model?.state==='loaded'&&typeof model.context==='number'?model.context:null;
@@ -5966,7 +5965,7 @@ function showEngineRoles(){
       words.append(line,make('small','',id?'Saved':'No default saved'));
     }
     state.append(words);
-    row.append(head,box,state);
+    row.append(state);
     if(online&&engine.roles[role].source==='auto') row.append(enginePrefs(role,byId));
     const learned=online&&engineLearned(role);
     if(learned) row.append(learned);
@@ -5977,6 +5976,7 @@ function showEngineRoles(){
     }
     return row;
   }));
+  if(focused) $(focused)?.focus({preventScroll:true});
 }
 // M6: an Automatic role's preferred order. Up, down, remove and Add each save the whole order at once;
 // none of them loads or unloads anything.

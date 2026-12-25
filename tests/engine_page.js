@@ -32,6 +32,12 @@
   // One card per installed model since redesign D4 (it was a table row).
   const row = name => [...document.querySelectorAll('#engineModels .model-panel')].find(item => item.textContent.includes(name));
   const role = name => document.querySelector(`#engineRoles [data-role="${name}"]`);
+  const picker = name => role(name).querySelector('.engine-role-model');
+  function modelOptions(name) {
+    const trigger = picker(name);
+    trigger.click();
+    return [...document.getElementById(trigger.getAttribute('popovertarget')).querySelectorAll('[role=option]')];
+  }
   const press = (scope, label) => [...scope.querySelectorAll('button')].find(item => item.textContent.trim() === label).click();
 
   try {
@@ -43,14 +49,14 @@
     await waitFor(() => row('Tiny 1.5B'), 'The models table did not fill');
 
     // 2. Defaults: Chat and Image questions saved as Big; Code has none, so it uses Chat's model.
-    check(role('chat').querySelector('select').value === 'maker/big-27b', 'Chat default is not Big 27B');
-    check(role('code').querySelector('select').value === 'maker/big-27b', 'Code does not show Chat’s model');
+    check(picker('chat').value === 'maker/big-27b', 'Chat default is not Big 27B');
+    check(picker('code').value === 'maker/big-27b', 'Code does not show Chat’s model');
     check(role('code').textContent.includes('No default · uses Chat’s model'), 'Code does not say why it uses Big: ' + role('code').textContent);
-    const labels = [...role('chat').querySelectorAll('option')].map(option => option.textContent);
+    const labels = modelOptions('chat').map(option => option.textContent);
     check(labels.some(text => text.startsWith('Big 27B · 27B')), 'Option labels lack the size: ' + labels.join(' | '));
     check(labels.some(text => text.includes('Tiny 1.5B') && text.includes('kept loaded for another app')),
           'The kept-loaded model is not marked: ' + labels.join(' | '));
-    const image = [...role('image').querySelectorAll('option')];
+    const image = modelOptions('image');
     check(image.find(option => option.textContent.startsWith('Coder 14B')).disabled, 'Image questions offer a model without vision');
 
     // 3. The model cards (a table before redesign D4).
@@ -62,9 +68,7 @@
     check(row('Coder 14B').textContent.includes('Not loaded'), 'Coder 14B is not shown as not loaded');
 
     // 4. A new Code default saves and loads nothing.
-    const codePick = role('code').querySelector('select');
-    codePick.value = 'maker/coder-14b';
-    codePick.dispatchEvent(new Event('change', {bubbles: true}));
+    modelOptions('code').find(option => option.value === 'maker/coder-14b').click();
     await waitFor(() => role('code').textContent.includes('Not loaded'), 'The Code row did not update');
     check(JSON.stringify(sent.at(-1)) === '["/api/engine-role",{"role":"code","model":"maker/coder-14b"}]', 'Sent: ' + JSON.stringify(sent.at(-1)));
     check(await changes() === '[]', 'Choosing a default loaded or ejected a model');
@@ -111,9 +115,7 @@
     await post('/api/model', {model: 'maker/coder-14b', unload: []});
     press(document.getElementById('enginePage'), 'Check again');
     await waitFor(() => role('chat').textContent.includes('Picked in the sidebar for this session'), 'The session pick is not shown');
-    const chatPick = role('chat').querySelector('select');
-    chatPick.value = 'maker/tiny-1.5b';
-    chatPick.dispatchEvent(new Event('change', {bubbles: true}));
+    modelOptions('chat').find(option => option.value === 'maker/tiny-1.5b').click();
     await waitFor(() => !role('chat').textContent.includes('picked in the sidebar'), 'The new Chat default did not end the session pick');
 
     // 9. LM Studio offline: a banner, and the saved choices stay.
@@ -122,6 +124,8 @@
     const banner = document.getElementById('engineOffline');
     await waitFor(() => !banner.hidden, 'No offline banner');
     check(banner.textContent.includes('didn’t answer'), 'Banner: ' + banner.textContent);
+    check(picker('chat').disabled && picker('chat').textContent === 'Models unavailable',
+      'The offline role picker was not disabled.');
 
     result.textContent = 'PASS';
   } catch (error) {
