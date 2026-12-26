@@ -30,7 +30,7 @@
     await waitFor(() => shown($('plannerConnect')), 'The iCloud connect form is not shown');
     // Before mail is connected, Coming up says what to do instead of listing anything.
     check(shown($('plannerComingUp')), 'Coming up is not on the Planner page');
-    check(/Connect iCloud/.test($('plannerAgendaStatus').textContent), 'Coming up does not say to connect iCloud first');
+    await waitFor(() => /Connect iCloud/.test($('plannerAgendaStatus').textContent), 'Coming up does not say to connect iCloud first');
 
     type($('plannerAddress'), 'someone@icloud.example');
     type($('plannerPassword'), 'abcd-efgh-ijkl-mnop');

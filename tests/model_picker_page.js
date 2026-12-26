@@ -71,7 +71,17 @@
     const compactFacts = item => [...item.querySelector('.model-option-facts').children]
       .map(fact => fact.textContent).join(' ');
     check(compactFacts(option('Big 27B')) === 'VIS TOOL' && compactFacts(option('Coder 14B')) === 'TOOL',
-      page + ': rows should show only the model name and short supported capability codes');
+      page + ': rows should show short supported capability codes');
+    // Each row says whether the model is loaded, and what picking it does.
+    const line = name => option(name).querySelector('.model-scope')?.textContent;
+    check(line('Big 27B') === (page === 'Chat' ? 'Loaded · Chat default' : 'Loaded'), page + ': Big says ' + line('Big 27B'));
+    check(line('Coder 14B') === 'Not loaded · asks before loading', page + ': Coder says ' + line('Coder 14B'));
+    check(line('Tiny 1.5B') === 'Loaded · Keep Loaded', page + ': Tiny says ' + line('Tiny 1.5B'));
+    // The backend may use a linked computer without saying so, so the heading names the backend.
+    check(popup.querySelector('.model-location').textContent === 'Fake Runtime on this PC', page + ': wrong heading');
+    const menuBox = popup.getBoundingClientRect(), triggerBox = trigger.getBoundingClientRect();
+    check(menuBox.top >= triggerBox.bottom - 1 && menuBox.bottom <= innerHeight, page + ': the menu covers its button or leaves the window');
+    check(innerHeight < 620 || list.scrollHeight <= list.clientHeight, page + ': the short list scrolls');
 
     type('no-matching-model');
     await waitFor(() => options().length === 0 && popup.innerText.includes('No matching models'),
@@ -112,7 +122,7 @@
     help.focus();
     await waitFor(() => visible(details), page + ': keyboard focus did not open model help');
     check(details.textContent.includes('reads images') && details.textContent.includes('approved tools') &&
-      details.textContent.includes('Loaded on this PC'), page + ': model help did not explain the codes and load state');
+      details.textContent.includes('Loaded in Fake Runtime'), page + ': model help did not explain the codes and load state');
     help.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
     await waitFor(() => !visible(details) && document.activeElement === help,
       page + ': Escape did not close help and preserve focus');
@@ -140,6 +150,20 @@
     } finally {
       if (load.open) load.querySelector('.cancel').click();
     }
+  }
+
+  try {
+    // A saved Code model is marked in Code's list, and an unreadable state is never shown as loaded.
+    const reply = await post('/api/code-model');
+    const code = document.getElementById('codeModel');
+    showCodeModels({...reply, saved: true, models: reply.models.map(model =>
+      model.id === 'maker/coder-14b' ? {...model, state: ''} : model)});
+    code.click();
+    const lines = [...document.querySelectorAll('#codeModelResults .model-scope')].map(node => node.textContent);
+    check(lines.includes('Loaded · Code default'), 'Code: the saved model is not marked: ' + lines.join(' | '));
+    check(lines.includes('Load state unknown · asks before loading'), 'Code: unknown state: ' + lines.join(' | '));
+  } catch (error) {
+    failures.push(error.message);
   }
 
   result.textContent = failures.length ? 'FAIL: ' + failures.join(' | ') : 'PASS';

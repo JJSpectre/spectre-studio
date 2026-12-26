@@ -54,6 +54,10 @@
     check(codes('maker/big-27b') === 'VIS TOOL' && codes('maker/coder-14b') === 'TOOL' &&
           codes('maker/tiny-1.5b') === '', 'Model codes: ' + menu().textContent);
     check(document.getElementById('makeDefault').hidden, 'Make default shows for the default');
+    const scope = () => document.getElementById('chatModelScope').textContent;
+    check(scope() === 'Fake Runtime · Chat default', 'Under the picker: ' + scope());
+    check(document.getElementById('stripModelSub').textContent === 'Fake Runtime · loaded' &&
+          document.getElementById('stripModelSub').title.includes('vision, tools'), 'The status strip is wrong');
 
     // 3. Picking a model that isn't loaded asks first, with checkboxes: checked except Keep loaded.
     row('maker/coder-14b').click();
@@ -70,6 +74,7 @@
     check(await changes() === '[["load","maker/coder-14b"]]', 'Only checked models may be unloaded: ' + await changes());
     check(JSON.stringify(sent.find(item => item[0] === '/api/model')[1].unload) === '[]', 'Unload sent: ' + JSON.stringify(sent));
     check(roleLine('Chat').textContent.includes('This session'), 'The card does not say "This session"');
+    check(scope() === 'Fake Runtime · this session, Chat and Projects', 'Under the picker: ' + scope());
 
     // 4. Make default saves the session pick as Chat's default.
     const make = document.getElementById('makeDefault');

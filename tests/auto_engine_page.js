@@ -53,7 +53,7 @@
     check(roles.join() === 'chat,image,code,planner,hard', 'The roles are ' + roles.join());
     for (const role of roles) {
       const first = roleOptions(role)[0];
-      check(first.value === 'auto' && first.textContent === 'Automatic', role + ' has no Automatic choice first');
+      check(first.value === 'auto' && first.querySelector('.model-option-name').textContent === 'Automatic', role + ' has no Automatic choice first');
     }
     check(!document.querySelector('#engineRoles .prefs'), 'A preferred order shows before any role is Automatic');
 
