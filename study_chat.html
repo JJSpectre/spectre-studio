@@ -678,6 +678,7 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .model-scope.error{color:var(--warn);white-space:normal}
 .menu.model-menu{width:min(370px,calc(100vw - 24px));min-width:0;padding:8px;border-color:var(--edge);background:var(--instr)}
 .menu.model-menu:popover-open{display:flex;flex-direction:column;max-height:min(340px,40dvh)}
+@media(min-height:620px){:is(#modelMenu,#codeModelMenu):popover-open{max-height:min(520px,62dvh)}}
 #modelMenu{position-area:bottom span-left}
 #codeModelMenu{position-area:bottom span-right}
 .engine-role-model{padding-left:14px}
@@ -689,8 +690,9 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .model-search input{padding:6px 10px 6px 38px;background:var(--well)}
 .model-search input::-webkit-search-cancel-button{display:none}
 .model-location{display:block;margin:8px 4px 4px}
-.model-results{max-height:min(255px,40vh);overflow:auto}
-.model-menu .model-option{display:flex;width:100%;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid transparent;text-align:left}
+.model-results{min-height:0;overflow:auto}
+.model-option>span:first-child{display:grid;min-width:0}
+.model-menu .model-option{display:flex;align-items:center;width:100%;justify-content:space-between;gap:8px;padding:7px 8px;border:1px solid transparent;text-align:left}
 .model-menu .model-option:hover:not(:disabled),.model-menu .model-option.highlighted{background:#153146;border-color:#426680}
 .model-option[aria-selected=true] .model-option-name{color:var(--cyan)}
 .model-option-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -2014,7 +2016,7 @@ showReading();
       <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-label="Search models" placeholder="Search models" autocomplete="off" autofocus></div>
       <button type="button" class="link" hidden>Clear</button>
     </div>
-    <span class="instr-label model-location">On this PC</span>
+    <span class="instr-label model-location"></span>
     <div class="model-results" role="listbox" aria-label="Installed models"></div>
     <p class="model-empty" role="status" hidden>No matching models. Try a different name.</p>
   </div>
@@ -2054,8 +2056,8 @@ let codeWorkspace=null;
 let codeWorkspaceAttachment=null;
 $('codeWorkspaceControls').hidden='__WORKSPACE_DESKTOP__'!=='1';
 let busy=false, stopped=false, indexed=[], libraries=[], history=[], modelOptions=[], activeModel='', backendName='';
-const spectreAuto={id:'@spectre-auto',name:'Spectre Auto',
-  help:'For images, Spectre Auto chooses an already-loaded vision model on this PC and skips models marked Keep Loaded. Text questions use your current Chat settings.'};
+const spectreAuto={id:'@spectre-auto',name:'Spectre Auto',status:'Uses the Chat model · loaded vision model for images',
+  help:'For images, Spectre Auto chooses an already-loaded vision model and skips models marked Keep Loaded. Text questions use your current Chat settings.'};
 let chatUsesAuto=false;
 // The files chosen within a course (empty: all files), and whether a missing one must be answered first.
 let scopeFiles=[], filesBlocked=false;
@@ -2264,23 +2266,31 @@ function makeModelHelp(button){
     if(pinned) hide();
     else{show();pinned=isOpen()}
   };
-  return (model,chatDefault)=>{
+  return (model,defaultFor)=>{
     button.hidden=!model;
     if(!model){hide();body.textContent='';return}
-    const state={loaded:'Loaded on this PC.',loading:'Loading on this PC.',
-      'not-loaded':'Installed on this PC. The model is not loaded.'}[model.state]
-      ||'Installed on this PC. Load state is unavailable.';
+    const place=backendName||'the model backend', state={loaded:'Loaded in '+place+'.',loading:'Loading in '+place+'.',
+      'not-loaded':'Available in '+place+'. The model is not loaded.'}[model.state]
+      ||'Available in '+place+'. Load state is unavailable.';
     const details=model.help||[
       ['VIS reads images and diagrams.','Image input is unsupported.','Image input support is not reported.'][capIndex(model.vision)],
       ['TOOL can use approved tools.','Tool use is unsupported.','Tool use support is not reported.'][capIndex(model.tools)],
       state,
-      chatDefault?'Default for Chat.':'',
+      defaultFor?'Default for '+defaultFor+'.':'',
       model.keep_loaded?'Keep Loaded is enabled for this model.':''
     ].filter(Boolean).join(' ');
     if(body.textContent!==details) body.textContent=details;
   };
 }
-function makeModelPicker(trigger,onChoose,placeholder=null){
+// A model's line in the pickers. The backend may run a model on a linked computer without saying so, so nothing
+// here claims which computer it runs on. Engine only saves a choice, so there nothing "asks before loading".
+function modelStatus(model,{defaultFor='',asks=false}={}){
+  const state={loaded:'Loaded',loading:'Loading','not-loaded':'Not loaded'}[model.state]||'Load state unknown';
+  return [state,asks&&model.state!=='loaded'&&model.state!=='loading'?'asks before loading':'',
+    defaultFor?defaultFor+' default':'',model.keep_loaded?'Keep Loaded':''].filter(Boolean).join(' · ');
+}
+// page is Chat or Code, where picking a model uses it now. Engine's pickers send each model's own status.
+function makeModelPicker(trigger,onChoose,{placeholder=null,page=''}={}){
   const menu=$('modelPickerTemplate').content.firstElementChild.cloneNode(true);
   const search=menu.querySelector('input'), list=menu.querySelector('[role=listbox]');
   const clear=menu.querySelector('button'), empty=menu.querySelector('.model-empty');
@@ -2291,7 +2301,7 @@ function makeModelPicker(trigger,onChoose,placeholder=null){
   trigger.setAttribute('aria-expanded','false');
   trigger.closest('.pick-box').after(menu);
   const help=$(trigger.id+'Help'), showHelp=help?makeModelHelp(help):null;
-  let models=[], activeId='';
+  let models=[], activeId='', defaultId=null;
 
   function highlight(option,scroll=false){
     list.querySelector('.highlighted')?.classList.remove('highlighted');
@@ -2316,7 +2326,8 @@ function makeModelPicker(trigger,onChoose,placeholder=null){
       option.setAttribute('role','option');
       option.setAttribute('aria-selected',String(model.id===trigger.value));
       option.disabled=Boolean(model.disabled);
-      option.title=model.label||model.name;
+      const status=model.status||modelStatus(model,{asks:Boolean(page),defaultFor:model.id===defaultId?page:''});
+      option.title=model.name+' · '+status;
       for(const [kind,code,title] of [['vision','VIS','Vision'],['tools','TOOL','Tool use']]){
         if(model[kind]!==true) continue;
         const tag=make('abbr','model-cap-code',code);
@@ -2324,7 +2335,9 @@ function makeModelPicker(trigger,onChoose,placeholder=null){
         tag.setAttribute('aria-label',title);
         facts.append(tag);
       }
-      option.append(make('span','model-option-name',option.title),facts);
+      const text=make('span');
+      text.append(make('span','model-option-name',model.name),make('span','model-scope',status));
+      option.append(text,facts);
       return option;
     });
     list.replaceChildren(...options);
@@ -2343,6 +2356,7 @@ function makeModelPicker(trigger,onChoose,placeholder=null){
     trigger.setAttribute('aria-expanded',String(open));
     if(!open) return;
     search.value=activeId='';
+    menu.querySelector('.model-location').textContent=(backendName||'Model backend')+' on this PC';
     showResults();
   });
   search.addEventListener('input',()=>{activeId='';showResults()});
@@ -2361,12 +2375,13 @@ function makeModelPicker(trigger,onChoose,placeholder=null){
   list.onclick=event=>choose(event.target.closest('.model-option'));
   return (updated,active,online,configuredDefault=null)=>{
     models=updated;
+    defaultId=configuredDefault;
     const chosen=models.find(model=>model.id===active);
     trigger.value=chosen?.id||'';
     trigger.textContent=chosen?(chosen.label||chosen.name):
       online?(placeholder||(models.length?'Select a model…':'No models available')):'Models unavailable';
     trigger.title=trigger.textContent;
-    showHelp?.(chosen,chosen?.id===configuredDefault);
+    showHelp?.(chosen,chosen?.id===configuredDefault?page:'');
     if(!menu.matches(':popover-open')) return;
     if(models.length) showResults(); else menu.hidePopover();
   };
@@ -2378,7 +2393,9 @@ function showModels(models,active){
   const canChooseAuto=online&&models.length>0;
   chatModelPicker(canChooseAuto?[spectreAuto,...models]:models,
     chatUsesAuto&&canChooseAuto?spectreAuto.id:active,online,chatInfo?.default);
-  scope.textContent=online?(chatUsesAuto?'This session · Chat only':chatInfo?.session?'This session · Chat and Projects':'')
+  const use=chatUsesAuto?'this session, Chat only':chatInfo?.session?'this session, Chat and Projects':
+    active&&active===chatInfo?.default?'Chat default':'';
+  scope.textContent=online?(use?(backendName||'Model backend')+' · '+use:'')
     :(backendName||'Model backend')+' is unavailable. Check its status in Engine.';
   scope.title=scope.textContent;
   scope.hidden=!scope.textContent;
@@ -2481,8 +2498,10 @@ function showChatDeck(){
     stripModel.replaceChildren(lamp,model.name);
   }
   const caps=model?[model.vision===true?'vision':'',model.tools===true?'tools':''].filter(Boolean).join(', '):'';
-  $('stripModelSub').textContent=chatUsesAuto&&chatInfo?.online?'Chooses a loaded vision model for images':model?[model.state==='loaded'?'loaded':model.state==='loading'?'loading':'not loaded',
-    [model.params,model.quantization].filter(Boolean).join(' '),caps].filter(Boolean).join(' · '):'';
+  const stripSub=$('stripModelSub');
+  stripSub.textContent=chatUsesAuto&&chatInfo?.online?'Chooses a loaded vision model for images':
+    model?(backendName||'Model backend')+' · '+modelStatus({state:model.state}).toLowerCase():'';
+  stripSub.title=[stripSub.textContent,model?[model.params,model.quantization].filter(Boolean).join(' '):'',caps].filter(Boolean).join(' · ');
   // Context, as the backend reports it for the loaded copy
   $('stripContext').textContent=model&&typeof model.context==='number'?number(model.context)+' tokens':model?'Not loaded':'';
   $('stripContextSub').textContent=model&&typeof model.max_context==='number'?'max '+number(model.max_context):'';
@@ -4774,7 +4793,7 @@ const chatModelPicker=makeModelPicker(el.model,wanted=>{
   showModels(modelOptions,activeModel);
   showModelCard();
   showChatDeck();
-});
+},{page:'Chat'});
 let codeModels=[], selectedCodeModel='', codeContext=null, codePromptTokens=0, codeModelOnline=null;
 function codeModelNote(text,error=false){
   const note=$('codeModelNote');
@@ -4789,7 +4808,7 @@ function showCodeModels(out){
   codeContext=out.context??null;
   codeModelLoaded=out.loaded??null;
   codePromptTokens=out.prompt_tokens||0;
-  codeModelPicker(codeModels,selectedCodeModel,out.online);
+  codeModelPicker(codeModels,selectedCodeModel,out.online,out.saved?selectedCodeModel:null);
   codeModelNote(out.online?(out.saved?'Saved as your Code assistant':'')
     :(out.backend||'Model backend')+' is unavailable. Check its status in Engine.',!out.online);
   controls();
@@ -4811,7 +4830,7 @@ async function chooseCodeModel(wanted){
   if(plan.model.state==='loaded') await switchCodeModel(plan,[],false);
   else openLoad(plan,false,switchCodeModel,$('codeModel'));
 }
-const codeModelPicker=makeModelPicker($('codeModel'),chooseCodeModel);
+const codeModelPicker=makeModelPicker($('codeModel'),chooseCodeModel,{page:'Code'});
 async function switchCodeModel(plan,unload,allowLoad=true){
   busy=true;
   controls();
@@ -6234,9 +6253,10 @@ function showEngineRoles(){
     box.append(pick,icon('chevron','chevron'));
     row.append(head,box);
     const automatic=engine.roles[role].source==='auto'&&!(role==='chat'&&engine.chat_choice);
-    const choices=online?[{id:'auto',name:'Automatic'},...engine.models.map(item=>{
-      const disabled=role==='image'&&item.vision!==true;
-      return {...item,disabled,label:engineLabel(item)+(disabled?' · '+capWords.vision[capIndex(item.vision)]:'')};
+    const choices=online?[{id:'auto',name:'Automatic',status:'Uses the first model in your list that fits'},...engine.models.map(item=>{
+      const disabled=role==='image'&&item.vision!==true, reason=disabled?capWords.vision[capIndex(item.vision)]:'';
+      return {...item,disabled,label:[engineLabel(item),reason].filter(Boolean).join(' · '),
+        status:[reason,item.params,modelStatus(item)].filter(Boolean).join(' · ')};
     })]:[];
     makeModelPicker(pick,wanted=>saveEngineRole(role,wanted))(choices,automatic?'auto':id,online);
     const state=make('div','state role-read');
@@ -6309,11 +6329,11 @@ function enginePrefs(role,byId){
   add.setAttribute('aria-label','Add a model to '+title);
   const choices=engine.models
     .filter(model=>!list.includes(model.id)&&!model.keep_loaded&&(role!=='image'||model.vision===true))
-    .map(model=>({...model,label:model.name+' · '+engineGb(model.size)}));
+    .map(model=>({...model,status:engineGb(model.size)+' · '+modelStatus(model)}));
   add.disabled=!choices.length||list.length>=10;
   addBox.append(add,icon('chevron','chevron'));
   box.append(addBox);
-  makeModelPicker(add,wanted=>saveEnginePreferred(role,[...list,wanted]),'Add a model…')(choices,null,true);
+  makeModelPicker(add,wanted=>saveEnginePreferred(role,[...list,wanted]),{placeholder:'Add a model…'})(choices,null,true);
   return box;
 }
 // Learning from your ratings: what you rated for a feature in the last 30 days, and an offer to move a model in its

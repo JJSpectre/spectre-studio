@@ -64,7 +64,11 @@
     await waitFor(() => card('chat') && card('image'), 'Engine role cards did not appear.');
 
     const {menu, search} = await open('chat');
-    check(label(menu.querySelector('.model-location')) === 'On this PC', 'The picker did not identify the local destination.');
+    check(label(menu.querySelector('.model-location')) === 'Fake Runtime on this PC', 'The picker did not identify the backend.');
+    // Saving a role loads nothing, so Engine never says that a pick asks before loading.
+    const lines = options(search).map(item => label(item.querySelector('.model-scope')));
+    check(lines.includes('14B · Not loaded') && lines.includes('1.5B · Loaded · Keep Loaded') &&
+      !lines.some(line => /asks/.test(line)) && lines.every(Boolean), 'Engine rows say: ' + lines.join(' | '));
     check(options(search).some(item => label(item).includes('Automatic')), 'Automatic was missing.');
     menu.hidePopover();
 
@@ -84,6 +88,8 @@
     check(!options(image.search).some(item => label(item).includes('Coder 14B') &&
       !item.disabled && item.getAttribute('aria-disabled') !== 'true'),
       'A model without reported vision was selectable for Image questions.');
+    check(/vision/i.test(label(options(image.search).find(item => label(item).includes('Coder 14B')).querySelector('.model-scope'))),
+      'Image questions does not say why Coder 14B is unavailable.');
     image.menu.hidePopover();
 
     const calls = await post('/test-calls');

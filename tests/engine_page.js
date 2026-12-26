@@ -53,8 +53,8 @@
     check(picker('code').value === 'maker/big-27b', 'Code does not show Chat’s model');
     check(role('code').textContent.includes('No default · uses Chat’s model'), 'Code does not say why it uses Big: ' + role('code').textContent);
     const labels = modelOptions('chat').map(option => option.textContent);
-    check(labels.some(text => text.startsWith('Big 27B · 27B')), 'Option labels lack the size: ' + labels.join(' | '));
-    check(labels.some(text => text.includes('Tiny 1.5B') && text.includes('kept loaded for another app')),
+    check(labels.some(text => text.startsWith('Big 27B') && text.includes('27B · Loaded')), 'Option labels lack the size: ' + labels.join(' | '));
+    check(labels.some(text => text.includes('Tiny 1.5B') && text.includes('Loaded · Keep Loaded')),
           'The kept-loaded model is not marked: ' + labels.join(' | '));
     const image = modelOptions('image');
     check(image.find(option => option.textContent.startsWith('Coder 14B')).disabled, 'Image questions offer a model without vision');
@@ -69,7 +69,8 @@
 
     // 4. A new Code default saves and loads nothing.
     modelOptions('code').find(option => option.value === 'maker/coder-14b').click();
-    await waitFor(() => role('code').textContent.includes('Not loaded'), 'The Code row did not update');
+    // The card's own state: the picker's rows inside the card also say "Not loaded".
+    await waitFor(() => role('code').querySelector('.role-read').textContent.includes('Not loaded'), 'The Code row did not update');
     check(JSON.stringify(sent.at(-1)) === '["/api/engine-role",{"role":"code","model":"maker/coder-14b"}]', 'Sent: ' + JSON.stringify(sent.at(-1)));
     check(await changes() === '[]', 'Choosing a default loaded or ejected a model');
     check(role('code').textContent.includes('Saved'), 'No "Saved" confirmation');
