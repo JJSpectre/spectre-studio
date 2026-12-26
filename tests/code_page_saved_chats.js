@@ -66,7 +66,12 @@
     check(second.body.chat === id && second.reply.chat.id === id && second.reply.chat.questions === 2,
           'The second answer did not join the same chat');
 
-    // 2. Saved chats lists it as Code.
+    // 2. The shared History and saved conversations both list the same Code chat.
+    const history=document.getElementById('chatHistory');
+    if (!shown(history)) document.getElementById('codeHistoryOpen').click();
+    await waitFor(() => shown(history) && [...history.querySelectorAll('.history-row')]
+      .some(item => item.title === first.reply.chat.title && item.textContent.includes('Code')),
+      'The Code chat is missing from shared History');
     document.getElementById('navChats').click();
     const row = await (async () => {
       let found = null;

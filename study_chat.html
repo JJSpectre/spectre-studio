@@ -148,7 +148,7 @@ dialog .unload-list.checks{padding-left:0;list-style:none}.unload-list label{dis
 #gpus progress,#gpus progress::-webkit-progress-bar{background:#1e3048}#gpus progress::-webkit-progress-value{background:var(--cyan)}
 .gpu-note{display:none;margin:10px 0 0;font-size:12px}
 .quit button{color:var(--quiet);font-size:14px;padding:8px 14px}.quit .icon{width:17px;height:17px}
-.shell{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);min-height:0;min-width:0}
+.shell{display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);min-height:0;min-width:0}
 .bar{position:relative;z-index:2;display:flex;align-items:center;gap:8px 10px;min-height:64px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--side)}
 .field{display:flex;align-items:center;gap:5px;flex:1 1 0;min-width:0;max-width:300px}.field.wide{flex-grow:1.1}.field.slim{flex-grow:.9;max-width:190px}
 .field label{flex:none;color:var(--quiet);font-size:13px}.field .pick-box{flex:1;min-width:0}
@@ -284,7 +284,7 @@ dialog .unload-list.checks{padding-left:0;list-style:none}.unload-list label{dis
 @media(max-width:720px){.fit-warn p{flex-basis:calc(100% - 30px)}.fit-warn .button{margin-left:30px}}
 .layout:has(.shell[data-page=dashboardPage]) #hardware{display:none}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.pages{grid-row:2;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;min-width:0}.pages>*{grid-area:1/1}
+.pages{grid-row:3;grid-column:1/-1;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;min-width:0}.pages>*{grid-area:1/1}
 /* Hidden pages keep their size, so an answer being written and the scroll position carry on. */
 .away{visibility:hidden}
 .main{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
@@ -749,7 +749,6 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .layout{display:flex;flex-direction:column}.shell{flex:1}
   .side{position:relative;z-index:3;flex:none;flex-flow:row wrap;align-items:center;gap:3px 8px;padding:7px 12px;border-right:0;border-bottom:1px solid var(--edge);overflow:visible}
   /* Quit ends the first row and the pages follow. Then the model, the model backend and GPU memory, except on Chat. */
-  .side::after{content:"";order:1;flex-basis:100%}
   .brand{font-size:15px;gap:8px}.sub,.nav .icon,.model-card .line .icon{display:none}.mark{width:28px;height:28px}.status-card .extra,.page>.icon,.page strong{display:none}.page h1{font-size:20px}
   /* With Planner (2026-12-14) the buttons can be wider than the window, so they wrap instead of running off it. */
   nav{display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;gap:1px}.nav{width:auto;padding:5px 3px;font-size:12.5px}.nav+.nav{margin-top:0}
@@ -765,13 +764,22 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
   .thread{padding:14px 12px}.bottom{padding:4px 12px 6px}.composer{padding:8px}
   .turn{grid-template-columns:minmax(0,1fr)}.turn>*{grid-column:1}.avatar{display:none}.starters{grid-template-columns:1fr}
 }
-/* One Chat page: history in the sidebar, sources and options under the question, a reading-width thread. */
+/* App navigation and shared conversation history. */
 .nav{padding-block:8px}.nav+.nav{margin-top:2px}
+.system-nav{padding-top:8px;border-top:1px solid var(--edge)}
+.section-nav,.shell>.bar{grid-column:1/-1}
+.section-nav{grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:7px 14px;border-bottom:1px solid var(--edge);background:var(--side)}
+.section-nav strong{margin-right:8px}
+.section-nav .button{padding:5px 10px;border-color:transparent;background:none;font-size:13px}
+.section-nav .button[aria-current=page]{border-color:#30536a;background:#142d3e;color:var(--cyan)}
+.section-nav .button:hover{border-color:var(--control)}
+.shell>.bar{grid-row:2}
 .chat-history h2{margin:0}.chat-history .search-box{flex:none}
 .chat-history .search-box input{width:100%;padding:6px 10px 6px 34px;border:1px solid var(--control);border-radius:8px;background:var(--well);color:var(--ink);font-size:13px}
 .chat-history .search-box .icon{left:10px;width:15px;height:15px}
 .history-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:start;min-height:0;overflow:auto;scrollbar-width:thin}
 .history-list p{margin:4px 2px;color:var(--muted);font-size:12.5px}
+#navChats{white-space:normal}
 .history-row{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-size:13px;text-align:left}
 .history-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-row .icon{flex:none;width:16px;height:16px;color:var(--muted)}
 .history-row small{display:block;overflow:hidden;color:var(--muted);font-size:12px;text-overflow:ellipsis}
@@ -795,17 +803,33 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .composer .composer-controls .web-toggle span{display:inline}
 .composer-controls .think-chip{margin-left:auto}
 #chatPage .files-menu{position-area:top span-right}
+@media(min-width:1120px){
+  .shell.has-history{grid-template-columns:190px minmax(0,1fr)}
+  .shell.has-history .pages{grid-column:2}
+  .shell.has-history .chat-history{position:static;grid-row:3;grid-column:1;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px;align-self:stretch;width:auto;height:auto;margin:0;padding:12px;border:0;border-right:1px solid var(--edge);background:var(--side);color:inherit;overflow:hidden}
+  #historyOpen,#codeHistoryOpen{display:none}
+  /* Beside History, Code's Model, Folder, Permission and Use my notes still fit one row. */
+  .code-model-row{column-gap:14px}.code-model-row>div:first-child{flex-basis:220px}
+  #codePage .code-body:has(.code-tree:not([hidden])):not(:has(.code-preview:not([hidden]))){grid-template-columns:minmax(0,1fr) minmax(150px,18%)}
+  #codePage .code-body:has(.code-tree:not([hidden])):has(.code-activity:not([hidden])):not(:has(.code-preview:not([hidden]))){grid-template-columns:minmax(0,1fr) minmax(150px,18%) minmax(200px,24%)}
+  #codePage .code-body:not(:has(.code-preview:not([hidden])))>.code-tree:not([hidden]){grid-area:1/2;border-right:0;border-left:1px solid var(--edge)}
+  #codePage .code-body:has(.code-tree:not([hidden])):not(:has(.code-preview:not([hidden])))>.scroll{grid-area:1/1}
+  #codePage .code-body:has(.code-tree:not([hidden])):not(:has(.code-preview:not([hidden])))>.code-activity{grid-area:1/3}
+}
 @media(min-width:721px){
-  .chat-history{position:static;display:none;width:auto;margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--edge);background:none;color:inherit;overflow:visible}
-  .layout:has(.shell[data-page=chatPage]) .chat-history{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;flex:1 1 0;min-height:150px}
   .layout:has(.shell[data-page=chatPage]) .side :is(.model-card,.hardware){display:none}
-  #historyOpen{display:none}
+  .layout:has(.shell[data-page=chatPage]) .side .status-card{margin-top:auto}
+}
+@media(max-width:1119px){
+  .chat-history:popover-open{position:fixed;inset:auto;position-area:bottom span-right;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;width:min(310px,90vw);max-height:min(360px,60vh);margin:4px 0;padding:10px;border:1px solid var(--control);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 }
 @media(max-width:720px){
   nav{order:1}
+  .side>nav[aria-label="Pages"]{flex:0 0 100%}
+  .system-nav{order:2;border:0;padding:0}
+  .section-nav{padding:5px 12px}
   .layout:has(.shell[data-page=chatPage]) .side :is(.model-card,.hardware,.status-card){display:none}
   .nav{padding-block:5px}.nav+.nav{margin-top:0}
-  .chat-history:popover-open{position:fixed;inset:auto;position-area:bottom span-right;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;width:min(310px,90vw);max-height:min(360px,60vh);margin:4px 0;padding:10px;border:1px solid var(--control);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
   .shell[data-page=chatPage] .bar{flex-wrap:nowrap;gap:6px}.bar h1{margin-left:0;font-size:16px}.bar>.button{padding:4px 8px;font-size:12.5px}
   .shell[data-page=chatPage] .bar .field{flex:0 1 260px}
 }
@@ -1025,7 +1049,6 @@ dialog p.web-image{font:12px var(--mono);overflow-wrap:anywhere}
 .set-rows input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}.set-note{margin:0;color:var(--quiet);font-size:13px;line-height:1.5}.set-pick{display:none}#setStatus:empty{display:none}
 .set-rows .web-state{display:flex;align-items:center;gap:8px}#savedDialog .files-list{margin:10px 0}
 @media(max-width:1000px){.set-body{grid-template-columns:minmax(0,1fr);padding:12px}.set-list{display:none}.set-pick{display:block}.set-pick select{width:100%;max-width:none}}
-@media(max-width:720px){#navSettings{position:absolute;top:9px;right:118px;padding:5px 9px;border:1px solid var(--control);border-radius:7px;font-size:13px}#navSettings .icon{display:block;width:15px;height:15px}#navSettings[aria-current]{border-color:var(--accent)}}
 @media(max-width:720px),(max-height:620px){#settingsPage .general-head{padding:8px 12px}#settingsPage .general-head p{display:none}}
 @media(max-width:560px){.set-rows li{grid-template-columns:minmax(0,1fr)}.set-rows .acts{justify-content:flex-start}}
 </style>
@@ -1105,24 +1128,10 @@ showReading();
   <nav aria-label="Pages">
     <button type="button" class="nav" id="navDashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-house"/></svg>Dashboard</button>
     <button type="button" class="nav" id="navChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+    <button type="button" class="nav" id="navStudy" data-open-page="learnPage"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Study</button>
     <button type="button" class="nav" id="navLibraries"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Libraries</button>
-    <button type="button" class="nav" id="navLearn"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Learn</button>
-    <button type="button" class="nav" id="navQuiz"><svg class="icon" aria-hidden="true"><use href="#i-course"/></svg>Quiz</button>
-    <button type="button" class="nav" id="navProgress"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Progress</button>
-    <button type="button" class="nav" id="navProjects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
     <button type="button" class="nav" id="navPlanner"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Planner</button>
-    <button type="button" class="nav" id="navCode"><svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Code</button>
-    <button type="button" class="nav" id="navDocuments"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Documents</button>
-    <button type="button" class="nav" id="navChats"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Saved chats</button>
-    <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
-    <button type="button" class="nav" id="navSettings"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg>Settings</button>
   </nav>
-  <!-- Beside Chat it's part of the sidebar; in a narrow window the History button opens it as a popover. -->
-  <section class="chat-history" id="chatHistory" popover aria-labelledby="chatHistoryTitle">
-    <h2 class="instr-label" id="chatHistoryTitle">Chat history</h2>
-    <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="historySearch" maxlength="120" placeholder="Search chats" aria-label="Search chats"></div>
-    <div class="history-list" id="historyList"></div>
-  </section>
   <section class="model-card" id="modelCard" aria-label="Models">
     <div class="line"><svg class="icon" aria-hidden="true"><use href="#i-model"/></svg><span>Models</span></div>
     <div id="roleLines"><p class="role-wait">Checking models…</p></div>
@@ -1137,9 +1146,31 @@ showReading();
     <div class="line" id="lmLine"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Checking the model server…</span></div>
     <div class="line extra" id="indexLine"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg><span>Checking notes index…</span></div>
   </section>
+  <nav class="system-nav" aria-label="App controls">
+    <button type="button" class="nav" id="navEngine"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg>Engine</button>
+    <button type="button" class="nav" id="navSettings"><svg class="icon" aria-hidden="true"><use href="#i-mode"/></svg>Settings</button>
+  </nav>
   <div class="quit"><button type="button" id="quit"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>Quit app</button></div>
 </aside>
 <div class="shell" id="shell" data-page="dashboardPage">
+<nav class="section-nav" id="chatSectionNav" aria-label="Chat pages" hidden>
+  <strong>Chat</strong>
+  <button type="button" class="button" id="tabChat" data-open-page="chatPage">Chat</button>
+  <button type="button" class="button" id="navCode" data-page="codePage">Code</button>
+  <button type="button" class="button" id="navProjects" data-page="projectsPage">Projects</button>
+  <button type="button" class="button" id="codeHistoryOpen" popovertarget="chatHistory" hidden>History</button>
+</nav>
+<nav class="section-nav" id="studySectionNav" aria-label="Study pages" hidden>
+  <strong>Study</strong>
+  <button type="button" class="button" id="navLearn" data-page="learnPage">Learn</button>
+  <button type="button" class="button" id="navQuiz" data-page="quizPage">Quiz</button>
+  <button type="button" class="button" id="navProgress" data-page="progressPage">Progress</button>
+</nav>
+<nav class="section-nav" id="librarySectionNav" aria-label="Libraries pages" hidden>
+  <strong>Libraries</strong>
+  <button type="button" class="button" id="tabLibraries" data-open-page="librariesPage">Libraries</button>
+  <button type="button" class="button" id="navDocuments" data-page="documentsPage">Documents</button>
+</nav>
 <header class="bar">
   <h1>Chat</h1>
   <button type="button" class="button" id="historyOpen" popovertarget="chatHistory"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>History</button>
@@ -1158,6 +1189,12 @@ showReading();
    </div>
    <button type="button" class="button make-default" id="makeDefault" hidden>Make default</button>
 </header>
+<section class="chat-history" id="chatHistory" popover aria-labelledby="chatHistoryTitle">
+  <h2 class="instr-label" id="chatHistoryTitle">History</h2>
+  <div class="search-box"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="historySearch" maxlength="120" placeholder="Search conversations" aria-label="Search conversations"></div>
+  <div class="history-list" id="historyList"></div>
+  <button type="button" class="button" id="navChats">Manage saved conversations</button>
+</section>
 <main class="pages">
 <section class="main" id="dashboardPage" aria-label="Dashboard">
   <div class="scroll">
@@ -2931,29 +2968,43 @@ for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('cancel',e=>{if(busy) e.preventDefault()});
 }
 function onDashboard(){return $('shell').dataset.page==='dashboardPage'}
+const pageButtons={
+  dashboardPage:'navDashboard',chatPage:'navChat',codePage:'navCode',projectsPage:'navProjects',
+  chatsPage:'navChats',learnPage:'navLearn',quizPage:'navQuiz',progressPage:'navProgress',
+  librariesPage:'navLibraries',documentsPage:'navDocuments',plannerPage:'navPlanner',
+  enginePage:'navEngine',settingsPage:'navSettings'
+};
+const pageSections=[
+  {nav:'chatSectionNav',primary:'navChat',pages:['chatPage','codePage','projectsPage','chatsPage']},
+  {nav:'studySectionNav',primary:'navStudy',pages:['learnPage','quizPage','progressPage']},
+  {nav:'librarySectionNav',primary:'navLibraries',pages:['librariesPage','documentsPage']}
+];
+for(const button of document.querySelectorAll('[data-open-page]')){
+  button.onclick=()=>$(pageButtons[button.dataset.openPage]).click();
+}
 function showPage(name){
-  document.querySelector('.model-menu:popover-open,.model-help:popover-open')?.hidePopover();
-  $('shell').dataset.page=name;
-  for(const [page,nav] of [
-    ['dashboardPage','navDashboard'],
-    ['librariesPage','navLibraries'],
-    ['learnPage','navLearn'],
-    ['quizPage','navQuiz'],
-    ['progressPage','navProgress'],
-    ['projectsPage','navProjects'],
-    ['plannerPage','navPlanner'],
-    ['chatPage','navChat'],
-    ['codePage','navCode'],
-    ['chatsPage','navChats'],
-    ['documentsPage','navDocuments'],
-    ['enginePage','navEngine'],
-    ['settingsPage','navSettings']
-  ]){
+  document.querySelector('.model-menu:popover-open,.model-help:popover-open,#chatHistory:popover-open')?.hidePopover();
+  const shell=$('shell');
+  shell.dataset.page=name;
+  shell.classList.toggle('has-history', ['chatPage','codePage','chatsPage'].includes(name));
+  $('codeHistoryOpen').hidden=name!=='codePage';
+  for(const [page,nav] of Object.entries(pageButtons)){
     const on=page===name;
     $(page).classList.toggle('away',!on);
     if(on) $(nav).setAttribute('aria-current','page');
     else $(nav).removeAttribute('aria-current');
   }
+  $('navStudy').removeAttribute('aria-current');
+  for(const {nav,primary,pages} of pageSections){
+    const section=$(nav), active=pages.includes(name);
+    section.hidden=!active;
+    if(active) $(primary).setAttribute('aria-current','page');
+    for(const tab of section.querySelectorAll('[data-open-page]')){
+      if(tab.dataset.openPage===name) tab.setAttribute('aria-current','page');
+      else tab.removeAttribute('aria-current');
+    }
+  }
+  if(shell.classList.contains('has-history')) showHistory();
   pollGpus();
   if(name==='codePage') warmModel('code');
   document.dispatchEvent(new Event('page'));
@@ -5725,20 +5776,23 @@ async function loadChats(){
   chatsProblem='';
   showChats();showHistory();showRecent();showCodeRecent();showChatDeck();
 }
-// The chats beside Chat. Code's chats are listed on the Code page and under Saved chats.
-// Titles match while you type; historyFound.matches adds the chats whose messages match, with an excerpt.
+// Titles match while you type. Message matches can also add an excerpt.
 let historyFound={text:'',matches:{}}, historyTimer;
 function showHistory(){
   const typed=$('historySearch').value.trim(), term=typed.toLocaleLowerCase(), searched=historyFound.text===typed, matches=searched?historyFound.matches:{};
-  const titled=chat=>chat.title.toLocaleLowerCase().includes(term), all=chatList.filter(chat=>chat.page!=='code'&&chat.mode!=='code');
+  const titled=chat=>chat.title.toLocaleLowerCase().includes(term), all=chatList;
+  const page=$('shell').dataset.page;
+  const activeId=page==='chatPage'?currentChat?.id:page==='codePage'?codeChat:null;
   const rows=all.filter(chat=>titled(chat)||matches[chat.id]);
   $('historyList').replaceChildren(...rows.map(chat=>{
     const open=make('button','history-row');
     open.type='button';open.title=chat.title;
-    if(chat.id===currentChat?.id) open.setAttribute('aria-current','true');
+    const code=chat.page==='code'||chat.mode==='code';
+    if(chat.id===activeId) open.setAttribute('aria-current','true');
     const text=make('span','',chat.title);
     if(!titled(chat)) text.append(make('small','',matches[chat.id]));
-    open.append(icon('chat'),text);
+    else if(code) text.append(make('small','','Code'));
+    open.append(icon(code?'code':'chat'),text);
     open.onclick=()=>{if($('chatHistory').matches(':popover-open')) $('chatHistory').hidePopover();openChat(chat.id)};
     return open;
   }),...(rows.length?[]:[make('p','',!all.length?'No saved chats yet.':searched?'No chats match.':'Searching messages…')]));
@@ -7929,7 +7983,7 @@ let openQuizOn, openQuizReview;   // Learn and Progress open Quiz on chosen note
   show();fillForms();open(section);
   // The first page, then the one used last if that's where the app should start.
   const first=appSettings.start==='chat'?'chatPage':appSettings.start==='last'?appSettings.last_page:'dashboardPage';
-  if(first!=='dashboardPage') document.querySelector('#nav'+{librariesPage:'Libraries',learnPage:'Learn',quizPage:'Quiz',progressPage:'Progress',projectsPage:'Projects',plannerPage:'Planner',chatPage:'Chat',codePage:'Code',chatsPage:'Chats',documentsPage:'Documents',enginePage:'Engine',settingsPage:'Settings'}[first]).click();
+  if(first!=='dashboardPage') $(pageButtons[first]).click();
   document.addEventListener('page',()=>{
     const page=$('shell').dataset.page;
     if(appSettings.start==='last'&&page!==appSettings.last_page) change({last_page:page});

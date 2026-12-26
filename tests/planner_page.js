@@ -30,9 +30,9 @@
   const enter = input => input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
 
   try {
-    // The Planner is in the sidebar, under Projects.
+    // The Planner is in the sidebar, under Libraries.
     const nav = $('navPlanner');
-    check(nav && nav.previousElementSibling === $('navProjects'), 'Planner is not in the sidebar under Projects');
+    check(nav && nav.previousElementSibling === $('navLibraries'), 'Planner is not in the sidebar under Libraries');
     nav.click();
     check($('shell').dataset.page === 'plannerPage' && nav.getAttribute('aria-current') === 'page',
       'Planner did not open');

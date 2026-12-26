@@ -38,7 +38,7 @@
   try {
     // The Quiz is in the sidebar, under Learn, and opens on New quiz with the saved quizzes beside it.
     const nav = $('navQuiz');
-    check(nav && nav.previousElementSibling === $('navLearn'), 'Quiz is not in the sidebar under Learn');
+    check(nav && nav.previousElementSibling === $('navLearn'), 'Quiz does not follow Learn in Study');
     await statusReady;
     nav.click();
     check($('shell').dataset.page === 'quizPage' && nav.getAttribute('aria-current') === 'page', 'Quiz did not open');

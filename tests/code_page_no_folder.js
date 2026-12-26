@@ -29,11 +29,12 @@
   };
 
   try {
-    const nav = [...document.querySelectorAll('nav[aria-label="Pages"] button')];
+    document.getElementById('navChat').click();
+    const nav = [...document.querySelectorAll('nav[aria-label="Chat pages"] button:not([hidden])')];
     const index = nav.findIndex(button => button.textContent.trim() === 'Code');
-    check(index >= 0, 'Code is missing from the sidebar');
-    check(nav[index - 1]?.id === 'navPlanner' && nav[index + 1]?.id === 'navDocuments',
-          'Expected Code between Planner and Documents');
+    check(index >= 0, 'Code is missing from the Chat pages');
+    check(nav[index - 1]?.id === 'tabChat' && nav[index + 1]?.id === 'navProjects',
+          'Expected Code between Chat and Projects');
     nav[index].click();
     const page = document.getElementById('codePage');
     check(page?.getClientRects().length && nav[index].getAttribute('aria-current') === 'page',

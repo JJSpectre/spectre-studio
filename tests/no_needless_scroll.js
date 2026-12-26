@@ -11,8 +11,7 @@
   try {
     await pause(2500);
     const problems = [];
-    for (const link of document.querySelectorAll('button.nav[id^=nav]')) {
-      if (!link.getClientRects().length) continue;
+    for (const link of document.querySelectorAll('button.nav[id^=nav], .section-nav [data-page], #navChats')) {
       link.click();
       await pause(900);
       const name = link.textContent.trim();
