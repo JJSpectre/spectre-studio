@@ -39,7 +39,10 @@
     await statusReady;
     stage = 'NAVIGATION';
     check(!byId('navGeneral') && !byId('generalPage'), 'The General page is still there');
-    check(document.querySelector('nav[aria-label="Pages"] button').id === 'navChat', 'Chat is not first in the sidebar');
+    check(shown(byId('dashboardPage')) && byId('navDashboard').getAttribute('aria-current') === 'page',
+      'A fresh profile did not open with Dashboard selected');
+    const firstPage = document.querySelector('nav[aria-label="Pages"] button');
+    check(firstPage.id === 'navDashboard', 'Dashboard is not first in the sidebar: found ' + firstPage.textContent.trim());
     check(!shown(byId('chatHistory')), 'Chat history shows on the Dashboard');
     byId('navChat').click();
 
