@@ -26,9 +26,9 @@
   try {
     // Progress is under Quiz in the sidebar. An unfinished quiz isn't progress, so both places say what to do.
     const nav = $('navProgress');
-    check(nav && nav.previousElementSibling === $('navQuiz'), 'Progress is not in the sidebar under Quiz');
+    check(nav && nav.previousElementSibling === $('navQuiz'), 'Progress does not follow Quiz in Study');
     await statusReady;
-    const tops = [...document.querySelectorAll('.nav:not(#navSettings)')].filter(shown).map(node => node.getBoundingClientRect());
+    const tops = [...document.querySelectorAll('nav[aria-label="Pages"] .nav')].filter(shown).map(node => node.getBoundingClientRect());
     // The smallest window is 690 wide with its frame, so the page itself gets about 666: one row has to fit in that.
     check(innerWidth > 720 || new Set(tops.map(box => box.top)).size === 1 && tops.at(-1).right <= 654, 'The sidebar buttons do not fit in one row');
     $('navDashboard').click();

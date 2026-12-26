@@ -28,7 +28,7 @@
 
   try {
     const nav = document.getElementById('navProjects');
-    check(nav, 'Projects is missing from the sidebar');
+    check(nav?.parentElement.id === 'chatSectionNav', 'Projects is missing from Chat');
     nav.click();
 
     const page = document.getElementById('projectsPage');

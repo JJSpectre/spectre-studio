@@ -52,14 +52,14 @@
   };
 
   try {
-    // Settings is last, and in the smallest window it sits beside Quit app so the pages still fit in one row.
+    // Settings is in the separate app controls, including at the smallest width.
     await statusReady;
     const nav = $('navSettings');
     check(shown(nav) && shown($('dashboardPage')), 'Settings is missing, or the app did not open on the Dashboard');
     if (innerWidth <= 720) {
-      const box = nav.getBoundingClientRect(), quit = $('quit').getBoundingClientRect(), chat = $('navChat').getBoundingClientRect();
-      check(box.right <= quit.left && box.bottom <= chat.top && box.left > document.querySelector('.brand').getBoundingClientRect().left + 140,
-        'Settings does not fit beside Quit app');
+      const box = nav.getBoundingClientRect(), pages = document.querySelector('nav[aria-label="Pages"]').getBoundingClientRect();
+      check(nav.parentElement === $('navEngine').parentElement && box.top >= pages.bottom && box.right <= innerWidth,
+        'Settings does not fit in the app controls below the main pages');
     }
     nav.click();
     check($('shell').dataset.page === 'settingsPage' && nav.getAttribute('aria-current') === 'page', 'Settings did not open');
@@ -72,7 +72,7 @@
     document.querySelector('#settingsPage input[name=setText][value=large]').click();
     check(row('Text size').querySelector('b').getBoundingClientRect().height > before * 1.1, 'Large text is not larger');
     await saved('text', 'large');
-    for (const link of document.querySelectorAll('button.nav')) {
+    for (const link of document.querySelectorAll('button.nav, .section-nav [data-page], #navChats')) {
       link.click();
       await new Promise(resolve => setTimeout(resolve, 200));
       const page = document.querySelector('.main:not(.away)');
